@@ -3164,8 +3164,8 @@ function renderChatMessages() {
       if (m.fileUrl) {
         const isImg = /\.(png|jpe?g|gif|webp)$/i.test(m.fileName||'');
         fileHtml = isImg
-          ? `<img src="${escHtml(m.fileUrl)}" class="chat-file-img" onclick="window.open('${escHtml(m.fileUrl)}','_blank')">`
-          : `<a href="${escHtml(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">📎 ${escHtml(m.fileName||'Dosya')}</a>`;
+          ? `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener"><img src="${safeUrl(m.fileUrl)}" class="chat-file-img"></a>`
+          : `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">📎 ${escHtml(m.fileName||'Dosya')}</a>`;
       }
       return `<div class="chat-bubble-row ${mine?'mine':'theirs'}">
         <div class="chat-sender-label">
@@ -3322,7 +3322,7 @@ function updateBadges() {
   const pb = document.getElementById('badge-pending');
   if (pb) { pb.style.display = totalPending ? '' : 'none'; pb.innerText = totalPending; }
   // Hekimden Gelenler badge'i: sadece "Yeni" durumundaki talepler
-  const newSubs = toArr(DB.doctorSubmissions).filter(s => !s.status || s.status === 'Yeni').length;
+  const newSubs = toArr(DB.doctorSubmissions).filter(s => !s.status || s.status === 'Yeni' || s.cancelRequested).length; // iptal talepleri de rozette görünsün
   const dsb = document.getElementById('badge-doctorsubs');
   if (dsb) { dsb.style.display = newSubs ? '' : 'none'; dsb.innerText = newSubs; }
 }
@@ -3366,11 +3366,14 @@ function fmtDate(d) {
   const [y, m, g] = d.split('-');
   return `${g}.${m}.${y}`;
 }
-function today() { return new Date().toISOString().split('T')[0]; }
+// Yerel (Türkiye saati) tarih. toISOString() UTC verdiği için gece 00:00–03:00
+// arasında girilen işler bir önceki güne yazılıyordu.
+function localDateOf(d) { const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
+function today() { return localDateOf(new Date()); }
 function toast(msg, type='success') {
   const el = document.getElementById('toast');
   const icons = {success:'✅', error:'❌', info:'ℹ️'};
-  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${msg}</span>`;
+  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${escHtml(msg)}</span>`;
   el.className = type; el.style.display = 'flex';
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.style.display = 'none', 3500);
@@ -3814,7 +3817,9 @@ function openMail(id) {
     <div class="mail-detail-body">${escHtml(m.body||m.preview||'(İçerik yok)')}</div>`;
 }
 
-function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function escHtml(s){return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// Sadece http(s) bağlantılara izin verir — portaldan gelen dosya URL'leri için
+function safeUrl(u){u=String(u||'');return /^https?:\/\//i.test(u)?escHtml(u):'#';}
 
 // ═══════════════════════════════════════════════════════
 //  📱 MOBİL — TABLOLARI OTOMATİK "KART" GÖRÜNÜMÜNE ÇEVİRME
@@ -4422,8 +4427,10 @@ function renderDash() {
   }
 
   let debtSums = {TRY:0, USD:0, EUR:0};
-  jobArr().forEach(j => { if(!j.deleted && j.status==='Tamamlandı') debtSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j); });
-  payArr().forEach(p => { debtSums[p.currency||'TRY'] -= p.amount; });
+  // Sadece açık dönem: kapatılmış dönemlerin bakiyesi zaten "Devreden Bakiye"
+  // satırı olarak açık döneme taşındı — hepsini toplamak borcu iki kez sayıyordu.
+  jobArr().forEach(j => { if(!j.deleted && j.status==='Tamamlandı' && !j.closureId) debtSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j); });
+  payArr().forEach(p => { if(!p.closureId) debtSums[p.currency||'TRY'] -= (Number(p.amount)||0); });
   document.getElementById('stat-debt').innerHTML = formatMultiHtml(debtSums);
 
   // Gider özetleri
@@ -4472,8 +4479,8 @@ function renderDash() {
     const overdue = j.dateout && j.dateout < today() && j.status !== 'Tamamlandı';
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     h += `<tr>
-      <td><strong>${j.drName||'—'}</strong></td>
-      <td>${j.patient||'-'}</td><td>${j.type||'<span style="color:#9ca3af">—</span>'}</td>
+      <td><strong>${escHtml(j.drName||'—')}</strong></td>
+      <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
       <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
@@ -4506,13 +4513,13 @@ function renderJobs(resetFilter) {
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     const mailBadge = j.mailRef ? `<span title="Kaynak: ${escHtml(j.mailFrom||'')}" style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;margin-left:4px">📧 Mail</span>` : '';
     const colorHex = j.toothColor ? getColorHex(j.toothColor) : '';
-    const colorChip = j.toothColor ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#fff;border:1px solid #ddd;margin-left:4px"><span style="width:10px;height:10px;border-radius:3px;background:${colorHex};border:1px solid #ccc;display:inline-block"></span>${j.toothColor}</span>` : '';
+    const colorChip = j.toothColor ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#fff;border:1px solid #ddd;margin-left:4px"><span style="width:10px;height:10px;border-radius:3px;background:${colorHex};border:1px solid #ccc;display:inline-block"></span>${escHtml(j.toothColor)}</span>` : '';
     const scanCount = Array.isArray(j.files) ? j.files.length : 0;
     const designCount = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
     h += `<tr>
-      <td><strong>${j.drName||'—'}</strong>${mailBadge}</td>
-      <td>${j.patient||'-'}</td>
-      <td>${j.type||'<span style="color:#9ca3af">—</span>'}${colorChip}${j.designSource === 'doctor' ? ` <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>` : ''}</td>
+      <td><strong>${escHtml(j.drName||'—')}</strong>${mailBadge}</td>
+      <td>${escHtml(j.patient||'-')}</td>
+      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${j.designSource === 'doctor' ? ` <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>` : ''}</td>
       <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>${tech.type === 'dis' ? (j.acceptedByTech ? `<div style="font-size:9.5px;color:#047857;font-weight:700;margin-top:3px" title="${j.acceptedAt ? new Date(j.acceptedAt).toLocaleString('tr-TR') : ''}">✅ Kabul Etti</div>` : `<div style="font-size:9.5px;color:#b45309;font-weight:700;margin-top:3px">⏳ Kabul Bekliyor</div>`) : ''}` : '<span style="color:var(--text-soft);font-size:11px">Atanmamış</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
@@ -4569,8 +4576,8 @@ function renderDoneJobs() {
     const scanCount = Array.isArray(j.files) ? j.files.length : 0;
     const designCount = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
     h += `<tr>
-      <td><strong>${j.drName||'—'}</strong>${correctedBadge}</td>
-      <td>${j.patient||'-'}</td><td>${j.type||'<span style="color:#9ca3af">—</span>'}</td>
+      <td><strong>${escHtml(j.drName||'—')}</strong>${correctedBadge}</td>
+      <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
       <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td>${fmtDate(j.dateout)}</td>
@@ -4877,7 +4884,7 @@ function renderEditFilesList() {
       <span>${icon}</span>
       <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
       ${f.uploading ? `<span style="font-size:10px;color:var(--text-soft)">${f.progress||0}%</span>` : ''}
-      ${f.url ? `<a href="${escHtml(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">Görüntüle</a>` : ''}
+      ${f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">Görüntüle</a>` : ''}
       <button type="button" onclick="removeEditFile(${i})" title="Kaldır" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;padding:2px 4px">✕</button>
     </div>`;
   }).join('');
@@ -4901,7 +4908,7 @@ function renderEditDesignFilesList(j) {
       <span>🎨</span>
       <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
       ${f.uploadedBy ? `<span style="font-size:10px;color:var(--text-soft)">${escHtml(f.uploadedBy)}</span>` : ''}
-      <a href="${escHtml(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">Görüntüle</a>
+      <a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">Görüntüle</a>
     </div>`).join('');
 
   // Teknisyenin tasarım yüklerken düştüğü implant parçaları notu (varsa)
@@ -4974,7 +4981,7 @@ function renderFileManager() {
     listEl.innerHTML = files.map((f,i) => `
       <div class="fm-file-row">
         <span class="fm-file-icon">📄</span>
-        <a class="fm-file-name" href="${f.url||'#'}" target="_blank" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
+        <a class="fm-file-name" href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
         <button class="fm-file-del" onclick="deleteJobFile(${_fmJobId}, '${_fmFileType}', ${i})">🗑️ Sil</button>
       </div>`).join('');
   }
@@ -5409,8 +5416,8 @@ function renderDrJobs() {
   </tr></thead><tbody>`;
   jobs.forEach(j => {
     h += `<tr>
-      <td>${j.patient||'-'}</td>
-      <td>${j.type||'-'}</td>
+      <td>${escHtml(j.patient||'-')}</td>
+      <td>${escHtml(j.type||'-')}</td>
       <td class="mono">${fmtMoney((j.price||0)*qtyOf(j), j.currency)}</td>
       <td>${fmtDate(j.dateout)}</td>
       <td><span style="color:${statusColor(j.status)};font-weight:600;font-size:12px">${j.status||'-'}</span></td>
@@ -5862,7 +5869,7 @@ function renderTrash() {
   let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Durum</th><th></th></tr></thead><tbody>`;
   list.forEach(j => {
     h += `<tr>
-      <td>${j.drName||'—'}</td><td>${j.patient||'-'}</td><td>${j.type||'—'}</td>
+      <td>${escHtml(j.drName||'—')}</td><td>${escHtml(j.patient||'-')}</td><td>${escHtml(j.type||'—')}</td>
       <td><span class="badge ${JOB_STATUS_BADGE[j.status]||'badge-wait'}">${j.status}</span></td>
       <td><div class="btn-group">
         <button class="btn btn-sm btn-success" onclick="restoreJob(${j.id})">↩ Geri Yükle</button>
@@ -6129,7 +6136,9 @@ function renderArchive() {
     // "Kalan Bakiye" sütunu güncel/açık dönemi gösterir (bkz. yukarıdaki not).
     // Tarih filtresi kullanılırsa (s/e), o filtre kapanmış-açık ayrımının
     // önüne geçer — kullanıcı bilinçli olarak belirli bir aralığa bakıyordur.
-    let jobs = jobArr().filter(j => j.drId==dr.id && !j.deleted && j.status==='Tamamlandı' && (s || e || !j.closureId));
+    // Tarih filtresi varsa kapalı dönem işleri de sayılır ama "Devreden Bakiye"
+    // satırları sayılmaz (aksi halde aynı tutar iki kez eklenir).
+    let jobs = jobArr().filter(j => j.drId==dr.id && !j.deleted && j.status==='Tamamlandı' && ((s || e) ? !j.isCarryForward : !j.closureId));
     let pays = payArr().filter(p => p.drId==dr.id && (s || e || !p.closureId));
     if (s) { jobs = jobs.filter(j => !j.dateout||j.dateout>=s); pays = pays.filter(p => !p.date||p.date>=s); }
     if (e) { jobs = jobs.filter(j => !j.dateout||j.dateout<=e); pays = pays.filter(p => !p.date||p.date<=e); }
@@ -6356,7 +6365,7 @@ function renderDetailJobs() {
       const cf = j.isCarryForward;
       h += `<tr${cf ? ' style="background:#fffbeb"' : ''}>
         <td>${cf ? '<span style="font-weight:700;color:#b45309">📋 ' + (j.patient||'Devreden Bakiye') + '</span>' : (j.patient||'-')}</td>
-        <td>${j.type || '<span style="color:#9ca3af">— (iş türü boş)</span>'}</td>
+        <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">— (iş türü boş)</span>'}</td>
         <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
         <td>${fmtDate(j.dateout)}</td>
         <td class="text-soft" style="font-size:11px">#${j.id}</td>
@@ -6418,7 +6427,7 @@ function renderDetailPays() {
         <td>${fmtDate(p.date)}</td>
         <td class="mono text-success">${fmtMoney(p.amount, p.currency)}</td>
         <td>${collectorCell}</td>
-        <td class="text-soft">${p.note||'-'}</td>
+        <td class="text-soft">${escHtml(p.note||'-')}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openPaymentModalForEdit(${p.id})">✏️</button>
           <button class="btn btn-sm btn-danger btn-icon" onclick="deletePayment(${p.id})">🗑️</button>
@@ -6860,7 +6869,10 @@ function savePayment() {
   if (!amt||amt<=0) { toast('Geçerli tutar girin!','error'); return; }
 
   const id = editingPaymentId || Date.now();
+  // Düzenlemede mevcut alanlar (özellikle "Hesabı Kapat" ile verilen closureId)
+  // korunur — önceden düzenlenen ödeme kapanmış dönemden açık döneme kayıyordu.
   DB.payments[id] = {
+    ...(editingPaymentId && DB.payments[id] ? DB.payments[id] : {}),
     id, drId:dr.id, drName:dr.name,
     amount:amt, currency:cur, date, note,
     collectorId: collector ? collector.id : null,
@@ -7160,7 +7172,9 @@ function getSelectedColor(containerId) {
   // Input'taki son değeri kontrol et — kullanıcı yazıp Enter'a basmadan submit edebilir
   const inp = document.getElementById(`${containerId}-input`);
   if (inp) onColorInputChange(containerId, false);
-  return _colorState[containerId] || '';
+  // VITA listesinde olmayan renkler (örn. hekim portalından gelen "A2 GOVDE / A1 KESİCİ"
+  // ya da serbest yazılmış renk) önceden kaydederken siliniyordu — yazılan değer korunur.
+  return _colorState[containerId] || (inp ? (inp.value || '').trim().toLocaleUpperCase('tr-TR') : '');
 }
 
 function resetColorPicker(containerId) { buildColorPicker(containerId, ''); }
@@ -7850,9 +7864,9 @@ function dCard(j, assigned) {
     return `<div class="d-card ${cls}" onclick="openAssignModal(${j.id})">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">
         <div style="flex:1;min-width:0">
-          <div style="font-weight:700;font-size:13px">${j.patient||'—'}</div>
-          <div style="font-size:11px;color:var(--text-soft)">👨‍⚕️ ${j.drName||'—'}</div>
-          <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px">🦷 ${j.type}</div>
+          <div style="font-weight:700;font-size:13px">${escHtml(j.patient||'—')}</div>
+          <div style="font-size:11px;color:var(--text-soft)">👨‍⚕️ ${escHtml(j.drName||'—')}</div>
+          <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px">🦷 ${escHtml(j.type)}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
           <div class="pdot" style="background:${dotColor}"></div>
@@ -7874,9 +7888,9 @@ function dCard(j, assigned) {
   return `<div class="d-card ${cls}" onclick="openAssignModal(${j.id})">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">
       <div style="flex:1;min-width:0">
-        <div style="font-weight:700;font-size:13px">${j.patient||'—'}</div>
-        <div style="font-size:11px;color:var(--text-soft)">👨‍⚕️ ${j.drName||'—'}</div>
-        <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px">🦷 ${j.type}</div>
+        <div style="font-weight:700;font-size:13px">${escHtml(j.patient||'—')}</div>
+        <div style="font-size:11px;color:var(--text-soft)">👨‍⚕️ ${escHtml(j.drName||'—')}</div>
+        <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px">🦷 ${escHtml(j.type)}</div>
       </div>
       <div class="pdot" style="background:${dotColor};margin-top:3px"></div>
     </div>
@@ -8473,9 +8487,12 @@ function submitOrderForm() {
   // Eğer bu form "Hekimden Gelenler" listesinden aktarıldıysa, hekimin yüklediği
   // tarama dosyalarını da işe iliştir — böylece iş onaylanıp bir teknisyene
   // atandığında, teknisyen bu dosyaları kendi panelinden indirebilir.
-  const sourceSubFiles = (_importedDoctorSubId && DB.doctorSubmissions && DB.doctorSubmissions[_importedDoctorSubId])
-    ? (DB.doctorSubmissions[_importedDoctorSubId].files || [])
-    : [];
+  const sourceSub = (_importedDoctorSubId && DB.doctorSubmissions) ? DB.doctorSubmissions[_importedDoctorSubId] : null;
+  const sourceSubFiles = sourceSub ? (sourceSub.files || []) : [];
+  // Hekim Portalı'ndan gelen "Hazır Tasarım" bilgisi ve implant markası
+  // önceden bu aşamada kayboluyordu (onayda "doğrudan Üretimde" mantığı hiç çalışmıyordu).
+  const sourceDesign = sourceSub && sourceSub.designSource === 'doctor' ? 'doctor' : 'lab';
+  const sourceImplant = sourceSub && sourceSub.implantBrand ? sourceSub.implantBrand : '';
 
   const groupId = Date.now() + 1;
   const createdIds = [];
@@ -8515,6 +8532,8 @@ function submitOrderForm() {
         note: combinedNote,
         files: sourceSubFiles,
         sourceDoctorSubmissionId: _importedDoctorSubId || null,
+        designSource: sourceDesign,
+        implantBrand: sourceImplant,
         orderGroupId: multiLine ? groupId : null,
         orderGroupIndex: multiLine ? idx : null,
         orderGroupTotal: multiLine ? lines.length : null,
@@ -8538,6 +8557,8 @@ function submitOrderForm() {
         note:     combinedNote,
         files:    sourceSubFiles,
         sourceDoctorSubmissionId: _importedDoctorSubId || null, // Hekim Portalı'ndaki gerçek zamanlı durum takibi için
+        designSource: sourceDesign,
+        implantBrand: sourceImplant,
         orderGroupId: multiLine ? groupId : null,
         orderGroupIndex: multiLine ? idx : null,
         orderGroupTotal: multiLine ? lines.length : null,
@@ -9074,7 +9095,7 @@ function renderDoctorSubmissions() {
     const teethStr = teeth.length ? `${jawLabel}: ${teeth.join(', ')}` : jawLabel;
     const files = Array.isArray(s.files) ? s.files : [];
     const filesHtml = files.length
-      ? files.map(f => `<a href="${escHtml(f.url)}" target="_blank" rel="noopener" class="badge-spec" style="text-decoration:none;display:inline-block;margin:2px 3px 0 0" title="${escHtml(f.name)}">📎 ${escHtml((f.name||'dosya').length>14 ? f.name.slice(0,14)+'…' : f.name)}</a>`).join('')
+      ? files.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="badge-spec" style="text-decoration:none;display:inline-block;margin:2px 3px 0 0" title="${escHtml(f.name)}">📎 ${escHtml((f.name||'dosya').length>14 ? f.name.slice(0,14)+'…' : f.name)}</a>`).join('')
       : '<span style="color:var(--text-soft);font-size:11px">—</span>';
     const jobTypeList = Array.isArray(s.jobTypes) && s.jobTypes.length
       ? s.jobTypes
@@ -9125,6 +9146,9 @@ function approveCancelRequest(submissionId) {
   });
   delete DB.doctorSubmissions[submissionId];
   saveDB();
+  // saveDB() doctorSubmissions düğümünü YAZMAZ — önceden silinen talep
+  // bir sonraki senkronizasyonda geri geliyordu.
+  if (!isOfflineWorkspace()) rtdb.ref(dbPath('doctorSubmissions/' + submissionId)).remove().catch(e => toast('Silme hatası: ' + e.message, 'error'));
   renderDoctorSubmissions();
   updateBadges();
   toast('✅ İptal talebi onaylandı, kayıt silindi', 'success');
@@ -9147,6 +9171,8 @@ function rejectCancelRequest(submissionId) {
     }
   });
   saveDB();
+  if (!isOfflineWorkspace()) rtdb.ref(dbPath('doctorSubmissions/' + submissionId)).update({ cancelRequested: null, cancelRequestReason: null, cancelRequestedAt: null, cancelRejectedAt: new Date().toISOString() })
+    .catch(e => toast('Kayıt hatası: ' + e.message, 'error'));
   renderDoctorSubmissions();
   updateBadges();
   toast('❌ İptal talebi reddedildi, iş devam ediyor', 'info');
@@ -9411,6 +9437,8 @@ function _fillOrderFormFromSubmission(sub, id) {
       const fileNote = Array.isArray(sub.files) && sub.files.length ? `TARAMA DOSYALARI: ${sub.files.map(f=>f.name).join(', ')}\n` : '';
       let n = '';
       if (jawLabel) n += `ÇENE: ${jawLabel}\n`;
+      if (sub.implantBrand) n += `İMPLANT: ${String(sub.implantBrand).toLocaleUpperCase('tr-TR')}\n`;
+      if (sub.designSource === 'doctor') n += `HAZIR TASARIM: Hekim kendi tasarımını gönderdi — doğrudan üretime alınabilir\n`;
       n += fileNote;
       if (sub.notes) n += sub.notes.toLocaleUpperCase('tr-TR');
       notesEl.value = n.trim();
@@ -9424,8 +9452,13 @@ function _fillOrderFormFromSubmission(sub, id) {
     _refreshSelectedTeethDisplay();
     const qtyEl = document.getElementById('of-qty');
     if (qtyEl && _orderSelectedTeeth.size > 0) qtyEl.value = _orderSelectedTeeth.size;
+    // Hekimin Hekim Portalı'nda talep ettiği teslim tarihi aktarılır
+    // (önceden yok sayılıyor, form bugünün tarihiyle açılıyordu).
     const dateEl = document.getElementById('of-dateout');
-    if (dateEl && !dateEl.value) dateEl.value = today();
+    if (dateEl) {
+      if (sub.dateout && /^\d{4}-\d{2}-\d{2}$/.test(sub.dateout)) dateEl.value = sub.dateout;
+      else if (!dateEl.value) dateEl.value = today();
+    }
 
     // Kaynak takibi: onaya gönderildiğinde işaretlemek için
     _importedDoctorSubId = id;
@@ -9592,7 +9625,7 @@ function renderIncomingApprovalList() {
 
   list.forEach(p => {
     const colorChip = p.toothColor
-      ? `<span class="sel-color-chip" style="font-size:10px;padding:3px 8px"><span style="width:14px;height:14px;border-radius:4px;background:${getColorHex(p.toothColor)};border:1px solid #ddd;display:inline-block"></span>${p.toothColor}</span>`
+      ? `<span class="sel-color-chip" style="font-size:10px;padding:3px 8px"><span style="width:14px;height:14px;border-radius:4px;background:${getColorHex(p.toothColor)};border:1px solid #ddd;display:inline-block"></span>${escHtml(p.toothColor)}</span>`
       : '<span style="color:var(--text-soft);font-size:11px">—</span>';
     const submitted = p.submittedAt ? new Date(p.submittedAt).toLocaleString('tr-TR', {dateStyle:'short', timeStyle:'short'}) : '-';
     const statusBadge = p.status === 'Reddedildi'
@@ -9660,7 +9693,7 @@ function renderCompletionApprovalList(list) {
 
   list.forEach(j => {
     const colorChip = j.toothColor
-      ? `<span class="sel-color-chip" style="font-size:10px;padding:3px 8px"><span style="width:14px;height:14px;border-radius:4px;background:${getColorHex(j.toothColor)};border:1px solid #ddd;display:inline-block"></span>${j.toothColor}</span>`
+      ? `<span class="sel-color-chip" style="font-size:10px;padding:3px 8px"><span style="width:14px;height:14px;border-radius:4px;background:${getColorHex(j.toothColor)};border:1px solid #ddd;display:inline-block"></span>${escHtml(j.toothColor)}</span>`
       : '<span style="color:var(--text-soft);font-size:11px">—</span>';
     const submittedAt = j.submittedForApprovalAt
       ? new Date(j.submittedForApprovalAt).toLocaleString('tr-TR', {dateStyle:'short', timeStyle:'short'})
@@ -9849,6 +9882,7 @@ function approvePendingJob(id) {
     designFiles: p.designFiles || [],
     designFilesUpdatedAt: p.designFilesUpdatedAt || null,
     designSource: p.designSource || 'lab',
+    implantBrand: p.implantBrand || '',
     orderForm: p.orderForm || null,
     orderGroupId: p.orderGroupId || null,
     orderGroupIndex: p.orderGroupIndex ?? null,
@@ -10853,7 +10887,7 @@ function getJobIncomeDate(j) {
   // kaydın oluşturulma anına (id) geri düşülür.
   if (j.completedAt) return j.completedAt.slice(0,10);
   if (j.dateout) return j.dateout;
-  if (j.id) { const d = new Date(j.id); return d.toISOString().slice(0,10); }
+  if (j.id) { const d = new Date(j.id); return localDateOf(d); }
   return '';
 }
 
@@ -11556,7 +11590,7 @@ function exportJobsPDF() {
         <td>${escHtml(j.patient||'-')}</td>
         <td>${escHtml(j.type)}</td>
         <td>${escHtml(j.techName||'Atanmamış')}</td>
-        <td class="c">${j.toothColor||'-'}</td>
+        <td class="c">${escHtml(j.toothColor||'-')}</td>
         <td class="c">${qtyOf(j)}</td>
         <td class="r"><b>${fmtMoneyPdf(total, sym)}</b></td>
         <td><span class="badge ${bcl}">${j.status}</span></td>
@@ -11952,7 +11986,7 @@ function _invoiceCalc() {
 
   // Dönem işleri (teslim tarihine göre)
   const periodJobs = jobArr().filter(j =>
-    !j.deleted && j.status === 'Tamamlandı' && j.drId === drId &&
+    !j.deleted && j.status === 'Tamamlandı' && j.drId === drId && !j.isCarryForward &&
     j.dateout && j.dateout >= startISO && j.dateout <= endISO
   );
   // Dönem ödemeleri
@@ -11967,10 +12001,13 @@ function _invoiceCalc() {
 
   // GENEL bakiye (tüm zamanlar) — gerçek kalan alacağı gösterir
   const totalBilled = {TRY:0, USD:0, EUR:0};
-  jobArr().filter(j => !j.deleted && j.status==='Tamamlandı' && j.drId===drId)
+  // Güncel (açık) dönem = devreden bakiye satırı + kapatılmamış işler/ödemeler.
+  // Önceden kapatılmış dönem işleri + devreden bakiye birlikte toplanıyor,
+  // hekime giden bakiye iki katı çıkıyordu.
+  jobArr().filter(j => !j.deleted && j.status==='Tamamlandı' && j.drId===drId && !j.closureId)
     .forEach(j => totalBilled[j.currency||'TRY'] += (Number(j.price)||0) * qtyOf(j));
   const totalPaid = {TRY:0, USD:0, EUR:0};
-  payArr().filter(p => p.drId===drId)
+  payArr().filter(p => p.drId===drId && !p.closureId)
     .forEach(p => totalPaid[p.currency||'TRY'] += Number(p.amount)||0);
   const totalBalance = {
     TRY: totalBilled.TRY - totalPaid.TRY,
@@ -12126,7 +12163,7 @@ function _exportDoctorPDFForPeriod(data) {
     const sym = {TRY:'₺', USD:'$', EUR:'€'}[c];
     const beforeBilled = jobArr().filter(j =>
       !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-      (j.currency||'TRY')===c && j.dateout && j.dateout < data.startISO
+      (j.currency||'TRY')===c && !j.isCarryForward && j.dateout && j.dateout < data.startISO
     ).reduce((s,j) => s + (Number(j.price)||0)*qtyOf(j), 0);
     const beforePaid = payArr().filter(p =>
       p.drId===drId && (p.currency||'TRY')===c && p.date && p.date < data.startISO
@@ -12152,7 +12189,7 @@ function _exportDoctorPDFForPeriod(data) {
 
     const beforeBilled = jobArr().filter(j =>
       !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-      (j.currency||'TRY')===c && j.dateout && j.dateout < data.startISO
+      (j.currency||'TRY')===c && !j.isCarryForward && j.dateout && j.dateout < data.startISO
     ).reduce((s,j) => s + (Number(j.price)||0)*qtyOf(j), 0);
     const beforePaid = payArr().filter(p =>
       p.drId===drId && (p.currency||'TRY')===c && p.date && p.date < data.startISO
@@ -12254,7 +12291,7 @@ function _exportDoctorPDFForPeriod(data) {
       const sym = {TRY:'₺', USD:'$', EUR:'€'}[c];
       const beforeBilled = jobArr().filter(j =>
         !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-        (j.currency||'TRY')===c && j.dateout && j.dateout < data.startISO
+        (j.currency||'TRY')===c && !j.isCarryForward && j.dateout && j.dateout < data.startISO
       ).reduce((s,j) => s + (Number(j.price)||0)*qtyOf(j), 0);
       const beforePaid = payArr().filter(p =>
         p.drId===drId && (p.currency||'TRY')===c && p.date && p.date < data.startISO
@@ -12386,7 +12423,7 @@ function exportTechPDF(techId) {
         <td><b>${escHtml(j.drName)}</b></td>
         <td>${escHtml(j.patient||'-')}</td>
         <td>${escHtml(j.type)}</td>
-        <td class="c">${j.toothColor||'-'}</td>
+        <td class="c">${escHtml(j.toothColor||'-')}</td>
         <td><span class="badge ${bcl}">${j.status}</span></td>
       </tr>`;
     });
