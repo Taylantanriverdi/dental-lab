@@ -768,17 +768,21 @@ function fireNativeAlert(title, body, tag) {
 // ═══════════════════════════════════════════════════════
 const AI_HELPER_KB = [
   { keywords: ['tasarım yükle','tasarım nasıl','stl yükle','çıktı yükle'],
-    a: '"Devam Eden İşler"deki bir satırın "Tasarım" sütunundaki "📤 Tasarım Yükle" butonuna basıp dosyanızı (STL, PLY, ZIP vb.) seçin. Yüklenen dosyalar admin panelinden görülüp indirilebilir.' },
+    a: '"Devam Eden İşler"deki bir satırın "Tasarım" sütunundaki "📤 Tasarım Yükle" butonuna basıp dosyanızı (STL, PLY, ZIP vb.) seçin. Yükleme işin durumunu değiştirmez: tasarım laboratuvara "⏳ Kontrol bekleniyor" olarak gider. Laboratuvar onaylarsa "✅ Tasarım onaylandı" görürsünüz ve iş üretime alınır; revizyon isterse satırda kırmızı revizyon notu belirir ve bildirim alırsınız — düzeltip tekrar yükleyin.' },
+  { keywords: ['revizyon','onaylandı','kontrol bekleniyor','tasarım onay'],
+    a: 'Yüklediğiniz tasarım laboratuvar tarafından kontrol edilir. "⏳ Kontrol bekleniyor": henüz incelenmedi. "🔁 Revizyon": laboratuvarın notu kırmızı kutuda yazar, düzeltip tekrar yükleyin. "✅ Tasarım onaylandı": iş üretime geçti; dış teknisyende iş "Tamamlananlar" sekmesine taşınır.' },
+  { keywords: ['reddet','kabul et','istemiyorum','atama'],
+    a: 'Dış Teknisyen, kendisine atanan işi "✅ Kabul Et" ile üstlenir ya da "⛔ Reddet" ile gerekçe yazarak reddeder. Reddedilen iş laboratuvar tarafından başka teknisyene atanır. Fikrinizi değiştirirseniz yine "Kabul Et"e basabilirsiniz.' },
   { keywords: ['tarama indir','dosya indir','📦'],
     a: 'Bir işin "Tarama" sütunundaki "📦 X dosya" butonuna basarak, hekimin yüklediği tüm tarama dosyalarını tek bir ZIP olarak indirebilirsiniz.' },
   { keywords: ['durum değiştir','bekliyor','üretimde','tamamla','tasarımda','makyajda'],
-    a: 'Sadece İç Teknisyen\'de, her işin yanındaki durum menüsünden Bekliyor → Tasarımda → Üretimde → Makyajda → Tamamlandı adımlarını seçebilirsiniz. Dış Teknisyen bu menüyü göremez, durumu sadece görüntüler.' },
+    a: 'Sadece İç Teknisyen\'de, her işin yanındaki durum menüsünden Tasarımda → Üretimde → Makyajda → "✅ Bitti → Son Kontrol" adımlarını seçebilirsiniz. "Bitti" işi doğrudan tamamlamaz; iş "Tamamlama Onayı"na (son kontrol) gider ve "Tamamlandı" onayını yönetici verir. Dış Teknisyen durum değiştiremez — tasarımı yükler, laboratuvar kontrol edip üretime alır.' },
   { keywords: ['sipariş formu','yeni sipariş','iç teknisyen'],
     a: '"Sipariş Formu" sekmesi sadece İç Teknisyen\'e açıktır. Buradan hekim adına yeni bir iş kaydı oluşturup admin onayına gönderebilirsiniz — admin panelindeki Sipariş Formu ile birebir aynıdır.' },
   { keywords: ['hızlı iş girişi','yeni iş girişi','⚡'],
     a: '"⚡ Yeni İş Girişi" (sadece İç Teknisyen) ile hızlıca hekim, hasta, iş türü seçip admin onayına gönderebilirsiniz. Onaylanana kadar "Onay Bekleyen" sekmesinde görünür.' },
   { keywords: ['iç teknisyen','dış teknisyen','fark','yetki'],
-    a: 'İç Teknisyen: tüm özelliklere erişir (Sipariş Formu, Hızlı İş Girişi, durum değiştirme). Dış Teknisyen: sadece kendisine atanmış işleri görür, dosya indirir/yükler ve sohbet edebilir — durum değiştiremez, hekim adı da kendisine baş harfleriyle gösterilir.' },
+    a: 'İç Teknisyen: tüm özelliklere erişir (Sipariş Formu, Hızlı İş Girişi, durum değiştirme). Dış Teknisyen: sadece kendisine atanmış işleri görür, kabul eder/reddeder, tarama indirir, tasarım yükler ve sohbet edebilir — durum değiştiremez, hekim adı da kendisine baş harfleriyle gösterilir.' },
   { keywords: ['hekim adı görünmüyor','baş harf','gizli isim'],
     a: 'Dış Teknisyen olarak giriş yaptıysanız, gizlilik amacıyla hekim adları tam olarak değil sadece baş harfleriyle (örn. "A.Y.") gösterilir. Bu normal bir davranıştır.' },
   { keywords: ['sohbet','mesaj','yazış','hekimle konuş'],
@@ -1274,6 +1278,34 @@ function techLogout() {
 
 // ── Canlı Veri (giriş yaptıktan sonra başlar) ────────────
 let _jobsRef = null, _pendingRef = null;
+// ── İş bildirimleri: önceki anlık görüntüyle karşılaştırılır; ilk
+// yüklemede (geçmiş kayıtlar için) bildirim gösterilmez.
+let _prevJobsSnap = null; // id -> { designStatus }
+function notifyJobChanges(jobs) {
+  const next = {};
+  jobs.forEach(j => { next[j.id] = { designStatus: j.designStatus || null }; });
+  const prev = _prevJobsSnap;
+  _prevJobsSnap = next;
+  if (!prev) return;
+  jobs.forEach(j => {
+    const label = `${j.patient || '—'} — ${j.type || ''}`.trim();
+    const old = prev[j.id];
+    if (!old) {
+      fireNativeAlert('Yeni İş Atandı', label, 'job-new-' + j.id);
+      toast('🆕 Yeni iş atandı: ' + label, 'info');
+      return;
+    }
+    if (j.designStatus !== old.designStatus) {
+      if (j.designStatus === 'revision') {
+        const note = j.designRevisionNote || '';
+        fireNativeAlert('Revizyon istendi', `${label}${note ? ' — Revizyon istendi: ' + note : ''}`, 'job-rev-' + j.id);
+        toast('🔁 Revizyon istendi: ' + (note || label), 'error');
+      } else if (j.designStatus === 'approved') {
+        toast('✅ Tasarım onaylandı: ' + label, 'success');
+      }
+    }
+  });
+}
 function startLiveData() {
   if (_jobsRef) return; // zaten dinleniyor
   // Sadece bu teknisyene atanmış kayıtlar sorgulanır (kurallar da bunu zorunlu kılar)
@@ -1281,6 +1313,7 @@ function startLiveData() {
   _jobsRef.on('value', snap => {
     const data = snap.val() || {};
     allJobs = Object.values(data).filter(j => j.techId === currentTech.id && !j.deleted);
+    notifyJobChanges(allJobs);
     renderAll();
     syncTechChatThreads();
   }, err => console.error('İşler okunamadı:', err));
@@ -1293,6 +1326,7 @@ function startLiveData() {
 }
 function stopLiveData() {
   if (_jobsRef) { _jobsRef.off(); _jobsRef = null; }
+  _prevJobsSnap = null;
   if (_pendingRef) { _pendingRef.off(); _pendingRef = null; }
   allJobs = []; allPendingJobs = [];
 }
@@ -1384,7 +1418,7 @@ function renderAll() {
 }
 
 function renderStats() {
-  const active = allJobs.filter(j => j.status !== 'Tamamlandı');
+  const active = allJobs.filter(isActiveTechJob);
   const nowMonth = new Date().toISOString().slice(0,7);
   const doneThisMonth = allJobs.filter(j => j.status === 'Tamamlandı' && j.completedAt && j.completedAt.slice(0,7) === nowMonth).length;
   document.getElementById('st-wait').textContent = active.filter(j => j.status === 'Bekliyor').length;
@@ -1438,7 +1472,62 @@ function maskDoctorName(name) {
   return parts.map(p => p.charAt(0).toLocaleUpperCase('tr-TR') + '.').join('');
 }
 function displayDoctorName(name) {
-  return techType === 'dis' ? maskDoctorName(name) : escHtml(name || '-');
+  return escHtml(techType === 'dis' ? maskDoctorName(name) : (name || '-'));
+}
+
+// ── Tasarım akışı yardımcıları (iş akışı spec v2026-12-12) ─────────
+// Dış teknisyen için iş, tasarımı laboratuvarca onaylandığında ya da
+// laboratuvar işi Tasarımda'nın ötesine taşıdığında "bitmiş" sayılır.
+function isDisDoneJob(j) {
+  return j.designStatus === 'approved' || !(j.status === 'Bekliyor' || j.status === 'Tasarımda' || !j.status);
+}
+function isActiveTechJob(j) {
+  return techType === 'dis' ? !isDisDoneJob(j) : j.status !== 'Tamamlandı';
+}
+function isDoneTechJob(j) {
+  return techType === 'dis' ? isDisDoneJob(j) : j.status === 'Tamamlandı';
+}
+// Tamamlanan sekmesindeki tarih: dış teknisyende tasarım onay/gönderim
+// tarihi, iç teknisyende tamamlanma tarihi.
+function techDoneDate(j) {
+  return techType === 'dis' ? (j.designApprovedAt || j.designSubmittedAt || '') : (j.completedAt || '');
+}
+function techDoneDateKey(j) {
+  const d = techDoneDate(j);
+  return d ? d.slice(0,10) : (j.dateout || '');
+}
+// Dış teknisyen aramada hekimin gerçek adıyla değil maskeli adıyla eşleşir
+function searchableDoctorName(name) {
+  return (techType === 'dis' ? maskDoctorName(name) : (name || '')).toLocaleLowerCase('tr-TR');
+}
+// İş satırında gösterilecek kompakt bilgi satırı + tasarım durum bantları
+function jobInfoBlockHtml(j) {
+  const teeth = j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth.slice().sort((a,b)=>a-b) : [];
+  const parts = [];
+  if (teeth.length) parts.push(`🦷 ${escHtml(teeth.join(', '))}`);
+  if (j.toothColor) parts.push(`🎨 ${escHtml(j.toothColor)}`);
+  if (j.implantBrand) parts.push(`🔩 ${escHtml(j.implantBrand)}`);
+  let h = parts.length ? `<div style="font-size:10.5px;color:var(--text-soft);margin-top:3px">${parts.join(' · ')}</div>` : '';
+  if (j.note) h += `<div style="font-size:10.5px;color:var(--text-soft);margin-top:2px">📝 ${escHtml(j.note)}</div>`;
+  if (j.dispatchNote) h += `<div style="font-size:10.5px;color:var(--text-soft);margin-top:2px">🚚 ${escHtml(j.dispatchNote)}</div>`;
+  if (j.designStatus === 'revision') {
+    h += `<div style="margin-top:4px;padding:5px 7px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:11px;font-weight:600">🔁 Revizyon istendi${j.designRevisionNote ? ': ' + escHtml(j.designRevisionNote) : ''}</div>`;
+  } else if (j.designStatus === 'approved') {
+    h += `<div style="margin-top:4px;padding:4px 7px;border-radius:6px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:11px;font-weight:600">✅ Tasarım onaylandı</div>`;
+  } else if (j.designStatus === 'submitted') {
+    h += `<div style="margin-top:4px;padding:4px 7px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#b45309;font-size:11px;font-weight:600">⏳ Kontrol bekleniyor</div>`;
+  }
+  if (techType === 'ic' && j.completionRejectReason && j.status !== 'Tamamlandı') {
+    h += `<div style="margin-top:4px;padding:5px 7px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:11px;font-weight:600">↩ Son kontrol reddi: ${escHtml(j.completionRejectReason)}</div>`;
+  }
+  return h;
+}
+// Sohbet penceresini iş numarasıyla açar (başlık metni onclick içine
+// gömülmez — hasta adındaki tırnak işaretleri JS'i bozmasın diye).
+function openJobChatById(jobId) {
+  const j = allJobs.find(x => x.id === jobId);
+  const title = j ? `${(j.patient||'—')} — ${(j.type||'')}`.trim() : 'İş Sohbeti';
+  openJobChatModal(jobId, title, '👨‍⚕️ Bu işin hekimiyle yazışıyorsunuz');
 }
 
 // "Gelen İşler" ve "İşleme Alınanlar" artık TEK bir listede birleşik —
@@ -1455,11 +1544,14 @@ function renderJobsByStage() {
   const requiresAcceptance = !isInternal;
   const statusPriority = { 'Bekliyor': 0, 'Tasarımda': 1, 'Üretimde': 2, 'Makyajda': 3 };
   let active = allJobs
-    .filter(j => j.status !== 'Tamamlandı')
+    .filter(isActiveTechJob)
     .sort((a,b) => {
       const aNew = isIncomingJob(a, requiresAcceptance) ? 0 : 1;
       const bNew = isIncomingJob(b, requiresAcceptance) ? 0 : 1;
       if (aNew !== bNew) return aNew - bNew;
+      // Revizyon istenen işler üstte
+      const aRev = a.designStatus === 'revision' ? 0 : 1, bRev = b.designStatus === 'revision' ? 0 : 1;
+      if (aRev !== bRev) return aRev - bRev;
       const pa = statusPriority[a.status] ?? 9, pb = statusPriority[b.status] ?? 9;
       if (pa !== pb) return pa - pb;
       return (a.dateout||'9999').localeCompare(b.dateout||'9999');
@@ -1467,60 +1559,74 @@ function renderJobsByStage() {
   const q = (document.getElementById('jobs-search')?.value || '').trim().toLocaleLowerCase('tr-TR');
   if (q) {
     active = active.filter(j =>
-      (j.drName||'').toLocaleLowerCase('tr-TR').includes(q) ||
+      searchableDoctorName(j.drName).includes(q) ||
       (j.patient||'').toLocaleLowerCase('tr-TR').includes(q) ||
       (j.type||'').toLocaleLowerCase('tr-TR').includes(q));
   }
+  _techJobsFilteredList = active; // PDF dışa aktarımı için
   if (!active.length) {
     el.innerHTML = q
       ? `<div class="empty-state"><div class="icon">🔍</div><h4>Sonuç bulunamadı</h4><p style="font-size:12px">Arama kriterinize uyan bir kayıt yok.</p></div>`
       : `<div class="empty-state"><div class="icon">🎉</div><h4>Devam eden işiniz yok</h4><p style="font-size:12px">Tüm işler tamamlandı!</p></div>`;
     return;
   }
-  _techJobsFilteredList = active; // PDF dışa aktarımı için
   let h = `<div class="table-wrap"><table><thead><tr>
     <th>Hekim</th><th>Hasta</th><th>İş</th><th>Teslim</th>${requiresAcceptance ? '<th>Kabul</th>' : ''}<th>Durum</th><th>Tarama</th><th>Tasarım</th><th>Sohbet</th>${isInternal ? '<th>İşlem</th>' : ''}
   </tr></thead><tbody>`;
   active.forEach(j => {
+    const jid = Number(j.id);
     const overdue = j.dateout && j.dateout < today();
     const fileCount = Array.isArray(j.files) ? j.files.length : 0;
     const designCount = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
     const isNew = j.status === 'Bekliyor';
     const accepted = !requiresAcceptance || !!j.acceptedByTech;
-    const chatTitle = `${(j.patient||'—')} — ${(j.type||'')}`.trim();
-    const chatSub = '👨‍⚕️ Bu işin hekimiyle yazışıyorsunuz';
-    const acceptCell = accepted
-      ? `<span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0" title="${j.acceptedAt ? new Date(j.acceptedAt).toLocaleString('tr-TR') : ''}">✅ Kabul Edildi</span>`
-      : `<button class="btn btn-sm btn-primary" onclick="acceptJob(${j.id})" style="background:#16a34a;border-color:#16a34a;font-weight:700">✅ Kabul Et</button>`;
+    const declined = requiresAcceptance && !accepted && !!j.techDeclinedAt;
+    let acceptCell;
+    if (accepted) {
+      acceptCell = `<span class="badge" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0" title="${j.acceptedAt ? escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR')) : ''}">✅ Kabul Edildi</span>`;
+    } else if (declined) {
+      acceptCell = `<div style="display:flex;flex-direction:column;gap:4px;max-width:190px">
+          <span style="font-size:11px;font-weight:700;color:#b91c1c">⛔ Reddettiniz — laboratuvar yeniden atayacak</span>
+          ${j.techDeclineReason ? `<span style="font-size:10.5px;color:var(--text-soft)">Gerekçe: ${escHtml(j.techDeclineReason)}</span>` : ''}
+          <button class="btn btn-sm btn-outline" onclick="acceptJob(${jid})">✅ Yine de Kabul Et</button>
+        </div>`;
+    } else {
+      acceptCell = `<div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-primary" onclick="acceptJob(${jid})" style="background:#16a34a;border-color:#16a34a;font-weight:700">✅ Kabul Et</button>
+          <button class="btn btn-sm btn-outline" onclick="declineJob(${jid})" style="color:#b91c1c;border-color:#fecaca">⛔ Reddet</button>
+        </div>`;
+    }
     const scanCell = !accepted
       ? `<span style="color:var(--text-soft);font-size:10.5px;font-style:italic">Önce işi kabul edin</span>`
-      : (fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${j.id}, 'scan')">📦 ${fileCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>');
-    h += `<tr${(requiresAcceptance && !accepted) ? ' style="background:#fffbeb"' : ''}>
+      : (fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'scan')">📦 ${fileCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>');
+    const rowStyle = declined ? ' style="background:#f3f4f6;opacity:.8"'
+      : (requiresAcceptance && !accepted) ? ' style="background:#fffbeb"'
+      : (j.designStatus === 'revision') ? ' style="background:#fff5f5"' : '';
+    // İç teknisyen durum menüsü — yalnızca izin verilen 4 değer
+    const statusOpts = [['Tasarımda','🎨 Tasarımda'],['Üretimde','🔧 Üretimde'],['Makyajda','💄 Makyajda'],['Tamamlama Onayı','✅ Bitti → Son Kontrol']];
+    const knownStatus = statusOpts.some(o => o[0] === j.status);
+    const statusSelect = `<select class="status-select" onchange="techSetStatus(${jid},this.value)">
+          ${knownStatus ? '' : `<option value="" disabled selected>${escHtml((JOB_STATUS_ICONS[j.status]||'') + ' ' + (j.status||'—'))}</option>`}
+          ${statusOpts.map(o => `<option value="${escHtml(o[0])}" ${j.status===o[0]?'selected':''}>${escHtml(o[1])}</option>`).join('')}
+        </select>`;
+    h += `<tr${rowStyle}>
       <td data-label="Hekim"><strong>${displayDoctorName(j.drName)}</strong></td>
       <td data-label="Hasta">${escHtml(j.patient||'-')}</td>
-      <td data-label="İş">${escHtml(j.type||'-')}${j.orderGroupId ? ` <span title="Bu, aynı siparişin ${j.orderGroupTotal||''} kaleminden biri" style="font-size:9px;color:var(--primary);font-weight:700">🔗 ${(j.orderGroupIndex??0)+1}/${j.orderGroupTotal||'?'}</span>` : ''}</td>
+      <td data-label="İş">${escHtml(j.type||'-')}${j.orderGroupId ? ` <span title="Bu, aynı siparişin ${escHtml(j.orderGroupTotal||'')} kaleminden biri" style="font-size:9px;color:var(--primary);font-weight:700">🔗 ${(Number(j.orderGroupIndex)||0)+1}/${escHtml(j.orderGroupTotal||'?')}</span>` : ''}${jobInfoBlockHtml(j)}</td>
       <td data-label="Teslim" style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
       ${requiresAcceptance ? `<td data-label="Kabul">${acceptCell}</td>` : ''}
       <td data-label="Durum"><span class="badge ${j.status==='Bekliyor'?'wait':'proc'}">${isNew ? '🆕 ' : (JOB_STATUS_ICONS[j.status]||'')} ${escHtml(j.status||'-')}</span></td>
       <td data-label="Tarama">${scanCell}</td>
       <td data-label="Tasarım">
         <div style="display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:170px">
-          ${designCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount} dosya</button>` : ''}
-          <button class="btn btn-sm btn-primary" onclick="document.getElementById('design-upload-${j.id}').click()">📤 Tasarım Yükle</button>
-          <input type="file" id="design-upload-${j.id}" multiple style="display:none" onchange="onDesignFilesPicked(${j.id}, this.files)">
-          <textarea class="implant-note-input" id="implant-note-${j.id}" placeholder="İmplant parçaları (marka, çap, uzunluk vb. — opsiyonel)" rows="2" onblur="saveImplantNote(${j.id}, this.value)">${escHtml(j.implantParts||'')}</textarea>
+          ${designCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'design')">🎨 ${designCount} dosya</button>` : ''}
+          <button class="btn btn-sm btn-primary" onclick="document.getElementById('design-upload-${jid}').click()">📤 ${j.designStatus === 'revision' ? 'Revize Tasarım Yükle' : 'Tasarım Yükle'}</button>
+          <input type="file" id="design-upload-${jid}" multiple style="display:none" onchange="onDesignFilesPicked(${jid}, this.files)">
+          <textarea class="implant-note-input" id="implant-note-${jid}" placeholder="İmplant parçaları (marka, çap, uzunluk vb. — opsiyonel)" rows="2" onblur="saveImplantNote(${jid}, this.value)">${escHtml(j.implantParts||'')}</textarea>
         </div>
       </td>
-      <td data-label=""><button class="btn btn-sm btn-outline" onclick="openJobChatModal(${j.id}, '${escHtml(chatTitle).replace(/'/g,"\\'")}', '${escHtml(chatSub).replace(/'/g,"\\'")}')">💬</button></td>
-      ${isInternal ? `<td data-label="İşlem">
-        <select class="status-select" onchange="techSetStatus(${j.id},this.value)">
-          <option value="Bekliyor"   ${j.status==='Bekliyor'  ?'selected':''}>⏳ Bekliyor</option>
-          <option value="Tasarımda"  ${j.status==='Tasarımda' ?'selected':''}>🎨 Tasarımda</option>
-          <option value="Üretimde"   ${j.status==='Üretimde'  ?'selected':''}>🔧 Üretimde</option>
-          <option value="Makyajda"   ${j.status==='Makyajda'  ?'selected':''}>💄 Makyajda</option>
-          <option value="Tamamlama Onayı" ${j.status==='Tamamlama Onayı'?'selected':''}>✅ Bitti → Onaya</option>
-        </select>
-      </td>` : ''}
+      <td data-label=""><button class="btn btn-sm btn-outline" onclick="openJobChatById(${jid})">💬</button></td>
+      ${isInternal ? `<td data-label="İşlem">${statusSelect}</td>` : ''}
     </tr>`;
   });
   el.innerHTML = h + '</tbody></table></div>';
@@ -1530,16 +1636,39 @@ function renderJobsByStage() {
 // kabul eder. Kabul edilmeden dosya indirilemez — bu hem işin gözden
 // kaçmamasını garanti eder hem de admin panelinde hangi işlerin
 // teknisyen tarafından fark edildiğini net şekilde gösterir.
+// Daha önce reddedilmiş bir iş kabul edilirse ret alanları temizlenir.
 function acceptJob(jobId) {
   rtdb.ref(`${dbRoot}/jobs/${jobId}`).update({
     acceptedByTech: true,
     acceptedAt: new Date().toISOString(),
-    acceptedByTechName: currentTech ? currentTech.name : ''
+    acceptedByTechName: currentTech ? currentTech.name : '',
+    techDeclinedAt: null,
+    techDeclineReason: null
   }).then(() => toast('✅ İş kabul edildi — tarama dosyası artık indirilebilir', 'success'))
     .catch(err => toast('Kabul işlemi kaydedilemedi: ' + err.message, 'error'));
 }
 
+// Dış teknisyen atanan işi gerekçe yazarak reddeder. İş kendisine atanmış
+// olarak kalır (laboratuvar reddi görüp başka teknisyene atar).
+function declineJob(jobId) {
+  if (techType !== 'dis') return;
+  const j = allJobs.find(x => x.id === jobId);
+  if (!j) { toast('İş bulunamadı!', 'error'); return; }
+  const reason = prompt('Bu işi neden reddediyorsunuz? (zorunlu)\n\nLaboratuvar işi başka bir teknisyene atayacak.');
+  if (reason === null) return;
+  const text = reason.trim();
+  if (!text) { toast('Reddetmek için gerekçe yazmalısınız', 'error'); return; }
+  rtdb.ref(`${dbRoot}/jobs/${jobId}`).update({
+    techDeclinedAt: new Date().toISOString(),
+    techDeclineReason: text.slice(0, 500)
+  }).then(() => toast('⛔ İş reddedildi — laboratuvar yeniden atayacak', 'info'))
+    .catch(err => toast('Ret kaydedilemedi: ' + err.message, 'error'));
+}
+
 // ── Tamamlanan İşler — tarih aralığı + arama filtreli ─────────────
+// İç teknisyen: status 'Tamamlandı' (tarih = completedAt).
+// Dış teknisyen: tasarımı onaylanmış ya da Tasarımda'nın ötesine geçmiş
+// işler (tarih = designApprovedAt || designSubmittedAt).
 function renderCompletedJobs() {
   const el = document.getElementById('completed-jobs-container');
   if (!el) return;
@@ -1547,17 +1676,18 @@ function renderCompletedJobs() {
   const to   = document.getElementById('done-range-to')?.value || '';
   const q = (document.getElementById('jobs-search')?.value || '').trim().toLocaleLowerCase('tr-TR');
 
-  let done = allJobs.filter(j => j.status === 'Tamamlandı');
-  if (from) done = done.filter(j => (j.completedAt ? j.completedAt.slice(0,10) : j.dateout) >= from);
-  if (to)   done = done.filter(j => (j.completedAt ? j.completedAt.slice(0,10) : j.dateout) <= to);
+  let done = allJobs.filter(isDoneTechJob);
+  if (from) done = done.filter(j => techDoneDateKey(j) >= from);
+  if (to)   done = done.filter(j => techDoneDateKey(j) <= to);
   if (q) {
     done = done.filter(j =>
-      (j.drName||'').toLocaleLowerCase('tr-TR').includes(q) ||
+      searchableDoctorName(j.drName).includes(q) ||
       (j.patient||'').toLocaleLowerCase('tr-TR').includes(q) ||
       (j.type||'').toLocaleLowerCase('tr-TR').includes(q));
   }
-  done.sort((a,b) => (b.completedAt || b.dateout || '').localeCompare(a.completedAt || a.dateout || ''));
+  done.sort((a,b) => (techDoneDate(b) || b.dateout || '').localeCompare(techDoneDate(a) || a.dateout || ''));
 
+  _techJobsFilteredList = done; // PDF dışa aktarımı için
   if (!done.length) {
     const hasFilters = from || to || q;
     el.innerHTML = hasFilters
@@ -1565,30 +1695,30 @@ function renderCompletedJobs() {
       : `<div class="empty-state"><div class="icon">✅</div><h4>Tamamlanan iş yok</h4><p style="font-size:12px">Henüz tamamladığınız bir iş yok.</p></div>`;
     return;
   }
-  _techJobsFilteredList = done; // PDF dışa aktarımı için
+  const dateHeader = techType === 'dis' ? 'Tasarım Onayı' : 'Tamamlanma';
   let h = `<div class="table-wrap"><table><thead><tr>
-    <th>Hekim</th><th>Hasta</th><th>İş</th><th>Teslim</th><th>Tamamlanma</th><th>Tarama</th><th>Tasarım</th><th>Sohbet</th>
+    <th>Hekim</th><th>Hasta</th><th>İş</th><th>Teslim</th><th>${dateHeader}</th><th>Tarama</th><th>Tasarım</th><th>Sohbet</th>
   </tr></thead><tbody>`;
   done.forEach(j => {
+    const jid = Number(j.id);
     const fileCount = Array.isArray(j.files) ? j.files.length : 0;
     const designCount = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
-    const completedStr = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
-    const chatTitle = `${(j.patient||'—')} — ${(j.type||'')}`.trim();
-    const chatSub = '👨‍⚕️ Bu işin hekimiyle yazışıyorsunuz';
+    const dd = techDoneDate(j);
+    const completedStr = dd ? new Date(dd).toLocaleDateString('tr-TR') : '—';
     h += `<tr>
       <td data-label="Hekim"><strong>${displayDoctorName(j.drName)}</strong></td>
       <td data-label="Hasta">${escHtml(j.patient||'-')}</td>
-      <td data-label="İş">${escHtml(j.type||'-')}${j.orderGroupId ? ` <span title="Bu, aynı siparişin ${j.orderGroupTotal||''} kaleminden biri" style="font-size:9px;color:var(--primary);font-weight:700">🔗</span>` : ''}</td>
+      <td data-label="İş">${escHtml(j.type||'-')}${j.orderGroupId ? ` <span title="Bu, aynı siparişin ${escHtml(j.orderGroupTotal||'')} kaleminden biri" style="font-size:9px;color:var(--primary);font-weight:700">🔗</span>` : ''}${jobInfoBlockHtml(j)}</td>
       <td data-label="Teslim">${fmtDate(j.dateout)}</td>
-      <td data-label="Tamamlanma">${completedStr}</td>
-      <td data-label="Tarama">${fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${j.id}, 'scan')">📦 ${fileCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td data-label="${dateHeader}">${escHtml(completedStr)}</td>
+      <td data-label="Tarama">${fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'scan')">📦 ${fileCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="Tasarım">
         <div style="display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:170px">
-          ${designCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}
-          <textarea class="implant-note-input" id="implant-note-${j.id}" placeholder="İmplant parçaları (opsiyonel)" rows="2" onblur="saveImplantNote(${j.id}, this.value)">${escHtml(j.implantParts||'')}</textarea>
+          ${designCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'design')">🎨 ${designCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}
+          <textarea class="implant-note-input" id="implant-note-${jid}" placeholder="İmplant parçaları (opsiyonel)" rows="2" onblur="saveImplantNote(${jid}, this.value)">${escHtml(j.implantParts||'')}</textarea>
         </div>
       </td>
-      <td data-label=""><button class="btn btn-sm btn-outline" onclick="openJobChatModal(${j.id}, '${escHtml(chatTitle).replace(/'/g,"\\'")}', '${escHtml(chatSub).replace(/'/g,"\\'")}')">💬</button></td>
+      <td data-label=""><button class="btn btn-sm btn-outline" onclick="openJobChatById(${jid})">💬</button></td>
     </tr>`;
   });
   el.innerHTML = h + '</tbody></table></div>';
@@ -1598,10 +1728,13 @@ function techSetStatus(jobId, status) {
   // "Tamamlandı" hekimin carisine borç yazdığı için son onay yöneticidedir;
   // teknisyen işi "Tamamlama Onayı"na gönderir.
   if (status === 'Tamamlandı') status = 'Tamamlama Onayı';
+  // Dış teknisyen durum yazamaz; iç teknisyen yalnızca 4 değeri seçebilir
+  if (techType !== 'ic') { toast('Durum değişikliğini laboratuvar yapar', 'error'); return; }
+  if (!['Tasarımda','Üretimde','Makyajda','Tamamlama Onayı'].includes(status)) return;
   const updates = { status, statusUpdatedAt: new Date().toISOString() };
   if (status === 'Tamamlama Onayı') updates.submittedForApprovalAt = new Date().toISOString();
   rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(updates)
-    .then(() => toast(status === 'Tamamlama Onayı' ? '✅ İş bitti olarak yönetici onayına gönderildi' : '🔄 Durum güncellendi', 'success'))
+    .then(() => toast(status === 'Tamamlama Onayı' ? '✅ İş son kontrole (yönetici onayına) gönderildi' : '🔄 Durum güncellendi', 'success'))
     .catch(e => toast('Hata: ' + e.message, 'error'));
 }
 
@@ -1611,7 +1744,7 @@ function renderPendingEntries() {
   let list = allPendingJobs.slice().sort((a,b) => b.id - a.id);
   if (q) {
     list = list.filter(p =>
-      (p.drName||'').toLocaleLowerCase('tr-TR').includes(q) ||
+      searchableDoctorName(p.drName).includes(q) ||
       (p.patient||'').toLocaleLowerCase('tr-TR').includes(q) ||
       (p.type||'').toLocaleLowerCase('tr-TR').includes(q));
   }
@@ -1631,7 +1764,7 @@ function renderPendingEntries() {
       ? `<span class="badge reject">Reddedildi</span>`
       : `<span class="badge pending">Onay Bekliyor</span>`;
     h += `<tr>
-      <td data-label="Hekim">${escHtml(p.drName||'-')}</td>
+      <td data-label="Hekim">${displayDoctorName(p.drName)}</td>
       <td data-label="Hasta">${escHtml(p.patient||'-')}</td>
       <td data-label="İş">${p.type ? escHtml(p.type) : '<span style="color:#9ca3af">—</span>'}</td>
       <td data-label="Teslim">${fmtDate(p.dateout)}</td>
@@ -1658,9 +1791,9 @@ function exportTechJobsPdf() {
     let statusText;
     if (techJobsSubTab === 'pending') statusText = j.status === 'Reddedildi' ? 'Reddedildi' : 'Onay Bekliyor';
     else if (techJobsSubTab === 'active') statusText = j.status || '—';
-    else statusText = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
+    else { const dd = techDoneDate(j); statusText = dd ? new Date(dd).toLocaleDateString('tr-TR') : '—'; }
     return `<tr>
-      <td>${escHtml(displayDoctorName(j.drName))}</td>
+      <td>${displayDoctorName(j.drName)}</td>
       <td>${escHtml(j.patient||'—')}</td>
       <td>${escHtml(j.type||'—')}</td>
       <td>${j.dateout ? fmtDate(j.dateout) : '—'}</td>
@@ -1831,7 +1964,7 @@ function renderFileManager() {
       <div class="fm-file-row">
         <span class="fm-file-icon">📄</span>
         <a class="fm-file-name" href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
-        <button class="fm-file-del" onclick="deleteJobFile(${_fmJobId}, '${_fmFileType}', ${i})">🗑️ Sil</button>
+        ${isScan ? '' : `<button class="fm-file-del" onclick="deleteJobFile(${Number(_fmJobId)}, 'design', ${i})">🗑️ Sil</button>`}
       </div>`).join('');
   }
   const downloadBtn = document.getElementById('fm-download-all-btn');
@@ -1843,9 +1976,12 @@ function renderFileManager() {
 // dosyasını düzeltmek için). confirm ile onay alınır, geri dönüşü yoktur
 // — silinen dosyanın yerine doğrusu tekrar yüklenebilir.
 async function deleteJobFile(jobId, fileType, index) {
+  // Tarama dosyaları (hekimden gelen 'files') teknisyen tarafından ASLA
+  // silinemez — yalnızca kendi yüklediği tasarım dosyalarını silebilir.
+  if (fileType !== 'design') { toast('Tarama dosyaları silinemez', 'error'); return; }
   const j = allJobs.find(x => x.id === jobId);
   if (!j) return;
-  const field = fileType === 'scan' ? 'files' : 'designFiles';
+  const field = 'designFiles';
   const arr = Array.isArray(j[field]) ? j[field] : [];
   const f = arr[index];
   if (!f) return;
@@ -2012,21 +2148,19 @@ async function onDesignFilesPicked(jobId, fileListObj) {
   const existing = Array.isArray(j.designFiles) ? j.designFiles : [];
   const merged = existing.concat(uploaded);
   try {
-    // Tasarım dosyası yüklendiğinde iş otomatik olarak "kazımaya hazır"
-    // durumuna (Üretimde) geçer — teknisyenin ayrıca elle durum
-    // değiştirmesini beklemeden, admin bu işin artık indirilip
-    // kazılmaya hazır olduğunu anında görür. İş zaten daha ileri bir
-    // aşamadaysa (Makyajda, Tamamlama Onayı, Tamamlandı) durum GERİYE
-    // alınmaz — sadece "Bekliyor"/"Tasarımda" aşamasındaysa ilerletilir.
+    // Tasarım yüklemek işin DURUMUNU DEĞİŞTİRMEZ — tasarım laboratuvara
+    // "kontrol bekliyor" (designStatus='submitted') olarak gider; laboratuvar
+    // onaylayınca iş üretime alınır ya da revizyon istenir.
+    // designRevisionNote geçmiş için korunur (silinmez).
+    const nowIso = new Date().toISOString();
     const updates = {
       designFiles: merged,
-      designFilesUpdatedAt: new Date().toISOString()
+      designFilesUpdatedAt: nowIso,
+      designStatus: 'submitted',
+      designSubmittedAt: nowIso
     };
-    if (j.status === 'Bekliyor' || j.status === 'Tasarımda') {
-      updates.status = 'Üretimde';
-    }
     await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(updates);
-    toast(`✅ ${uploaded.length} tasarım dosyası işe eklendi — kazımaya hazır olarak işaretlendi`, 'success');
+    toast('✅ Tasarım laboratuvara gönderildi — kontrol bekleniyor', 'success');
   } catch (err) {
     console.error(err);
     toast('❌ Kaydedilemedi: ' + err.message, 'error');
@@ -2507,6 +2641,21 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {
+   "v": "2.1.0",
+   "d": "12.12.2026",
+   "t": "Tasarım akışı",
+   "items": [
+    "Tasarım yüklemek artık işin durumunu değiştirmez; tasarım laboratuvara “Kontrol bekleniyor” olarak gider.",
+    "Laboratuvar tasarımı onaylarsa “✅ Tasarım onaylandı”, revizyon isterse kırmızı revizyon notu görünür ve bildirim gelir.",
+    "Dış teknisyen atanan işi gerekçe yazarak “⛔ Reddet” ile reddedebilir; laboratuvar işi yeniden atar.",
+    "Dış teknisyende “Devam Eden” yalnızca tasarımı henüz onaylanmamış işleri gösterir; onaylananlar “Tamamlananlar”a geçer.",
+    "Her işte diş numaraları, renk, not, implant markası ve gönderim notu görünür.",
+    "Yeni iş atandığında bildirim alırsınız.",
+    "İç teknisyen durum menüsü: Tasarımda, Üretimde, Makyajda, “Bitti → Son Kontrol”.",
+    "Tarama dosyaları artık teknisyen tarafından silinemez; yalnızca tasarım dosyaları silinebilir."
+   ]
+  },
   {
    "v": "2.0.0",
    "d": "11.12.2026",

@@ -1058,7 +1058,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
         <div class="nav-item" onclick="showPage('chat',this)"><span class="nav-icon">💬</span>Mesajlar<span class="nav-badge" id="badge-chat" style="display:none;background:var(--danger)">0</span></div>
         <div class="nav-item" onclick="showPage('pending',this)"><span class="nav-icon">🔔</span>Onay Bekleyen<span class="nav-badge" id="badge-pending" style="display:none;background:var(--danger)">0</span></div>
         <div class="nav-item" onclick="showPage('dispatch',this)"><span class="nav-icon">🎯</span>İş Dağıtım Merkezi<span class="nav-badge" id="badge-dispatch" style="display:none;background:var(--warning)">0</span></div>
-        <div class="nav-item active" onclick="showPage('jobs',this)"><span class="nav-icon">📋</span>Devam Eden İşler<span class="nav-badge" id="badge-jobs">0</span></div>
+        <div class="nav-item active" onclick="showPage('jobs',this)"><span class="nav-icon">📋</span>Devam Eden İşler<span class="nav-badge" id="badge-jobs">0</span><span class="nav-badge" id="badge-design" title="Tasarım geldi — kontrol bekliyor" style="display:none;margin-left:4px;background:#a21caf">0</span></div>
         <div class="nav-item" onclick="showPage('done',this)"><span class="nav-icon">✅</span>Tamamlanan İşler</div>
         <div class="nav-item" onclick="showPage('files',this)"><span class="nav-icon">🗂️</span>Dosyalar</div>
         <div class="nav-item" onclick="showPage('doctors',this)"><span class="nav-icon">👨‍⚕️</span>Hekimler</div>
@@ -1173,6 +1173,8 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
           <input type="text" class="inp" placeholder="🔍 Ara..." id="jobs-search" oninput="renderJobs()" style="width:200px">
           <select class="inp" id="jobs-status-filter" onchange="renderJobs()">
             <option value="">Tüm Durumlar</option>
+            <option value="__design">🎨 Tasarım Geldi (kontrol)</option>
+            <option value="__declined">⛔ Teknisyen Reddetti</option>
             <option value="Bekliyor">⏳ Bekliyor</option>
             <option value="Tasarımda">🎨 Tasarımda</option>
             <option value="Üretimde">🔧 Üretimde</option>
@@ -2026,10 +2028,11 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
         <button class="btn btn-outline" onclick="renderDispatch()">🔄 Yenile</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px" id="dispatch-stats"></div>
+      <div id="dispatch-design-review"></div>
       <div style="display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start">
         <div class="d-col">
           <div class="d-col-hdr" style="background:#fff8f0">
-            <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px">📥 Atanmamış</div>
+            <div style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px" title="Atanmamış işler ve teknisyenin reddettiği (yeniden atanması gereken) işler">📥 Atanmamış / Reddedilen</div>
             <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#fff7ed;color:#c2410c" id="unassigned-count">0</span>
           </div>
           <div style="padding:8px 10px;border-bottom:1px solid var(--border)">
@@ -2809,16 +2812,20 @@ function showCompletionNotification(job) {
   if (!stack) return;
   const notifId = 'compnotif-' + job.id;
   if (document.getElementById(notifId)) return; // zaten gösteriliyor, tekrar ekleme
-  fireNativeAlert('İş Tamamlandı', `${job.patient||'—'}${job.type ? ' — ' + job.type : ''}`, notifId);
+  fireNativeAlert('Son kontrol / onay bekliyor', `${job.patient||'—'}${job.type ? ' — ' + job.type : ''}`, notifId);
   const div = document.createElement('div');
   div.id = notifId;
   div.className = 'completion-notif';
   div.innerHTML = `
-    <div class="cn-icon">✅</div>
+    <div class="cn-icon">📨</div>
     <div class="cn-body">
-      <div class="cn-title">İş Tamamlandı</div>
+      <div class="cn-title">Son kontrol / onay bekliyor</div>
       <div class="cn-detail"><b>${escHtml(job.patient||'—')}</b>${job.type ? ' — ' + escHtml(job.type) : ''}</div>
       <div class="cn-detail" style="color:var(--text-soft)">👨‍⚕️ ${escHtml(job.drName||'—')}${job.techName ? ' · 🔧 ' + escHtml(job.techName) : ''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn btn-sm btn-primary" onclick="approveCompletion(${Number(job.id)});if(DB.jobs[${Number(job.id)}]&&DB.jobs[${Number(job.id)}].status==='Tamamlandı')this.closest('.completion-notif').remove()">✅ Onayla</button>
+        <button class="btn btn-sm btn-outline" onclick="goToPendingCompletions();this.closest('.completion-notif').remove()">🔍 İncele</button>
+      </div>
     </div>
     <button class="cn-close" onclick="this.closest('.completion-notif').remove()" title="Kapat">✕</button>
   `;
@@ -2836,17 +2843,20 @@ function showDesignReadyNotification(job) {
   const notifId = 'designnotif-' + job.id + '-' + (job.designFilesUpdatedAt || '');
   if (document.getElementById(notifId)) return;
   const fileCount = Array.isArray(job.designFiles) ? job.designFiles.length : 0;
-  fireNativeAlert('Tasarım Yüklendi — Kazımaya Hazır', `${job.patient||'—'}${job.type ? ' — ' + job.type : ''}`, notifId);
+  fireNativeAlert('Tasarım Yüklendi — Kontrol Bekliyor', `${job.patient||'—'}${job.type ? ' — ' + job.type : ''}`, notifId);
   const div = document.createElement('div');
   div.id = notifId;
   div.className = 'completion-notif';
   div.innerHTML = `
     <div class="cn-icon">🎨</div>
     <div class="cn-body">
-      <div class="cn-title">Tasarım Yüklendi — Kazımaya Hazır</div>
+      <div class="cn-title">Tasarım Yüklendi — Kontrol Bekliyor</div>
       <div class="cn-detail"><b>${escHtml(job.patient||'—')}</b>${job.type ? ' — ' + escHtml(job.type) : ''}</div>
       <div class="cn-detail" style="color:var(--text-soft)">🔧 ${escHtml(job.techName||'—')} · ${fileCount} dosya</div>
-      <button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="downloadAllJobDesignFiles(${job.id});this.closest('.completion-notif').remove()">📦 Şimdi İndir</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn btn-sm btn-primary" onclick="openDesignReview(${Number(job.id)});this.closest('.completion-notif').remove()">🔍 İncele</button>
+        <button class="btn btn-sm btn-outline" onclick="downloadAllJobDesignFiles(${Number(job.id)});this.closest('.completion-notif').remove()">📦 İndir → Üretime Al</button>
+      </div>
     </div>
     <button class="cn-close" onclick="this.closest('.completion-notif').remove()" title="Kapat">✕</button>
   `;
@@ -2894,15 +2904,16 @@ function loadDB() {
     const data = snap.val() || {};
     const newJobs = data.jobs || {};
 
-    // ── TAMAMLANDI BİLDİRİMİ ──────────────────────────────
-    // Bir teknisyen bir işi "Tamamlandı" yaptığı anda, admin panelinde SOL ALT
+    // ── SON KONTROL (TAMAMLAMA ONAYI) BİLDİRİMİ ───────────
+    // Bir iş "Tamamlama Onayı"na geçtiği anda, admin panelinde SOL ALT
     // köşede kalıcı (elle kapatılana kadar kapanmayan) bir bildirim gösterilir.
     // Sadece BU oturumda canlı olarak gerçekleşen geçişler için tetiklenir —
     // sayfa ilk açıldığında geçmişte zaten tamamlanmış işler için bildirim
     // YAĞMURU olmasın diye ilk snapshot'ta (_prevJobStatuses===null) atlanır.
     if (_prevJobStatuses !== null) {
       Object.values(newJobs).forEach(j => {
-        if (j.status === 'Tamamlandı' && _prevJobStatuses[j.id] && _prevJobStatuses[j.id] !== 'Tamamlandı') {
+        // Son kontrol: iş "Tamamlama Onayı"na GİRDİĞİ anda (admin onayı bekliyor)
+        if (j.status === 'Tamamlama Onayı' && !j.deleted && _prevJobStatuses[j.id] && _prevJobStatuses[j.id] !== 'Tamamlama Onayı') {
           showCompletionNotification(j);
         }
       });
@@ -3403,7 +3414,11 @@ function updateBadges() {
   const bj = document.getElementById('badge-jobs');
   if (bj) bj.innerText = active.filter(j => isActiveStatus(j.status)).length;
   // ⚠️ Dağıtım badge'i SADECE tamamlanmamış + atanmamış işleri saymalı
-  const unassigned = active.filter(j => isActiveStatus(j.status) && !j.techId).length;
+  const unassigned = active.filter(j => isActiveStatus(j.status) && (!j.techId || j.techDeclinedAt)).length;
+  // 🎨 Tasarım Geldi rozeti (kontrol bekleyen tasarımlar)
+  const designCount = active.filter(isDesignSubmitted).length;
+  const bdz = document.getElementById('badge-design');
+  if (bdz) { bdz.innerText = designCount; bdz.style.display = designCount ? '' : 'none'; }
   const bd = document.getElementById('badge-dispatch');
   if (bd) { bd.innerText = unassigned; bd.style.display = unassigned ? '' : 'none'; }
   const trashCount = jobArr().filter(j => j.deleted).length;
@@ -4600,9 +4615,23 @@ function renderJobs(resetFilter) {
   const sf = document.getElementById('jobs-status-filter')?.value||'';
   let list = jobArr().filter(j => j.status !== 'Tamamlandı' && !j.deleted).sort((a,b) => b.id-a.id);
   if (q)  list = list.filter(j => (j.drName||'').toLowerCase().includes(q)||(j.patient||'').toLowerCase().includes(q));
-  if (sf) list = list.filter(j => j.status === sf);
-  if (!list.length) { document.getElementById('main-job-list').innerHTML = emptyState('🎉','Devam eden iş yok'); return; }
-  let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th>Durum</th><th></th></tr></thead><tbody>`;
+  if (sf === '__design') list = list.filter(isDesignSubmitted);
+  else if (sf === '__declined') list = list.filter(j => j.techId && j.techDeclinedAt);
+  else if (sf) list = list.filter(j => j.status === sf);
+  // 🎨 TASARIM GELDİ — teknisyenin yüklediği, lab kontrolü bekleyen tasarımlar
+  const reviewList = designReviewJobs().filter(j => !q || (j.drName||'').toLowerCase().includes(q)||(j.patient||'').toLowerCase().includes(q));
+  let pre = '';
+  if (reviewList.length && sf !== '__design') {
+    pre = `<div style="background:#fdf4ff;border:1px solid #f0abfc;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span style="font-size:13px;font-weight:700;color:#a21caf">🎨 Tasarım Geldi — ${reviewList.length} iş kontrol bekliyor</span>
+      <button class="btn btn-sm btn-outline" onclick="document.getElementById('jobs-status-filter').value='__design';renderJobs()">Göster</button>
+    </div>`;
+  }
+  if (sf === '__design') {
+    pre = `<div style="font-size:13px;font-weight:700;color:#a21caf;margin-bottom:10px">🎨 Tasarım Geldi — teknisyenin yüklediği tasarımı inceleyin, onaylayın ya da revizyon isteyin</div>`;
+  }
+  if (!list.length) { document.getElementById('main-job-list').innerHTML = pre + emptyState('🎉', sf === '__design' ? 'Kontrol bekleyen tasarım yok' : 'Devam eden iş yok'); return; }
+  let h = pre + `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th>Durum</th><th></th></tr></thead><tbody>`;
   list.forEach(j => {
     const overdue = j.dateout && j.dateout < today();
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
@@ -4615,7 +4644,7 @@ function renderJobs(resetFilter) {
       <td><strong>${escHtml(j.drName||'—')}</strong>${mailBadge}</td>
       <td>${escHtml(j.patient||'-')}</td>
       <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${j.designSource === 'doctor' ? ` <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>` : ''}</td>
-      <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>${tech.type === 'dis' ? (j.acceptedByTech ? `<div style="font-size:9.5px;color:#047857;font-weight:700;margin-top:3px" title="${j.acceptedAt ? new Date(j.acceptedAt).toLocaleString('tr-TR') : ''}">✅ Kabul Etti</div>` : `<div style="font-size:9.5px;color:#b45309;font-weight:700;margin-top:3px">⏳ Kabul Bekliyor</div>`) : ''}` : '<span style="color:var(--text-soft);font-size:11px">Atanmamış</span>'}</td>
+      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>${j.techDeclinedAt ? `<div style="font-size:10px;color:#b91c1c;font-weight:800;margin-top:3px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:2px 6px" title="${escHtml(new Date(j.techDeclinedAt).toLocaleString('tr-TR'))}">⛔ REDDETTİ${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''}<br><a href="#" onclick="event.preventDefault();openAssignModal(${j.id})" style="color:#b91c1c;text-decoration:underline">Başka teknisyene ata</a></div>` : (tech.type === 'dis' ? (j.acceptedByTech ? `<div style="font-size:9.5px;color:#047857;font-weight:700;margin-top:3px" title="${j.acceptedAt ? escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR')) : ''}">✅ Kabul Etti</div>` : `<div style="font-size:9.5px;color:#b45309;font-weight:700;margin-top:3px">⏳ Kabul Bekliyor</div>`) : '')}` : '<span style="color:var(--text-soft);font-size:11px">Atanmamış</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
       <td>${scanCount ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'scan')">📦 ${scanCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
@@ -4631,7 +4660,7 @@ function renderJobs(resetFilter) {
             <option value="Üretimde"   ${j.status==='Üretimde'  ?'selected':''}>🔧 Üretimde</option>
             <option value="Makyajda"   ${j.status==='Makyajda'  ?'selected':''}>💄 Makyajda</option>
             <option value="Tamamlandı" ${j.status==='Tamamlandı'?'selected':''}>✅ Tamamla</option>
-          </select>`}
+          </select>${designStateChips(j, { noAccept: true, noDecline: true })}${isDesignSubmitted(j) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${designReviewButtons(j)}</div>` : ''}`}
       </td>
       <td><div class="btn-icon-grid">
         <button class="btn btn-sm btn-outline btn-icon" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
@@ -4661,7 +4690,7 @@ function renderDoneJobs() {
   list.forEach(j => dSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j));
   
   let h = `<div style="margin-bottom:12px"><span class="chip">Toplam: ${formatMultiInline(dSums)} · ${list.length} kayıt</span></div>`;
-  h += `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th></th></tr></thead><tbody>`;
+  h += `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th>Hekime Teslim</th><th></th></tr></thead><tbody>`;
   list.forEach(j => {
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     const corrected = Array.isArray(j.corrections) && j.corrections.length > 0;
@@ -4673,11 +4702,12 @@ function renderDoneJobs() {
     h += `<tr>
       <td><strong>${escHtml(j.drName||'—')}</strong>${correctedBadge}</td>
       <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
-      <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td>${fmtDate(j.dateout)}</td>
       <td>${scanCount ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'scan')">📦 ${scanCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
+      <td>${deliveryButtonHtml(j)}</td>
       <td><div class="btn-group">
         <button class="btn btn-sm btn-outline btn-icon" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
         <button class="btn btn-sm btn-outline btn-icon" title="Düzelt (adet, fiyat, renk vb.)" onclick="openJobEditModal(${j.id})" style="color:#b45309;border-color:rgba(245,158,11,.4)">🛠️</button>
@@ -4706,14 +4736,215 @@ function showCorrectionHistory(jobId) {
   alert(msg);
 }
 
+// ═══════════════════════════════════════════════════════
+//  İŞ AKIŞI YARDIMCILARI (v2.3.0) — tasarım kontrolü, teslim,
+//  completedAt temizliği, teknisyen atama kuralları
+// ═══════════════════════════════════════════════════════
+// Durumu değiştirir ve "Tamamlandı" ile ilgili alanları tutarlı tutar:
+// Tamamlandı'ya GİRİŞTE taze completedAt; Tamamlandı'dan ÇIKIŞTA
+// completedAt / completionApproved* / deliveredAt temizlenir.
+function setJobStatusClean(j, s) {
+  if (!j) return;
+  const prev = j.status;
+  j.status = s;
+  // Tasarımı kontrol bekleyen bir iş elle üretime alınırsa tasarım onaylanmış sayılır
+  if (j.designStatus === 'submitted' && ['Üretimde','Makyajda','Tamamlama Onayı','Tamamlandı'].includes(s)) {
+    j.designStatus = 'approved';
+    j.designApprovedAt = new Date().toISOString();
+    j.designApprovedBy = 'Yönetici';
+  }
+  if (s === 'Tamamlandı') {
+    if (prev !== 'Tamamlandı' || !j.completedAt) j.completedAt = new Date().toISOString();
+  } else {
+    delete j.completedAt;
+    if (prev === 'Tamamlandı') {
+      delete j.completionApprovedBy; delete j.completionApprovedAt;
+      delete j.deliveredAt; delete j.deliveredBy;
+    }
+  }
+}
+
+// Bir işin TEK TEK alanlarını yazar (rtdb update) — bütün kaydı ezmez,
+// teknisyenin aynı anda yaptığı değişiklikleri silmez. null = alanı sil.
+function jobFieldUpdate(id, fields) {
+  if (!DB.jobs || !DB.jobs[id]) return Promise.resolve(); // sadece mevcut iş kaydı — jobs/{id} asla yeni oluşturulmaz
+  const apply = o => {
+    if (!o) return;
+    Object.keys(fields).forEach(k => {
+      const v = fields[k];
+      if (v === null || v === undefined) delete o[k];
+      else o[k] = (typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+    });
+  };
+  apply(DB.jobs && DB.jobs[id]);
+  // Sunucu kopyasını da güncelle ki sonraki saveDB() bu kaydı tekrar bütün halinde yazmasın
+  if (_serverState && _serverState.jobs) apply(_serverState.jobs[id]);
+  try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
+  if (isOfflineWorkspace()) return Promise.resolve();
+  const clean = {};
+  Object.keys(fields).forEach(k => { clean[k] = fields[k] === undefined ? null : fields[k]; });
+  return rtdb.ref(dbPath('jobs/' + id)).update(clean)
+    .catch(e => { toast('Kayıt hatası: ' + e.message, 'error'); });
+}
+
+// İş akışı işleminden sonra açık olan sayfayı/modalları tazele
+function _rerenderAfterWorkflow() {
+  const pg = document.querySelector('.section.active')?.id?.replace('page-','');
+  const map = { dash:renderDash, jobs:renderJobs, done:renderDoneJobs, dispatch:renderDispatch,
+    pending:renderPendingPage, files:renderFilesPage };
+  try { map[pg]?.(); } catch(e) { console.error(e); }
+  try { if (detailDrId != null && isModalOpen('detail-modal') && activeDetailTab === 'jobs') renderDetailJobs(); } catch(e) {}
+  try { if (_fmJobId != null && isModalOpen('file-manager-modal')) renderFileManager(); } catch(e) {}
+  updateBadges();
+}
+
+// ISO zaman damgasını yerel gün olarak dd.mm.yyyy biçiminde verir
+function fmtIsoDay(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d.getTime())) return '-';
+  return fmtDate(localDateOf(d));
+}
+
+// Tasarım kontrolü bekleyen işler (teknisyen tasarımı yükledi, lab henüz bakmadı)
+function isDesignSubmitted(j) {
+  return !!j && !j.deleted && j.designStatus === 'submitted' && j.status !== 'Tamamlandı';
+}
+function designReviewJobs() {
+  return jobArr().filter(isDesignSubmitted).sort((a,b) => String(a.designSubmittedAt||'').localeCompare(String(b.designSubmittedAt||'')));
+}
+
+// Durum yanında gösterilen tasarım alt-durum / teknisyen çipleri
+function designStateChips(j, opts) {
+  if (!j) return '';
+  opts = opts || {};
+  const chip = (txt, bg, fg, bd, title) => `<span${title ? ` title="${escHtml(title)}"` : ''} style="display:inline-block;margin-top:3px;padding:2px 7px;border-radius:10px;font-size:9.5px;font-weight:700;background:${bg};color:${fg};border:1px solid ${bd};white-space:normal">${txt}</span>`;
+  const out = [];
+  if (j.techId && j.techDeclinedAt && !opts.noDecline) {
+    out.push(chip(`⛔ Teknisyen reddetti${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''}`, '#fef2f2', '#b91c1c', '#fecaca',
+      'Reddetme: ' + new Date(j.techDeclinedAt).toLocaleString('tr-TR') + ' — başka bir teknisyene atayın'));
+  }
+  if (j.status === 'Tasarımda' || j.status === 'Bekliyor') {
+    if (j.designStatus === 'submitted') out.push(chip('🎨 Tasarım geldi — kontrol bekliyor', '#fdf4ff', '#a21caf', '#f0abfc'));
+    else if (j.designStatus === 'revision') out.push(chip('🔁 Revizyonda', '#fff7ed', '#c2410c', '#fed7aa', j.designRevisionNote ? 'Not: ' + j.designRevisionNote : ''));
+    if (!opts.noAccept && j.techId && !j.techDeclinedAt && !j.acceptedByTech && j.designSource !== 'doctor') {
+      const t = techArr().find(x => x.id === j.techId);
+      if (!t || t.type === 'dis') out.push(chip('⏳ Kabul bekleniyor', '#fffbeb', '#b45309', '#fde68a'));
+    }
+  }
+  return out.length ? `<div style="display:flex;flex-direction:column;gap:2px;align-items:flex-start">${out.join('')}</div>` : '';
+}
+
+// "✅ Onayla → Üretime" / "↩ Revizyon İste" butonları
+function designReviewButtons(j, small) {
+  const cls = small ? 'ab' : 'btn btn-sm';
+  return `<button class="${cls} ${small ? 'ab-done' : 'btn-primary'}" title="Tasarımı onayla ve işi Üretime al" onclick="event.stopPropagation();approveDesign(${Number(j.id)})">✅ Onayla → Üretime</button>
+    <button class="${cls} ${small ? 'ab-wait' : 'btn-outline'}" title="Teknisyenden tasarım revizyonu iste" onclick="event.stopPropagation();requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button>`;
+}
+
+// Tasarım onay alanları (status yalnızca Bekliyor/Tasarımda ise Üretimde'ye geçer)
+function _designApprovalFields(j) {
+  const upd = { designStatus: 'approved', designApprovedAt: new Date().toISOString(), designApprovedBy: 'Yönetici' };
+  if (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda') upd.status = 'Üretimde';
+  return upd;
+}
+
+function approveDesign(id) {
+  const j = DB.jobs[id];
+  if (!j) { toast('İş bulunamadı!', 'error'); return; }
+  const upd = _designApprovalFields(j);
+  jobFieldUpdate(id, upd);
+  _rerenderAfterWorkflow();
+  toast(upd.status ? `✅ Tasarım onaylandı — "${j.patient||'İş'}" Üretime alındı` : '✅ Tasarım onaylandı', 'success');
+}
+
+function requestDesignRevision(id) {
+  const j = DB.jobs[id];
+  if (!j) { toast('İş bulunamadı!', 'error'); return; }
+  const note = prompt(`"${j.patient||'Bu iş'}" için revizyon notu (teknisyene iletilecek):`, '');
+  if (note === null) return;
+  const n = note.trim();
+  if (!n) { toast('Revizyon notu zorunludur', 'error'); return; }
+  const now = new Date().toISOString();
+  const upd = { designStatus: 'revision', designRevisionNote: n, designRevisionAt: now };
+  if (!j.status || j.status === 'Bekliyor') upd.status = 'Tasarımda';
+  jobFieldUpdate(id, upd);
+  if (!isOfflineWorkspace()) {
+    const msgId = Date.now();
+    rtdb.ref(dbPath(`chats/job_${Number(id)}/messages/${msgId}`)).set({
+      id: msgId, senderRole: 'admin', senderId: 'admin', senderName: 'Laboratuvar',
+      text: '🔁 Revizyon: ' + n, timestamp: now
+    }).catch(err => toast('Revizyon mesajı sohbete yazılamadı: ' + err.message, 'error'));
+  }
+  _rerenderAfterWorkflow();
+  toast('↩ Revizyon istendi — teknisyene iletildi', 'info');
+}
+
+// Tasarım Yüklendi bildiriminden / listeden "İncele": Devam Eden İşler'de
+// "Tasarım Geldi" filtresini açar ve tasarım dosyalarını gösterir
+function openDesignReview(id) {
+  const nav = Array.from(document.querySelectorAll('.nav-list .nav-item')).find(n => (n.getAttribute('onclick')||'').includes("'jobs'"));
+  showPage('jobs', nav);
+  const sf = document.getElementById('jobs-status-filter');
+  if (sf) sf.value = '__design';
+  renderJobs();
+  const j = DB.jobs[id];
+  if (j && Array.isArray(j.designFiles) && j.designFiles.length) openFileManager(Number(id), 'design');
+}
+
+// Teknisyen atama kuralları (confirmAssign / saveJobEdit). files: işin
+// (yeni) tarama dosyaları. Atama iptal edilirse false döner.
+function applyTechAssignment(j, tech, files, skipConfirm) {
+  const newTechId = tech ? tech.id : null;
+  const changed = (j.techId || null) !== newTechId;
+  const scans = files !== undefined ? files : j.files;
+  if (!skipConfirm && tech && changed && j.designSource !== 'doctor' && !(Array.isArray(scans) && scans.length)) {
+    if (!confirm('Bu işte tarama dosyası yok. Yine de teknisyene atansın mı?')) return false;
+  }
+  j.techId = newTechId;
+  j.techName = tech ? tech.name : null;
+  if (tech) {
+    const old = j.status;
+    j.status = j.designSource === 'doctor'
+      ? (old || 'Üretimde')
+      : ((!old || old === 'Bekliyor' || old === 'Tasarımda') ? 'Tasarımda' : old);
+  } else if (changed && j.status === 'Tasarımda' && j.designStatus !== 'approved') {
+    j.status = 'Bekliyor';
+  }
+  if (changed) {
+    j.acceptedByTech = false;
+    delete j.acceptedAt; delete j.acceptedByTechName;
+    delete j.techDeclinedAt; delete j.techDeclineReason;
+    if (j.designStatus !== 'approved') delete j.designStatus;
+  }
+  return true;
+}
+
+// 🚚 Teslim butonu (Tamamlanan İşler + hekim detay listesi)
+function deliveryButtonHtml(j) {
+  if (!j || j.isCarryForward || j.status !== 'Tamamlandı') return '';
+  return j.deliveredAt
+    ? `<button class="btn btn-sm btn-outline" style="color:#047857;border-color:rgba(4,120,87,.35);white-space:nowrap" title="Teslim edildi${j.deliveredBy ? ' — ' + escHtml(j.deliveredBy) : ''} · geri almak için tıklayın" onclick="toggleDelivered(${Number(j.id)})">✓ Teslim: ${fmtIsoDay(j.deliveredAt)}</button>`
+    : `<button class="btn btn-sm btn-outline" style="white-space:nowrap" title="Hekime teslim edildi olarak işaretle" onclick="toggleDelivered(${Number(j.id)})">🚚 Teslim Edildi</button>`;
+}
+function toggleDelivered(id) {
+  const j = DB.jobs[id]; if (!j) return;
+  if (j.deliveredAt) {
+    if (!confirm(`Teslim kaydı (${fmtIsoDay(j.deliveredAt)}) geri alınsın mı?`)) return;
+    jobFieldUpdate(id, { deliveredAt: null, deliveredBy: null });
+    toast('↩ Teslim kaydı geri alındı', 'info');
+  } else {
+    if (j.status !== 'Tamamlandı') { toast('Sadece tamamlanan işler teslim edilebilir', 'error'); return; }
+    jobFieldUpdate(id, { deliveredAt: new Date().toISOString(), deliveredBy: 'Yönetici' });
+    toast('🚚 Teslim edildi olarak işaretlendi', 'success');
+  }
+  _rerenderAfterWorkflow();
+}
+
 function updateStat(id, s) {
   if (DB.jobs[id]) {
-    DB.jobs[id].status = s;
-    // Admin doğrudan "Tamamlandı" seçtiyse zaman damgası bas (teknisyen onayından geçmedi)
-    if (s === 'Tamamlandı' && !DB.jobs[id].completedAt) {
-      DB.jobs[id].completedAt = new Date().toISOString();
-    }
-    saveDB(); renderJobs(); renderDash();
+    // Tamamlandı'ya girişte taze completedAt, çıkışta temizlik (setJobStatusClean)
+    setJobStatusClean(DB.jobs[id], s);
+    saveDB(); renderJobs(); renderDash(); updateBadges();
   }
   toast(s==='Tamamlandı'?'✅ Tamamlandı!':'🔄 Güncellendi');
 }
@@ -4725,8 +4956,8 @@ function approveCompletion(jobId) {
   const j = DB.jobs[jobId];
   if (!j) return;
   if (!confirm(`"${j.patient || j.type}" işinin tamamlandığı onaylansın mı?`)) return;
-  j.status = 'Tamamlandı';
-  j.completedAt = new Date().toISOString();
+  setJobStatusClean(j, 'Tamamlandı');
+  j.completedAt = new Date().toISOString(); // her onayda TAZE (faturalama tarihi)
   j.completionApprovedBy = 'admin';
   j.completionApprovedAt = new Date().toISOString();
   saveDB();
@@ -4734,6 +4965,7 @@ function approveCompletion(jobId) {
   if (typeof renderJobs === 'function') renderJobs();
   if (typeof renderDash === 'function') renderDash();
   if (typeof renderPendingPage === 'function') renderPendingPage();
+  if (document.getElementById('page-dispatch')?.classList.contains('active')) renderDispatch();
   updateBadges();
   toast('✅ İş tamamlama onaylandı', 'success');
 }
@@ -4743,7 +4975,7 @@ function rejectCompletion(jobId) {
   if (!j) return;
   const reason = prompt('Reddetme sebebi (teknisyene iletilecek):', '');
   if (reason === null) return; // İptal edildi
-  j.status = 'Makyajda';
+  setJobStatusClean(j, 'Makyajda');
   j.completionRejectedAt = new Date().toISOString();
   j.completionRejectReason = (reason || '').trim() || 'Yöneticinin reddetti';
   delete j.submittedForApprovalAt;
@@ -4751,6 +4983,7 @@ function rejectCompletion(jobId) {
   if (typeof renderJobs === 'function') renderJobs();
   if (typeof renderDash === 'function') renderDash();
   if (typeof renderPendingPage === 'function') renderPendingPage();
+  if (document.getElementById('page-dispatch')?.classList.contains('active')) renderDispatch();
   updateBadges();
   toast('↩ İş Makyajda durumuna geri alındı, teknisyen düzeltmek için tekrar görecek', 'info');
 }
@@ -4766,7 +4999,8 @@ function goToPendingCompletions() {
 }
 
 function revertJob(id) {
-  if (DB.jobs[id]) { DB.jobs[id].status = 'Üretimde'; saveDB(); renderDoneJobs(); renderDash(); }
+  // Tamamlandı'dan çıkış: completedAt / completionApproved* / deliveredAt temizlenir
+  if (DB.jobs[id]) { setJobStatusClean(DB.jobs[id], 'Üretimde'); saveDB(); renderDoneJobs(); renderDash(); updateBadges(); }
   toast('↩ Geri alındı','info');
 }
 // 🧹 "Devam Eden İşler" listesinde bazen hekim/hasta/iş türü hiç
@@ -5083,6 +5317,10 @@ function renderFileManager() {
   const downloadBtn = document.getElementById('fm-download-all-btn');
   downloadBtn.style.display = files.length ? '' : 'none';
   downloadBtn.onclick = () => { isScan ? downloadAllJobFiles(_fmJobId) : downloadAllJobDesignFiles(_fmJobId); };
+  // Kontrol bekleyen tasarım: indirmek = onaylayıp Üretime almak
+  const willApprove = !isScan && found.collection === 'jobs' && j.designStatus === 'submitted' && (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda');
+  downloadBtn.textContent = willApprove ? '📦 İndir → Üretime Al' : '📦 Tümünü İndir';
+  downloadBtn.title = willApprove ? 'Tasarım dosyalarını indirir ve tasarımı onaylayıp işi Üretime alır' : '';
 }
 
 // Bir işten TEK bir dosyayı siler (yanlış yüklenmiş bir tarama/tasarım
@@ -5141,23 +5379,25 @@ async function downloadAllJobDesignFiles(jobId) {
     a.href = zipUrl; a.download = `${folderName}.zip`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(zipUrl), 15000);
-    // İndirme başarılıysa, bu iş "Tasarımdaki İşler"den "Tasarımı Tamamlanan
-    // İşler"e taşınır (Dosyalar sayfası ve İş Yönlendirme & Takip
-    // uygulamasıyla tutarlı, tek bir kaynaktan gelen aşama takibi).
-    // Ayrıca işin GERÇEK durumu da "Tamamlama Onayı"na geçirilir ki
-    // "Onay Bekleyen → Biten İş Onayı" akışına düşsün ve admin son onayı
-    // verdiğinde "Tamamlanan İşler" listesine gerçekten yansısın — aksi
-    // halde sadece bu sayfada "tamamlanmış" görünüp ana iş akışından
-    // kopuk kalırdı.
-    if (ok === files.length) {
+    // İndirme başarılıysa, iş Dosyalar sayfasında "Tasarımı Tamamlanan"a
+    // taşınır (designDownloadedAt). İş durumu "Tamamlama Onayı"na ALINMAZ.
+    // Tasarım kontrol bekliyorsa (designStatus 'submitted') ve iş hâlâ
+    // Bekliyor/Tasarımda ise indirmek = tasarımı onaylamak → Üretimde.
+    // Sadece onaylanmış işler (jobs) güncellenir; Onay Bekleyen
+    // (pendingJobs) kayıtları için jobs/{id} ASLA oluşturulmaz.
+    let approvedNow = false;
+    if (ok === files.length && found.collection === 'jobs' && DB.jobs[jobId]) {
       const updates = {};
       if (!j.designDownloadedAt) updates.designDownloadedAt = new Date().toISOString();
-      if (j.status !== 'Tamamlama Onayı' && j.status !== 'Tamamlandı') updates.status = 'Tamamlama Onayı';
-      if (Object.keys(updates).length) {
-        try { await rtdb.ref(dbPath(`jobs/${jobId}`)).update(updates); } catch(e) {}
+      if (j.designStatus === 'submitted' && (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda')) {
+        Object.assign(updates, _designApprovalFields(j));
+        approvedNow = true;
       }
+      if (Object.keys(updates).length) { await jobFieldUpdate(jobId, updates); _rerenderAfterWorkflow(); }
     }
-    toast(ok === files.length ? `✅ ${files.length} tasarım dosyası indirildi — "Tamamlama Onayı"na alındı` : `⚠️ ${ok}/${files.length} dosya paketlendi`, ok === files.length ? 'success' : 'error');
+    toast(ok === files.length
+      ? (approvedNow ? `✅ ${files.length} tasarım dosyası indirildi — tasarım onaylandı, Üretime alındı` : `✅ ${files.length} tasarım dosyası indirildi`)
+      : `⚠️ ${ok}/${files.length} dosya paketlendi`, ok === files.length ? 'success' : 'error');
   } catch (err) {
     console.error(err);
     toast('❌ İndirme hatası: ' + err.message, 'error');
@@ -5301,6 +5541,14 @@ function saveJobEdit() {
     });
   }
 
+  // Teknisyen değişiyorsa: tarama dosyası kontrolü (değişiklik uygulanmadan ÖNCE)
+  const _newEditFiles = _editJobFiles.filter(f => f.url).map(f => ({ name: f.name, url: f.url, size: f.size }));
+  const _techChanged = (j.techId || null) !== newVals.techId;
+  const _newTech = newVals.techId ? techArr().find(t=>t.id===newVals.techId) : null;
+  if (_techChanged && _newTech && j.designSource !== 'doctor' && !_newEditFiles.length) {
+    if (!confirm('Bu işte tarama dosyası yok. Yine de teknisyene atansın mı?')) return;
+  }
+
   // Değişikliği uygula
   const drChanged = j.drId !== newVals.drId;
   j.drId       = newVals.drId;
@@ -5312,10 +5560,14 @@ function saveJobEdit() {
   j.qty        = newVals.qty;
   j.dateout    = newVals.dateout;
   j.toothColor = newVals.toothColor;
-  j.techId     = newVals.techId;
-  const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
-  j.techName = tech ? tech.name : null;
-  j.files = _editJobFiles.filter(f => f.url).map(f => ({ name: f.name, url: f.url, size: f.size }));
+  j.files = _newEditFiles;
+  if (_techChanged) {
+    // Durum/kabul kuralları (spec §2) — dosya onayı yukarıda alındı
+    applyTechAssignment(j, _newTech, j.files, true);
+  } else {
+    const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
+    j.techName = tech ? tech.name : null;
+  }
 
   saveDB(); closeJobEditModal();
   // Doğru sayfayı yenile
@@ -6457,16 +6709,18 @@ function renderDetailJobs() {
       <th style="cursor:pointer;user-select:none" onclick="setDetailJobSort('total')">Tutar ${sortArrow('total')}</th>
       <th style="cursor:pointer;user-select:none" onclick="setDetailJobSort('dateout')">Teslim ${sortArrow('dateout')}</th>
       <th style="cursor:pointer;user-select:none;width:80px" onclick="setDetailJobSort('id')">Kayıt ${sortArrow('id')}</th>
+      <th>Hekime Teslim</th>
       <th style="width:90px"></th>
     </tr></thead><tbody>`;
     jobs.forEach(j => {
       const cf = j.isCarryForward;
       h += `<tr${cf ? ' style="background:#fffbeb"' : ''}>
-        <td>${cf ? '<span style="font-weight:700;color:#b45309">📋 ' + (j.patient||'Devreden Bakiye') + '</span>' : (j.patient||'-')}</td>
+        <td>${cf ? '<span style="font-weight:700;color:#b45309">📋 ' + escHtml(j.patient||'Devreden Bakiye') + '</span>' : escHtml(j.patient||'-')}</td>
         <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">— (iş türü boş)</span>'}</td>
         <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
         <td>${fmtDate(j.dateout)}</td>
         <td class="text-soft" style="font-size:11px">#${j.id}</td>
+        <td>${deliveryButtonHtml(j)}</td>
         <td>
           <button class="btn btn-sm btn-outline btn-icon" title="Düzenle${cf ? ' (devreden bakiye tutarı)' : ''}" onclick="openJobEditFromDetail(${j.id})">✏️</button>
           ${cf ? '' : `<button class="btn btn-sm btn-danger btn-icon" title="Sil (çöp kutusuna taşınır, geri alınabilir)" onclick="delJob(${j.id})">🗑️</button>`}
@@ -7881,6 +8135,9 @@ let _assigningJobId = null, _selectedTechId = null;
 function renderDispatch() {
   const active = jobArr().filter(j => !j.deleted && j.status !== 'Tamamlandı');
   const unassigned = active.filter(j => !j.techId);
+  // Teknisyenin reddettiği işler de "dikkat" listesine düşer (yeniden atanmalı)
+  const declined = active.filter(j => j.techId && j.techDeclinedAt);
+  const attention = unassigned.concat(declined);
   const overdue = active.filter(j => j.dateout && j.dateout < today()).length;
   const inProd = active.filter(j => j.status === 'Üretimde').length;
   const mailSrc = active.filter(j => j.mailRef).length;
@@ -7893,17 +8150,35 @@ function renderDispatch() {
 
   // Badge
   const bd = document.getElementById('badge-dispatch');
-  if (bd) { bd.innerText = unassigned.length; bd.style.display = unassigned.length ? '' : 'none'; }
+  if (bd) { bd.innerText = attention.length; bd.style.display = attention.length ? '' : 'none'; }
 
-  // Atanmamış liste
+  // 🎨 Tasarım Geldi — lab kontrolü bekleyen tasarımlar
+  const drEl = document.getElementById('dispatch-design-review');
+  if (drEl) {
+    const rv = designReviewJobs();
+    drEl.innerHTML = rv.length ? `<div class="card" style="margin-bottom:16px;border:1px solid #f0abfc;background:#fdf4ff">
+      <div style="font-size:13px;font-weight:700;color:#a21caf;margin-bottom:10px">🎨 Tasarım Geldi — ${rv.length} iş kontrol bekliyor</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
+        ${rv.map(j => `<div class="d-card ok" onclick="openDesignReview(${j.id})" title="Tasarım dosyalarını incele">
+          <div style="font-weight:700;font-size:13px">${escHtml(j.patient||'—')}</div>
+          <div style="font-size:11px;color:var(--text-soft)">👨‍⚕️ ${escHtml(j.drName||'—')} · 🔧 ${escHtml(j.techName||'—')}</div>
+          <div style="font-size:12px;color:var(--primary);font-weight:600;margin-top:2px">🦷 ${escHtml(j.type||'—')}</div>
+          <div style="font-size:10px;color:var(--text-soft);margin:4px 0">${j.designSubmittedAt ? '📤 ' + escHtml(new Date(j.designSubmittedAt).toLocaleString('tr-TR')) : ''}${Array.isArray(j.designFiles) ? ' · ' + j.designFiles.length + ' dosya' : ''}</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap" onclick="event.stopPropagation()">${designReviewButtons(j, true)}</div>
+        </div>`).join('')}
+      </div>
+    </div>` : '';
+  }
+
+  // Atanmamış + teknisyenin reddettiği işler
   const q = (document.getElementById('dispatch-search')?.value || '').toLowerCase();
-  const filtered = unassigned.filter(j =>
+  const filtered = attention.filter(j =>
     !q || (j.drName||'').toLowerCase().includes(q) ||
     (j.patient||'').toLowerCase().includes(q) ||
     (j.type||'').toLowerCase().includes(q)
   ).sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
 
-  document.getElementById('unassigned-count').innerText = unassigned.length;
+  document.getElementById('unassigned-count').innerText = attention.length;
   document.getElementById('unassigned-list').innerHTML = filtered.length
     ? filtered.map(j => dCard(j, false)).join('')
     : `<div style="text-align:center;padding:24px;color:var(--text-soft);font-size:12px">${q ? '🔍 Eşleşen yok' : '✅ Tüm işler atandı'}</div>`;
@@ -7949,7 +8224,10 @@ function dCard(j, assigned) {
     const idx = JOB_STATUSES.indexOf(j.status);
     const nextStatus = idx >= 0 && idx < JOB_STATUSES.length - 1 ? JOB_STATUSES[idx + 1] : null;
     const nextLabel = nextStatus ? `${JOB_STATUS_ICONS[nextStatus]} ${nextStatus}` : '';
-    const btns = nextStatus && nextStatus !== 'Tamamlandı'
+    const btns = j.status === 'Tamamlama Onayı'
+      ? `<button class="ab ab-done" title="Son kontrolü onayla → Tamamlandı" onclick="event.stopPropagation();approveCompletion(${j.id})">✅ Onayla</button>
+         <button class="ab ab-wait" title="Reddet → Makyajda'ya geri gönder" onclick="event.stopPropagation();rejectCompletion(${j.id})">↩ Reddet</button>`
+      : nextStatus && nextStatus !== 'Tamamlandı'
       ? `<button class="ab ab-assign" title="Sonraki aşamaya geç" onclick="event.stopPropagation();dispatchSetStatus(${j.id},'${nextStatus}')">→ ${nextLabel}</button>
          <button class="ab ab-done" onclick="event.stopPropagation();dispatchSetStatus(${j.id},'Tamamlandı')">✓ Tamam</button>`
       : `<button class="ab ab-wait" onclick="event.stopPropagation();dispatchSetStatus(${j.id},'Bekliyor')">↩ Beklet</button>
@@ -7968,9 +8246,11 @@ function dCard(j, assigned) {
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
           <div class="pdot" style="background:${dotColor}"></div>
-          <span class="badge ${JOB_STATUS_BADGE[j.status]||'badge-wait'}" style="font-size:9px">${j.status}</span>
+          <span class="badge ${JOB_STATUS_BADGE[j.status]||'badge-wait'}" style="font-size:9px">${escHtml(j.status)}</span>
         </div>
       </div>
+      ${designStateChips(j, { noAccept: true })}
+      ${isDesignSubmitted(j) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0" onclick="event.stopPropagation()">${designReviewButtons(j, true)}</div>` : ''}
       <div style="display:flex;align-items:center;justify-content:space-between">
         <span style="font-size:10px;${dateStyle}">${dateStr}</span>
         <div style="display:flex;gap:4px" onclick="event.stopPropagation()">${btns}</div>
@@ -7996,9 +8276,11 @@ function dCard(j, assigned) {
       <span style="font-size:10px;${dateStyle}">${dateStr}</span>
       <div style="display:flex;align-items:center;gap:6px">
         ${j.price && j.qty ? `<span style="font-size:10px;font-weight:700;color:var(--text-soft)">${fmtMoney((Number(j.price)||0)*qtyOf(j),j.currency)}</span>` : ''}
-        <button class="ab ab-assign" onclick="event.stopPropagation();openAssignModal(${j.id})">+ Ata</button>
+        <button class="ab ab-assign" onclick="event.stopPropagation();openAssignModal(${j.id})">${j.techId ? '↻ Yeniden Ata' : '+ Ata'}</button>
       </div>
     </div>
+    ${j.techId ? `<div style="font-size:10px;color:var(--text-soft);margin-top:4px">🔧 ${escHtml(j.techName||'—')}</div>` : ''}
+    ${designStateChips(j)}
     ${j.mailRef ? '<div style="font-size:9px;color:var(--accent);margin-top:4px">📧 Mailden geldi</div>' : ''}
     ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#e8f0fe);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>` : ''}
       ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>` : ''}
@@ -8058,33 +8340,33 @@ function confirmAssign() {
   if (!_selectedTechId) { toast('Lütfen teknisyen seçin!', 'error'); return; }
   const tech = techArr().find(t => t.id === _selectedTechId);
   const j = DB.jobs[_assigningJobId]; if (!j || !tech) return;
-  const isReassignToDifferentTech = j.techId !== tech.id;
-  j.techId = tech.id; j.techName = tech.name;
-  j.status = 'Üretimde';
+  // Durum ve kabul kuralları (spec §2): tasarım işi "Tasarımda" başlar,
+  // hekim tasarımlı iş "Üretimde"; iş asla geriye taşınmaz. Farklı bir
+  // teknisyene atanıyorsa kabul/ret bilgisi ve (onaylanmamış) tasarım
+  // durumu sıfırlanır. Tarama dosyası yoksa onay istenir.
+  if (!applyTechAssignment(j, tech)) return;
   j.dispatchNote = document.getElementById('assign-note').value.trim();
-  // Farklı bir teknisyene atanıyorsa (yeni atama ya da devir), kabul
-  // durumu sıfırlanır — önceki teknisyenin kabulü yeni teknisyen için
-  // geçerli olamaz, o da işi görüp "Kabul Et" demeli.
-  if (isReassignToDifferentTech) { j.acceptedByTech = false; j.acceptedAt = null; j.acceptedByTechName = null; }
-  saveDB(); closeAssignModal(); renderDispatch(); renderDash();
+  saveDB(); closeAssignModal(); renderDispatch(); renderDash(); updateBadges();
   toast(`🔧 ${j.patient} → ${tech.name}`, 'success');
 }
 
 function removeAssignment() {
   const j = DB.jobs[_assigningJobId]; if (!j) return;
-  j.techId = null; j.techName = null; j.status = 'Bekliyor'; j.dispatchNote = '';
-  j.acceptedByTech = false; j.acceptedAt = null; j.acceptedByTechName = null;
+  j.techId = null; j.techName = null; j.dispatchNote = '';
+  if (j.status === 'Tasarımda' || !j.status) j.status = 'Bekliyor';
+  j.acceptedByTech = false; delete j.acceptedAt; delete j.acceptedByTechName;
+  delete j.techDeclinedAt; delete j.techDeclineReason;
+  if (j.designStatus !== 'approved') delete j.designStatus;
   saveDB(); closeAssignModal(); renderDispatch(); renderDash();
   toast('↩ Atama kaldırıldı', 'info');
 }
 
 function dispatchSetStatus(jobId, status) {
   const j = DB.jobs[jobId]; if (!j) return;
-  j.status = status;
-  // Tamamlanma tarihi gelir raporları ve hekim portalı için gerekli
-  if (status === 'Tamamlandı') { if (!j.completedAt) j.completedAt = new Date().toISOString(); }
-  else if (j.completedAt) delete j.completedAt;
-  saveDB(); renderDispatch(); renderDash();
+  // Tamamlanma tarihi gelir raporları ve hekim portalı için gerekli —
+  // girişte taze completedAt, çıkışta temizlik
+  setJobStatusClean(j, status);
+  saveDB(); renderDispatch(); renderDash(); updateBadges();
   toast(status === 'Tamamlandı' ? '✅ Tamamlandı!' : '🔄 Güncellendi', status === 'Tamamlandı' ? 'success' : 'info');
 }
 
@@ -8216,7 +8498,7 @@ function renderPortalBalanceDoctorList() {
 //  Kurallar (database.rules.json / storage.rules) bu yapıyı zorunlu kılar.
 // ═══════════════════════════════════════════════════════════════
 const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
-const SEC_RULES_DB = "{\n  \"rules\": {\n    \".read\": \"auth != null && root.child('meta/admins/'+auth.uid).val() === true\",\n    \".write\": \"auth != null && root.child('meta/admins/'+auth.uid).val() === true\",\n    \"public\": {\n      \".read\": true,\n      \"secureMode\": {\n        \".validate\": \"newData.isBoolean()\"\n      }\n    },\n    \"meta\": {\n      \"owner\": {\n        \".read\": \"auth != null && auth.token.firebase.sign_in_provider === 'password'\",\n        \".write\": \"auth != null && !data.exists() && newData.val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'\"\n      },\n      \"admins\": {\n        \"$uid\": {\n          \".write\": \"auth != null && $uid === auth.uid && newData.val() === true && newData.parent().parent().child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'\"\n        }\n      }\n    },\n    \"roles\": {\n      \"$uid\": {\n        \".read\": \"auth != null && auth.uid === $uid\",\n        \"mustChange\": {\n          \".write\": \"auth != null && auth.uid === $uid && !newData.exists()\"\n        }\n      }\n    },\n    \"db\": {\n      \"$ws\": {\n        \"loginIndex\": {\n          \"$kind\": {\n            \"$key\": {\n              \".read\": true\n            }\n          }\n        },\n        \"settings\": {\n          \"portalBalanceEnabled\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) || (auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n          },\n          \"gipDirectMode\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\"\n          }\n        },\n        \"doctors\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\",\n          \"$drId\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('roles/'+auth.uid+'/id').val() === $drId\"\n          }\n        },\n        \"technicians\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n        },\n        \"jobs\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$jid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n            \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"statusUpdatedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"statusUpdatedBy\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"submittedForApprovalAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedByTech\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedByTechName\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"designFiles\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"designFilesUpdatedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"implantParts\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 2000)\"\n            },\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"status\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || (newData.isString() && newData.val() !== 'Tamamland\u0131')\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"pendingJobs\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$pid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && ((!data.exists() && (newData.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() || newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('status').val() === 'Onay Bekliyor') || (!newData.exists() && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() && data.child('status').val() === 'Reddedildi')))\",\n            \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"patient\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"note\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10000)\"\n            },\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\"\n            },\n            \"designFiles\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"doctorSubmissions\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$sid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && newData.child('status').val() === 'Yeni')\",\n            \"patient\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \"notes\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 5000)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \"implantBrand\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"color\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 100)\"\n            },\n            \"jobType\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"cancelRequestReason\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 1000)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \"$i\": {\n                \".validate\": \"$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['name','url'])\",\n                \"name\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 300)\"\n                },\n                \"url\": {\n                  \".validate\": \"newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000\"\n                },\n                \"size\": {\n                  \".validate\": \"newData.isNumber()\"\n                },\n                \"$other\": {\n                  \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n                }\n              }\n            },\n            \"cancelRequested\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || newData.isBoolean()\"\n            },\n            \"cancelRequestedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"cancelRejectedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"$other\": {\n              \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n            },\n            \"id\": {\n              \".validate\": \"newData.isNumber()\"\n            },\n            \"drId\": {},\n            \"doctorName\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 120)\"\n            },\n            \"teeth\": {\n              \"$i\": {\n                \".validate\": \"$i.matches(/^[0-9]{1,2}$/) && newData.isNumber() && newData.val() >= 11 && newData.val() <= 48\"\n              }\n            },\n            \"jaw\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 20)\"\n            },\n            \"dateout\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10)\"\n            },\n            \"designSource\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10)\"\n            },\n            \"status\": {},\n            \"createdAt\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"source\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"payments\": {\n          \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))\",\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"statementClosures\": {\n          \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))\",\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"orderForms\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'submittedByTechId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$oid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"printed\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"printedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n          },\n          \".indexOn\": [\n            \"submittedByTechId\",\n            \"orderGroupId\"\n          ]\n        },\n        \"chats\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n          \"$tid\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n            \"messages\": {\n              \"$mid\": {\n                \".write\": \"!data.exists() && ((((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'doctor') || (((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'technician'))\",\n                \"text\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 5000)\"\n                },\n                \".validate\": \"newData.hasChildren(['senderRole'])\",\n                \"id\": {},\n                \"senderRole\": {},\n                \"senderId\": {},\n                \"senderName\": {\n                  \".validate\": \"(!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val()) && (!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val())\"\n                },\n                \"fileUrl\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000)\"\n                },\n                \"fileName\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 300)\"\n                },\n                \"timestamp\": {},\n                \"$other\": {\n                  \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) && !((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"secrets\": {\n      \"$ws\": {\n        \"$kind\": {\n          \"$id\": {\n            \"password\": {\n              \".write\": \"auth != null && data.parent().child('uid').val() === auth.uid && newData.isString() && newData.val().length >= 6 && newData.val().length <= 128\"\n            },\n            \"updatedAt\": {\n              \".write\": \"auth != null && data.parent().child('uid').val() === auth.uid\"\n            }\n          }\n        }\n      }\n    }\n  }\n}";
+const SEC_RULES_DB = "{\n  \"rules\": {\n    \".read\": \"auth != null && root.child('meta/admins/'+auth.uid).val() === true\",\n    \".write\": \"auth != null && root.child('meta/admins/'+auth.uid).val() === true\",\n    \"public\": {\n      \".read\": true,\n      \"secureMode\": {\n        \".validate\": \"newData.isBoolean()\"\n      }\n    },\n    \"meta\": {\n      \"owner\": {\n        \".read\": \"auth != null && auth.token.firebase.sign_in_provider === 'password'\",\n        \".write\": \"auth != null && !data.exists() && newData.val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'\"\n      },\n      \"admins\": {\n        \"$uid\": {\n          \".write\": \"auth != null && $uid === auth.uid && newData.val() === true && newData.parent().parent().child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'\"\n        }\n      }\n    },\n    \"roles\": {\n      \"$uid\": {\n        \".read\": \"auth != null && auth.uid === $uid\",\n        \"mustChange\": {\n          \".write\": \"auth != null && auth.uid === $uid && !newData.exists()\"\n        }\n      }\n    },\n    \"db\": {\n      \"$ws\": {\n        \"loginIndex\": {\n          \"$kind\": {\n            \"$key\": {\n              \".read\": true\n            }\n          }\n        },\n        \"settings\": {\n          \"portalBalanceEnabled\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) || (auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n          },\n          \"gipDirectMode\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\"\n          }\n        },\n        \"doctors\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\",\n          \"$drId\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('roles/'+auth.uid+'/id').val() === $drId\"\n          }\n        },\n        \"technicians\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n        },\n        \"jobs\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$jid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n            \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"statusUpdatedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"statusUpdatedBy\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"submittedForApprovalAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedByTech\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedByTechName\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"designFiles\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"designFilesUpdatedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"implantParts\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 2000)\"\n            },\n            \"status\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!(root.child('roles/'+auth.uid+'/role').val() === 'tech') || (!(root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/type').val() === 'dis') && newData.isString() && (newData.val() === 'Tasar\u0131mda' || newData.val() === '\u00dcretimde' || newData.val() === 'Makyajda' || newData.val() === 'Tamamlama Onay\u0131'))\"\n            },\n            \"designSubmittedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"techDeclinedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"techDeclineReason\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 500)\"\n            },\n            \"designStatus\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!(root.child('roles/'+auth.uid+'/role').val() === 'tech') || newData.val() === 'submitted'\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\",\n            \"techId\"\n          ]\n        },\n        \"pendingJobs\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$pid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && ((!data.exists() && (newData.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() || newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('status').val() === 'Onay Bekliyor') || (!newData.exists() && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() && data.child('status').val() === 'Reddedildi')))\",\n            \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"patient\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"note\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10000)\"\n            },\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\"\n            },\n            \"designFiles\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\",\n            \"techId\"\n          ]\n        },\n        \"doctorSubmissions\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$sid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && newData.child('status').val() === 'Yeni')\",\n            \"patient\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \"notes\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 5000)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \"implantBrand\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"color\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 100)\"\n            },\n            \"jobType\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"cancelRequestReason\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 1000)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \"$i\": {\n                \".validate\": \"$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['name','url'])\",\n                \"name\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 300)\"\n                },\n                \"url\": {\n                  \".validate\": \"newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000\"\n                },\n                \"size\": {\n                  \".validate\": \"newData.isNumber()\"\n                },\n                \"$other\": {\n                  \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n                }\n              }\n            },\n            \"cancelRequested\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || newData.isBoolean()\"\n            },\n            \"cancelRequestedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"cancelRejectedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"$other\": {\n              \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n            },\n            \"id\": {\n              \".validate\": \"newData.isNumber()\"\n            },\n            \"drId\": {},\n            \"doctorName\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 120)\"\n            },\n            \"teeth\": {\n              \"$i\": {\n                \".validate\": \"$i.matches(/^[0-9]{1,2}$/) && newData.isNumber() && newData.val() >= 11 && newData.val() <= 48\"\n              }\n            },\n            \"jaw\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 20)\"\n            },\n            \"dateout\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10)\"\n            },\n            \"designSource\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10)\"\n            },\n            \"status\": {},\n            \"createdAt\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"source\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"payments\": {\n          \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))\",\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"statementClosures\": {\n          \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))\",\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"orderForms\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'submittedByTechId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$oid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"printed\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"printedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n          },\n          \".indexOn\": [\n            \"submittedByTechId\",\n            \"orderGroupId\"\n          ]\n        },\n        \"chats\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n          \"$tid\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n            \"messages\": {\n              \"$mid\": {\n                \".write\": \"!data.exists() && ((((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'doctor') || (((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'technician'))\",\n                \"text\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 5000)\"\n                },\n                \".validate\": \"newData.hasChildren(['senderRole'])\",\n                \"id\": {},\n                \"senderRole\": {},\n                \"senderId\": {},\n                \"senderName\": {\n                  \".validate\": \"(!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val()) && (!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val())\"\n                },\n                \"fileUrl\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000)\"\n                },\n                \"fileName\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 300)\"\n                },\n                \"timestamp\": {},\n                \"$other\": {\n                  \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) && !((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"secrets\": {\n      \"$ws\": {\n        \"$kind\": {\n          \"$id\": {\n            \"password\": {\n              \".write\": \"auth != null && data.parent().child('uid').val() === auth.uid && newData.isString() && newData.val().length >= 6 && newData.val().length <= 128\"\n            },\n            \"updatedAt\": {\n              \".write\": \"auth != null && data.parent().child('uid').val() === auth.uid\"\n            }\n          }\n        }\n      }\n    }\n  }\n}";
 const SEC_RULES_STORAGE = "rules_version = '2';\n// DIGICAD \u2014 Firebase Storage kurallar\u0131\n//  \u2022 Herkes yaln\u0131zca kendi klas\u00f6r\u00fcne (u/<uid>/...) y\u00fckleyebilir, oradakileri\n//    okuyabilir/silebilir. Ba\u015fkas\u0131n\u0131n klas\u00f6r\u00fcn\u00fc listeleyemez/silemez.\n//  \u2022 Y\u00f6netici ve personel hesaplar\u0131 t\u00fcm dosyalar\u0131 okuyup silebilir.\n//  \u2022 Anonim oturumlar hi\u00e7bir \u015fey yapamaz. Tek dosya en fazla 500 MB.\n//  (Dosyalar uygulamalarda \"indirme ba\u011flant\u0131s\u0131\" ile a\u00e7\u0131l\u0131r; bu ba\u011flant\u0131lar\n//   kurallardan ba\u011f\u0131ms\u0131z \u00e7al\u0131\u015f\u0131r ve tahmin edilemez.)\nservice firebase.storage {\n  match /b/{bucket}/o {\n    function signedIn() {\n      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password';\n    }\n    function privileged() {\n      return signedIn() && request.auth.token.email in __PRIVILEGED_EMAILS__;\n    }\n    match /u/{uid}/{allPaths=**} {\n      allow read, delete: if signedIn() && (request.auth.uid == uid || privileged());\n      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.size < 500 * 1024 * 1024;\n    }\n    match /{allPaths=**} {\n      allow read, delete: if privileged();\n    }\n  }\n}\n";
 let SECRETS = {};            // { d: {id: {...}}, t: {...}, staff: {...} }
 let _secretsRef = null;
@@ -8839,7 +9121,7 @@ function renderTechView() {
 
 function techSetStatus(jobId, status) {
   const j = jobArr().find(x => x.id === jobId); if (!j) return;
-  j.status = status; save(); renderTechView();
+  setJobStatusClean(j, status); save(); renderTechView();
   toast(status === 'Tamamlandı' ? '✅ İş tamamlandı!' : '🔄 Durum güncellendi', 'success');
 }
 
@@ -9154,7 +9436,9 @@ function submitOrderForm() {
   const createdIds = [];
   // Bu hekim için "Otomatik Teknisyen" tanımlıysa, iş onay beklemeden doğrudan
   // o teknisyene atanmış olarak "Devam Eden İşler"e düşer.
-  const autoTech = f.dr.autoTechId ? techArr().find(t => t.id === f.dr.autoTechId) : null;
+  // Hekim kendi tasarımını gönderdiyse (designSource:'doctor') otomatik
+  // tasarım teknisyeni UYGULANMAZ — iş normal onay akışına düşer.
+  const autoTech = (sourceDesign !== 'doctor' && f.dr.autoTechId) ? techArr().find(t => t.id === f.dr.autoTechId) : null;
 
   lines.forEach((line, idx) => {
     const id = groupId + idx; // her kalem için benzersiz ardışık id
@@ -9181,7 +9465,8 @@ function submitOrderForm() {
         techId:   autoTech.id,
         techName: autoTech.name,
         toothColor: f.color,
-        status: 'Bekliyor',
+        status: 'Tasarımda', // otomatik tasarım teknisyeni → tasarım hemen başlar
+        acceptedByTech: false,
         deleted: false,
         approvedFrom: null,
         approvedAt: new Date().toISOString(),
@@ -9673,8 +9958,8 @@ function renderFilesPage() {
         <td>${escHtml(j.techName||'Atanmamış')}</td>
         <td>${hasDesign
           ? `<span class="badge badge-done">🎨 ${fileCount} dosya — hazır</span>`
-          : `<span class="badge badge-wait">⏳ Tasarım bekleniyor</span>`}</td>
-        <td>${hasDesign ? `<button class="btn btn-primary btn-sm" onclick="openFileManager(${j.id}, 'design')">📦 İndir ve Tamamla</button>` : ''}</td>
+          : `<span class="badge badge-wait">⏳ Tasarım bekleniyor</span>`}${designStateChips(j)}</td>
+        <td>${hasDesign ? `<button class="btn btn-primary btn-sm" title="Tasarımı indir; kontrol bekliyorsa onaylanıp Üretime alınır" onclick="openFileManager(${j.id}, 'design')">📦 İndir → Üretime Al</button>` : ''}</td>
       </tr>`;
     });
     el.innerHTML = h + '</tbody></table>';
@@ -10504,6 +10789,12 @@ function approvePendingJob(id) {
   // atama yapılmıyor, o yüzden burada varsa doğrudan güvenle kullanılabilir.
   const techId = p.techId || null;
   const techName = techId ? (p.techName || (techArr().find(t => t.id === techId)?.name) || null) : null;
+  // Teknisyen atanmış bir tasarım işinde tarama dosyası yoksa onay iste (spec §2)
+  if (techId && p.designSource !== 'doctor' && !(Array.isArray(p.files) && p.files.length)) {
+    if (!confirm('Bu işte tarama dosyası yok. Yine de teknisyene atansın mı?')) return;
+  }
+  // Teknisyen işi kendi sipariş formuyla girdiyse zaten kabul etmiş sayılır
+  const selfSubmitted = !!techId && p.submittedBy === 'tech' && (p.submittedByTechId == null || p.submittedByTechId === techId);
 
   const jobId = Date.now();
   // p.drName eksikse (bazı eski/hatalı kayıtlarda olabiliyor), hekim
@@ -10521,15 +10812,16 @@ function approvePendingJob(id) {
     dateout: p.dateout,
     techId, techName,
     toothColor: p.toothColor,
-    // Teknisyen zaten atanmışsa (Gelen İş Paneli'nden ya da admin'in kendi
-    // elle atamasından), onay anında durum doğrudan "Üretimde" olarak
-    // başlar — aksi halde teknisyen atanmış olsa bile iş "Bekliyor"
-    // durumunda kalıyor, bu da İş Dağıtım Merkezi'nde ve Devam Eden
-    // İşler'de sanki hiç atanmamış gibi kafa karıştırıcı görünüyordu.
-    // 🎨 Hekim kendi tasarımını gönderdiyse (designSource:'doctor'),
-    // tasarım aşaması zaten tamamlanmış demektir — iş teknisyen atanmış
-    // olsun olmasın doğrudan "Üretimde" ile başlar.
-    status: (techId || p.designSource === 'doctor') ? 'Üretimde' : 'Bekliyor',
+    // Durum kuralı (spec §1): 🎨 Hekim kendi tasarımını gönderdiyse
+    // (designSource:'doctor') tasarım aşaması atlanır → "Üretimde".
+    // Aksi halde teknisyen atanmışsa tasarım başlar → "Tasarımda",
+    // atanmamışsa → "Bekliyor". Teknisyen atanmış olması işi tek başına
+    // ASLA "Üretimde"ye taşımaz (tasarım henüz yapılmadı).
+    status: p.designSource === 'doctor' ? 'Üretimde' : (techId ? 'Tasarımda' : 'Bekliyor'),
+    acceptedByTech: selfSubmitted,
+    ...(selfSubmitted ? { acceptedAt: new Date().toISOString(), acceptedByTechName: techName } : {}),
+    ...(p.designStatus ? { designStatus: p.designStatus } : {}),
+    ...(p.designSubmittedAt ? { designSubmittedAt: p.designSubmittedAt } : {}),
     deleted: false,
     approvedFrom: p.id,
     approvedAt: new Date().toISOString(),
@@ -13738,6 +14030,20 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {
+   "v": "2.3.0",
+   "d": "12.12.2026",
+   "t": "İş akışı: tasarım kontrolü ve teslim",
+   "items": [
+    "Yeni \"🎨 Tasarım Geldi\" alanı (Devam Eden İşler ve İş Dağıtım Merkezi): teknisyenin yüklediği tasarım \"✅ Onayla → Üretime\" ya da \"↩ Revizyon İste\" ile kontrol edilir; revizyon notu sohbete de yazılır. Kenar menüde kontrol bekleyen tasarım rozeti.",
+    "Tasarım dosyası indirmek işi artık \"Tamamlama Onayı\"na almaz; kontrol bekleyen tasarım indirilince onaylanıp Üretime alınır (\"İndir → Üretime Al\").",
+    "Teknisyen atanınca iş \"Tasarımda\" başlar (hekim tasarımlı işler \"Üretimde\"); iş geriye taşınmaz. Tarama dosyası olmayan işte atama öncesi onay sorulur.",
+    "İş listelerinde tasarım durumu (kontrol bekliyor / revizyonda / kabul bekleniyor) ve teknisyen reddi (sebebiyle) gösterilir; reddedilen işler Dağıtım Merkezi'nde yeniden atama listesine düşer.",
+    "\"Son kontrol / onay bekliyor\" bildirimi iş Tamamlama Onayı'na geçince çıkar; Dağıtım kartında \"✅ Onayla\" / \"↩ Reddet\".",
+    "Tamamlanan İşler ve hekim detayında \"🚚 Teslim Edildi\" işareti (geri alınabilir).",
+    "Tamamlanma tarihi her tamamlamada yenilenir; iş Tamamlandı'dan çıkınca tamamlanma/teslim bilgileri temizlenir."
+   ]
+  },
   {
    "v": "2.2.0",
    "d": "11.12.2026",

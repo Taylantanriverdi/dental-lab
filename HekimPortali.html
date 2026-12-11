@@ -712,8 +712,11 @@ tr.bal-carry td{background:#fffbeb;font-style:italic}
           <option value="">Tüm Durumlar</option>
           <option value="Yeni">Yeni (laboratuvar henüz görmedi)</option>
           <option value="approval">Onay Bekliyor</option>
-          <option value="production">Üretimde</option>
+          <option value="design">Tasarım</option>
+          <option value="production">Üretim</option>
+          <option value="check">Son Kontrol</option>
           <option value="done">Tamamlandı</option>
+          <option value="delivered">Teslim Edildi</option>
           <option value="rejected">Reddedildi</option>
         </select>
         <input type="date" id="hist-date-from" class="inp" title="Başlangıç tarihi" onchange="renderHistoryList()">
@@ -2308,6 +2311,28 @@ function showChatNotification(jobId, msg) {
   requestAnimationFrame(() => div.classList.add('show'));
 }
 
+// Hekime laboratuvarın iç terimleri değil, anlaşılır aşamalar gösterilir
+const DOCTOR_STAGE = {
+  design:     { label: 'Tasarım',       order: 1 },
+  production: { label: 'Üretim',        order: 2 },
+  check:      { label: 'Son Kontrol',   order: 3 },
+  done:       { label: 'Tamamlandı',    order: 4 },
+  delivered:  { label: 'Teslim Edildi', order: 5 }
+};
+function doctorStageOfJob(j) {
+  if (!j) return 'design';
+  if (j.status === 'Tamamlandı') return j.deliveredAt ? 'delivered' : 'done';
+  if (j.status === 'Tamamlama Onayı') return 'check';
+  if (j.status === 'Üretimde' || j.status === 'Makyajda') return 'production';
+  return 'design';
+}
+function doctorStageLabel(j) {
+  const st = doctorStageOfJob(j);
+  if (st === 'design' && j && j.designStatus === 'revision') return 'Tasarım (düzenleniyor)';
+  if (st === 'production' && j && j.status === 'Makyajda') return 'Üretim (son işlemler)';
+  return DOCTOR_STAGE[st].label;
+}
+
 const JOB_STATUS_TR = {
   'Bekliyor':        { icon:'' },
   'Tasarımda':       { icon:'' },
@@ -2401,11 +2426,12 @@ function renderMyJobsList() {
         ? `<span class="hist-row-badge rejected" title="${escHtml(j.rejectReason||'')}">Reddedildi</span>`
         : `<span class="hist-row-badge seen">Onay Bekliyor</span>`;
     } else if (myJobsTab === 'ongoing') {
-      const info = JOB_STATUS_TR[j.status] || { icon:'' };
-      statusCell = `<span class="hist-row-badge seen">${info.icon} ${escHtml(j.status||'—')}</span>`;
+      statusCell = `<span class="hist-row-badge seen">${escHtml(doctorStageLabel(j))}</span>`;
     } else {
       const dt = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
-      statusCell = `<span class="hist-row-badge done">${dt}</span>`;
+      statusCell = `<span class="hist-row-badge done">${dt}</span>` + (j.deliveredAt
+        ? `<div style="font-size:10.5px;color:var(--success);font-weight:700;margin-top:3px">Teslim edildi ${new Date(j.deliveredAt).toLocaleDateString('tr-TR')}</div>`
+        : `<div style="font-size:10.5px;color:var(--text-soft);margin-top:3px">Teslim bekleniyor</div>`);
     }
     const detailId = j.sourceDoctorSubmissionId || null;
     const unread = showChatCol && isThreadUnread('job_' + j.id);
@@ -2472,7 +2498,7 @@ function exportMyJobsPdf() {
   const rows = list.map(j => {
     let statusText;
     if (myJobsTab === 'pending') statusText = j.status === 'Reddedildi' ? 'Reddedildi' + (j.rejectReason ? ` (${j.rejectReason})` : '') : 'Onay Bekliyor';
-    else if (myJobsTab === 'ongoing') statusText = j.status || '—';
+    else if (myJobsTab === 'ongoing') statusText = doctorStageLabel(j);
     else statusText = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
     return `<tr>
       <td>${escHtml(j.patient||'—')}</td>
@@ -2521,16 +2547,18 @@ function computeRealStatus(s) {
   const { jobs, pendings } = getLinkedJobsForSubmission(s.id);
 
   if (jobs.length) {
+    // Çok kalemli siparişte en geride kalan kalemin aşaması gösterilir
+    const sorted = jobs.slice().sort((a, b) => DOCTOR_STAGE[doctorStageOfJob(a)].order - DOCTOR_STAGE[doctorStageOfJob(b)].order);
+    const rep = sorted[0];
+    const stage = doctorStageOfJob(rep);
     const doneCount = jobs.filter(j => j.status === 'Tamamlandı').length;
-    const allDone = doneCount === jobs.length;
-    if (allDone) {
-      return { stage: 'done', label: `Tamamlandı${jobs.length>1 ? ` (${jobs.length} kalem)` : ''}`, cls: 'done', jobs };
-    }
-    const notDone = jobs.filter(j => j.status !== 'Tamamlandı');
-    const rep = notDone[0];
-    const subInfo = JOB_STATUS_TR[rep.status] || { icon:'' };
-    const progressNote = jobs.length > 1 ? ` — ${doneCount}/${jobs.length} tamam` : '';
-    return { stage: 'production', label: `Üretimde`, sublabel: `${rep.status}${progressNote}`, cls: 'seen', jobs };
+    const multi = jobs.length > 1 ? ` (${jobs.length} kalem)` : '';
+    const progressNote = jobs.length > 1 && doneCount && doneCount < jobs.length ? `${doneCount}/${jobs.length} kalem tamamlandı` : '';
+    let sublabel = progressNote;
+    if (stage === 'delivered') sublabel = `Teslim tarihi: ${new Date(rep.deliveredAt).toLocaleDateString('tr-TR')}`;
+    else if (stage === 'done') sublabel = 'Hazır — teslim için laboratuvarda';
+    else if (rep.designStatus === 'revision') sublabel = 'Tasarım düzenleniyor' + (progressNote ? ' · ' + progressNote : '');
+    return { stage, label: doctorStageLabel(rep) + multi, sublabel, cls: (stage === 'done' || stage === 'delivered') ? 'done' : 'seen', jobs };
   }
   const activePend = pendings.filter(p => p.status !== 'Reddedildi');
   if (activePend.length) {
@@ -2555,13 +2583,19 @@ function buildStageStepper(s) {
   if (stage === 'rejected') {
     return `<div class="reject-box"><b>Laboratuvar bu talebi reddetti.</b><div>${escHtml(real.sublabel || '')}</div></div>`;
   }
+  // Hekim kendi tasarımını gönderdiyse "Tasarım" adımı gösterilmez
+  const skipDesign = s.designSource === 'doctor';
   const steps = [
     { key:'approval',   label:'Onay Bekliyor', icon:'' },
-    { key:'production',label:'Üretimde',       icon:'' },
-    { key:'done',       label:'Tamamlandı',     icon:'' }
+    ...(skipDesign ? [] : [{ key:'design', label:'Tasarım', icon:'' }]),
+    { key:'production', label:'Üretim',        icon:'' },
+    { key:'check',      label:'Son Kontrol',   icon:'' },
+    { key:'done',       label:'Tamamlandı',    icon:'' },
+    { key:'delivered',  label:'Teslim Edildi', icon:'' }
   ];
-  const order = ['approval','production','done'];
-  const currentIdx = order.indexOf(stage);
+  const order = steps.map(x => x.key);
+  let currentIdx = order.indexOf(stage);
+  if (currentIdx < 0 && stage === 'design') currentIdx = order.indexOf('production');
   const stepsHtml = steps.map((st, i) => {
     const isDone = i < currentIdx;
     const isCurrent = i === currentIdx;
@@ -3154,7 +3188,7 @@ function renderHistDetailView(s) {
     const chatBtn = linked.length ? `<button type="button" class="btn btn-outline" onclick="closeHistDetailModal();openJobChatModal(${Number(linked[0].id)})">Sohbet</button>` : '';
     const similarBtn = s.patient || s.jobType ? `<button type="button" class="btn btn-outline" onclick="startSimilarOrderById(${Number(s.id)})" title="Bu talebin iş türü, dişleri, rengi ve notlarıyla yeni sipariş başlat">Benzerini Gönder</button>` : '';
     const stage = s.id && s.patient ? getSimplifiedStage(s) : 'done';
-    const cancelBtn = (stage === 'approval' || stage === 'production') && !s.cancelRequested
+    const cancelBtn = ['approval','design','production'].includes(stage) && !s.cancelRequested
       ? `<button type="button" class="btn btn-outline btn-danger-outline" onclick="requestCancelSubmission(${Number(s.id)})">İptal Talebi</button>` : '';
     footer.innerHTML = (editable
       ? `<button type="button" class="btn btn-primary" onclick="saveHistDetailEdits()">Değişiklikleri Kaydet</button>`
@@ -3325,6 +3359,18 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {
+   "v": "2.3.0",
+   "d": "12.12.2026",
+   "t": "Daha anlaşılır iş aşamaları",
+   "items": [
+    "İşlerinizin aşaması artık laboratuvarın iç terimleri yerine anlaşılır adımlarla gösterilir: Onay Bekliyor → Tasarım → Üretim → Son Kontrol → Tamamlandı → Teslim Edildi.",
+    "Kendi tasarımınızı gönderdiğiniz işlerde “Tasarım” adımı atlanır.",
+    "Laboratuvar işi size gönderdiğinde “Teslim Edildi” ve teslim tarihi görünür; Tamamlanan işlerde teslim durumu yer alır.",
+    "Tasarım düzenleniyorsa (revizyon) bu bilgi aşama altında gösterilir.",
+    "Gönderdiklerim ekranına Tasarım, Son Kontrol ve Teslim Edildi filtreleri eklendi."
+   ]
+  },
   {
    "v": "2.2.0",
    "d": "11.12.2026",
