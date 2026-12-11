@@ -13,7 +13,9 @@ Firebase Console → Realtime Database → **Rules** sekmesinde mevcut kurallar�
       "digicad": {
         "jobs":              { ".indexOn": ["drId"] },
         "pendingJobs":       { ".indexOn": ["drId"] },
-        "doctorSubmissions": { ".indexOn": ["drId"] }
+        "doctorSubmissions": { ".indexOn": ["drId"] },
+        "payments":          { ".indexOn": ["drId"] },
+        "statementClosures": { ".indexOn": ["drId"] }
       }
     }
   }

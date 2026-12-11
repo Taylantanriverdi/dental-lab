@@ -452,6 +452,15 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
 #toast{z-index:6000}
 body.modal-open #ai-helper-btn{display:none}
 @media (max-width:640px){ .inp, select.inp, textarea.inp, .chat-text-input{font-size:16px} }
+.bal-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.bal-card{background:#f7f9fb;border:1.5px solid var(--border);border-radius:12px;padding:14px 16px}
+.bal-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:var(--text-soft)}
+.bal-row b{color:var(--text)}
+.bal-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid var(--border);margin-top:8px;padding-top:10px;font-weight:700}
+.bal-total b{font-size:20px}
+.bal-total.debt b{color:var(--danger)}.bal-total.credit b{color:var(--success)}
+.bal-note{grid-column:1/-1;font-size:12.5px;color:var(--text-soft);background:var(--primary-light);border-radius:10px;padding:10px 12px}
+tr.bal-carry td{background:#fffbeb;font-style:italic}
 #offline-bar{background:#b45309;color:#fff;font-size:13px;font-weight:600;text-align:center;padding:8px 14px;position:sticky;top:0;z-index:1500}
 .date-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .date-chip{padding:9px 14px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-family:inherit;font-weight:700;font-size:13px;color:var(--text);cursor:pointer;transition:all .15s}
@@ -499,6 +508,7 @@ body.modal-open #ai-helper-btn{display:none}
     <button class="h-logout h-nav" id="h-newjob-btn" onclick="showFormScreen()">+ Yeni İş</button>
     <button class="h-logout h-nav" id="h-myjobs-btn" onclick="showMyJobsScreen()">İşlerim <span class="h-badge hidden" id="h-myjobs-badge" title="Okunmamış mesaj">0</span></button>
     <button class="h-logout h-nav" id="h-history-btn" onclick="showHistoryScreen()">Gönderdiklerim</button>
+    <button class="h-logout h-nav hidden" id="h-balance-btn" onclick="showBalanceScreen()">Cari Hesabım</button>
     <button class="h-logout" onclick="doctorLogout()">Çıkış Yap</button>
   </div>
 </div>
@@ -744,6 +754,31 @@ body.modal-open #ai-helper-btn{display:none}
     </div>
   </div>
 
+</div>
+
+<!-- CARİ HESABIM — laboratuvar Yönetim Sistemi'nden açıldığında görünür -->
+<div class="wrap" style="padding-top:0">
+  <div id="balance-screen" class="hidden">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <span>Cari Hesabım</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="printBalance()">Yazdır / PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="showFormScreen()">← Yeni İş Ekranına Dön</button>
+        </span>
+      </div>
+      <p class="section-note" style="margin:0">Güncel dönemdeki tamamlanmış işleriniz ve ödemeleriniz. Bakiye, laboratuvarın kayıtlarıyla anlık olarak eşleşir; sorunuz olursa laboratuvarla iletişime geçin.</p>
+      <div class="bal-cards" id="bal-cards"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="tab-group">
+        <div class="tab-item active" id="bal-tab-jobs" onclick="setBalanceTab('jobs')">İşler <span class="tab-count" id="bal-cnt-jobs">0</span></div>
+        <div class="tab-item" id="bal-tab-pays" onclick="setBalanceTab('pays')">Ödemeler <span class="tab-count" id="bal-cnt-pays">0</span></div>
+        <div class="tab-item" id="bal-tab-closures" onclick="setBalanceTab('closures')">Geçmiş Dönemler <span class="tab-count" id="bal-cnt-closures">0</span></div>
+      </div>
+      <div id="bal-list" style="margin-top:14px"></div>
+    </div>
+  </div>
 </div>
 
 <!-- İŞ ÖZELİNDE SOHBET MODALI — her iş için ayrı, dosya paylaşımlı yazışma -->
@@ -1014,6 +1049,8 @@ const AI_HELPER_KB = [
     a: 'Tüm zorunlu alanlar dolu ve dosyalar yüklenmişse, "Laboratuvara Gönder" butonu 30 saniyelik bir geri sayıma girer ve süre dolunca otomatik gönderir. Bu sırada formda herhangi bir şeye dokunursanız (not yazmak gibi) geri sayım kendiliğinden durur; hazır olunca butona kendiniz basarsınız. "✕ Otomatik Gönderimi İptal Et" ile de durdurabilirsiniz.' },
   { keywords: ['taslak','kayboldu','sayfa yenilendi','yarım kaldı','silindi'],
     a: 'Formu doldururken yazdıklarınız bu cihaza otomatik kaydedilir. Sayfa yenilenir ya da kapanırsa, tekrar girdiğinizde yarım kalan sipariş geri yüklenir. Çıkış yaptığınızda taslak silinir.' },
+  { keywords: ['cari','borç','borcum','bakiye','ödeme','hesabım','ekstre'],
+    a: 'Laboratuvar açtıysa üst menüde "Cari Hesabım" butonu görünür. Orada güncel dönemdeki tamamlanmış işlerinizi, ödemelerinizi, kalan borcunuzu ve geçmiş dönem kapanışlarını görebilir, "Yazdır / PDF" ile döküm alabilirsiniz. Buton görünmüyorsa bu özellik sizin için kapalıdır — laboratuvarla iletişime geçebilirsiniz.' },
   { keywords: ['benzer','tekrar sipariş','aynısını','kopyala'],
     a: 'Gönderdiğiniz bir talebin detayını açıp "Benzerini Gönder"e basarsanız iş türü, dişler, renk ve notlar dolu bir yeni sipariş formu açılır; sadece hasta adını, dosyaları ve teslim tarihini girersiniz.' },
   { keywords: ['teslim tarihi','tarih','ne zaman'],
@@ -1125,6 +1162,10 @@ rtdb.ref(dbRoot + '/doctors').on('value', snap => {
     const oldSig = JSON.stringify(currentDoctor.prices || {});
     currentDoctor.prices = freshDr.prices || {};
     if (oldSig !== JSON.stringify(currentDoctor.prices)) renderJobTypeSelect(true);
+    if (currentDoctor.portalBalance !== freshDr.portalBalance) {
+      currentDoctor.portalBalance = freshDr.portalBalance;
+      syncBalanceAccess();
+    }
   }
 }, err => {
   console.error('Hekim listesi okunamadı:', err);
@@ -1185,7 +1226,7 @@ function showLoginScreen() {
   // Gönderdiğim İşler, Başarı ekranı) da kapatılmalı — aksi halde bir
   // sonraki kullanıcı (ya da yeniden giriş yapan aynı hekim) giriş formunun
   // altında/yanında bir önceki oturumdan kalma hasta bilgilerini görebilirdi.
-  const otherScreens = ['history-screen', 'myjobs-screen', 'success-screen'];
+  const otherScreens = ['history-screen', 'myjobs-screen', 'success-screen', 'balance-screen'];
   otherScreens.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
@@ -1232,7 +1273,8 @@ function enterSession(dr) {
     id: dr.id,
     name: (dr.name||'').toLocaleUpperCase('tr-TR'),
     prices: dr.prices || {},
-    pwSig: pwSignature(dr.password)
+    pwSig: pwSignature(dr.password),
+    portalBalance: dr.portalBalance
   };
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
@@ -1251,6 +1293,7 @@ function enterSession(dr) {
   startMySubmissionsListener();
   startMyJobsStatusListener();
   startChatDataListener();
+  syncBalanceAccess();
   updateSummary();
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -1305,10 +1348,13 @@ function teardownSession() {
   stopMyJobsStatusListener();
   stopJobChatListener();
   stopChatDataListener();
+  stopBalanceListeners();
+  document.getElementById('h-balance-btn').classList.add('hidden');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('job-chat-modal').classList.add('hidden');
   _activeJobChatId = null;
   // Önceki hekimin hasta adlarını içeren her şeyi temizle
-  ['chat-notif-stack','hist-list-container','myjobs-list-container','hp-history-list','hist-detail-body','chat-messages','success-summary']
+  ['chat-notif-stack','hist-list-container','myjobs-list-container','hp-history-list','hist-detail-body','chat-messages','success-summary','bal-cards','bal-list']
     .forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
   _lastSubmittedRecord = null;
   currentDoctor = null;
@@ -1901,6 +1947,7 @@ function showSuccessScreen(rec) {
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('history-screen').classList.add('hidden');
   document.getElementById('myjobs-screen').classList.add('hidden');
+  document.getElementById('balance-screen').classList.add('hidden');
   const sumEl = document.getElementById('success-summary');
   if (sumEl && rec) {
     sumEl.innerHTML = `<div><span>Hasta</span><b>${escHtml(rec.patient)}</b></div>
@@ -1981,6 +2028,7 @@ function stopMyJobsStatusListener() {
   _allJobsCache = {}; _allPendingCache = {};
 }
 function refreshVisibleHistoryStatuses() {
+  if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance();
   if (document.getElementById('history-screen') && !document.getElementById('history-screen').classList.contains('hidden')) {
     renderHistoryList();
   }
@@ -2040,7 +2088,7 @@ function startChatDataListener() {
 }
 function syncChatThreadListeners() {
   if (!currentDoctor || !_chatListenStart) return;
-  const wanted = new Set(Object.values(_allJobsCache).filter(j => j && j.drId === currentDoctor.id && !j.deleted).map(j => 'job_' + j.id));
+  const wanted = new Set(Object.values(_allJobsCache).filter(j => j && j.drId === currentDoctor.id && !j.deleted && !j.isCarryForward).map(j => 'job_' + j.id));
   Object.keys(_chatThreadRefs).forEach(tid => {
     if (!wanted.has(tid)) { _chatThreadRefs[tid].off(); delete _chatThreadRefs[tid]; delete _chatLastMsg[tid]; }
   });
@@ -2135,7 +2183,7 @@ function renderMyJobsList() {
   const el = document.getElementById('myjobs-list-container');
   if (!el || !currentDoctor) return;
 
-  const myJobs = Object.values(_allJobsCache).filter(j => j.drId === currentDoctor.id && !j.deleted);
+  const myJobs = Object.values(_allJobsCache).filter(j => j.drId === currentDoctor.id && !j.deleted && !j.isCarryForward);
   const pending = Object.values(_allPendingCache).filter(p => p.drId === currentDoctor.id)
     .sort((a,b) => (b.submittedAt||'').localeCompare(a.submittedAt||''));
   const ongoing = myJobs.filter(j => j.status !== 'Tamamlandı').sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
@@ -2239,8 +2287,8 @@ function syncDateChips() {
 
 function fmtDateShort(d) {
   if (!d) return '—';
-  const parts = d.split('-');
-  if (parts.length !== 3) return d;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) return escHtml(d);
+  const parts = String(d).split('-');
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
@@ -2433,6 +2481,7 @@ function setActiveNav(id) {
 }
 function showHistoryScreen() {
   setActiveNav('h-history-btn');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('success-screen').classList.add('hidden');
   document.getElementById('myjobs-screen').classList.add('hidden');
@@ -2442,6 +2491,7 @@ function showHistoryScreen() {
 }
 function showMyJobsScreen() {
   setActiveNav('h-myjobs-btn');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('success-screen').classList.add('hidden');
   document.getElementById('history-screen').classList.add('hidden');
@@ -2451,11 +2501,183 @@ function showMyJobsScreen() {
 }
 function showFormScreen() {
   setActiveNav('h-newjob-btn');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('success-screen').classList.add('hidden');
   document.getElementById('history-screen').classList.add('hidden');
   document.getElementById('myjobs-screen').classList.add('hidden');
   document.getElementById('form-screen').classList.remove('hidden');
   window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════════════════════
+//  💳 CARİ HESABIM — Yönetim Sistemi'ndeki hekim cari hesabının aynısı:
+//  güncel (kapatılmamış) dönem = "Tamamlandı" işler (devreden bakiye
+//  satırı dahil) − ödemeler. Görünürlük laboratuvar tarafından açılıp
+//  kapatılır: settings/portalBalanceEnabled (genel) ve
+//  doctors/{id}/portalBalance ('on' | 'off', hekim bazında istisna).
+//  Kapalıyken ödeme/dönem verisi hiç indirilmez.
+// ═══════════════════════════════════════════════════════
+let _balanceGlobal = false;
+let _balanceAllowed = false;
+let _paymentsCache = {}, _closuresCache = {};
+let _payRef = null, _closRef = null;
+let balanceTab = 'jobs';
+const CUR_SYM = { TRY:'₺', USD:'$', EUR:'€' };
+
+rtdb.ref(dbRoot + '/settings/portalBalanceEnabled').on('value', snap => {
+  _balanceGlobal = snap.val() === true;
+  syncBalanceAccess();
+}, () => {});
+
+function isBalanceAllowed() {
+  if (!currentDoctor) return false;
+  if (currentDoctor.portalBalance === 'on') return true;
+  if (currentDoctor.portalBalance === 'off') return false;
+  return _balanceGlobal;
+}
+function syncBalanceAccess() {
+  const allowed = isBalanceAllowed();
+  const btn = document.getElementById('h-balance-btn');
+  if (btn) btn.classList.toggle('hidden', !allowed);
+  if (allowed === _balanceAllowed && (!allowed || _payRef)) return;
+  _balanceAllowed = allowed;
+  if (allowed) startBalanceListeners();
+  else {
+    stopBalanceListeners();
+    const scr = document.getElementById('balance-screen');
+    if (scr && !scr.classList.contains('hidden')) { showFormScreen(); toast('Cari hesap görünümü laboratuvar tarafından kapatıldı', 'info'); }
+  }
+}
+function startBalanceListeners() {
+  if (_payRef || !currentDoctor) return;
+  const drId = currentDoctor.id;
+  _payRef = rtdb.ref(dbRoot + '/payments').orderByChild('drId').equalTo(drId);
+  _payRef.on('value', snap => { _paymentsCache = snap.val() || {}; if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance(); },
+    err => console.error('Ödemeler okunamadı:', err));
+  _closRef = rtdb.ref(dbRoot + '/statementClosures').orderByChild('drId').equalTo(drId);
+  _closRef.on('value', snap => { _closuresCache = snap.val() || {}; if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance(); },
+    err => console.error('Dönem kapanışları okunamadı:', err));
+}
+function stopBalanceListeners() {
+  if (_payRef) { _payRef.off(); _payRef = null; }
+  if (_closRef) { _closRef.off(); _closRef = null; }
+  _paymentsCache = {}; _closuresCache = {};
+  _balanceAllowed = false;
+  // Görünüm kapatıldığında tutarlar sayfada da kalmasın
+  ['bal-cards','bal-list'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+}
+
+function qtyOfJob(j) { const q = j && j.qty; return (q === undefined || q === null || q === '') ? 1 : (Number(q) || 0); }
+function fmtMoney(n, c) {
+  return (CUR_SYM[c] || '₺') + Number(n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+function computeBalance() {
+  const drId = currentDoctor ? currentDoctor.id : null;
+  const jobs = Object.values(_allJobsCache).filter(j => j && j.drId === drId && !j.deleted && j.status === 'Tamamlandı' && !j.closureId)
+    .sort((a,b) => (b.isCarryForward ? 1 : 0) - (a.isCarryForward ? 1 : 0) || (b.completedAt || b.dateout || '').localeCompare(a.completedAt || a.dateout || ''));
+  const pays = Object.values(_paymentsCache).filter(p => p && p.drId === drId && !p.closureId)
+    .sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+  const billed = {TRY:0, USD:0, EUR:0}, paid = {TRY:0, USD:0, EUR:0};
+  jobs.forEach(j => { const c = billed[j.currency] !== undefined ? j.currency : 'TRY'; billed[c] += (Number(j.price) || 0) * qtyOfJob(j); });
+  pays.forEach(p => { const c = paid[p.currency] !== undefined ? p.currency : 'TRY'; paid[c] += Number(p.amount) || 0; });
+  const closures = Object.values(_closuresCache).filter(c => c && c.drId === drId).sort((a,b) => (b.closedAt || '').localeCompare(a.closedAt || ''));
+  const inProgress = Object.values(_allJobsCache).filter(j => j && j.drId === drId && !j.deleted && j.status !== 'Tamamlandı').length;
+  return { jobs, pays, billed, paid, closures, inProgress };
+}
+
+function showBalanceScreen() {
+  if (!isBalanceAllowed()) { toast('Cari hesap görünümü kapalı', 'info'); return; }
+  setActiveNav('h-balance-btn');
+  ['form-screen','success-screen','history-screen','myjobs-screen'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById('balance-screen').classList.remove('hidden');
+  renderBalance();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function setBalanceTab(t) {
+  balanceTab = t;
+  ['jobs','pays','closures'].forEach(k => document.getElementById('bal-tab-' + k).classList.toggle('active', k === t));
+  renderBalance();
+}
+function renderBalance() {
+  if (!currentDoctor || !isBalanceAllowed()) return;
+  const b = computeBalance();
+  let curs = ['TRY','USD','EUR'].filter(c => b.billed[c] || b.paid[c]);
+  if (!curs.length) curs = ['TRY'];
+  document.getElementById('bal-cards').innerHTML = curs.map(c => {
+    const rem = b.billed[c] - b.paid[c];
+    const cls = rem > 0.004 ? 'debt' : rem < -0.004 ? 'credit' : 'zero';
+    const lbl = rem > 0.004 ? 'Kalan Borç' : rem < -0.004 ? 'Alacağınız (fazla ödeme)' : 'Bakiye';
+    return `<div class="bal-card">
+      <div class="bal-row"><span>Tamamlanan işler</span><b>${fmtMoney(b.billed[c], c)}</b></div>
+      <div class="bal-row"><span>Ödemeler</span><b>− ${fmtMoney(b.paid[c], c)}</b></div>
+      <div class="bal-total ${cls}"><span>${lbl}${curs.length > 1 ? ' (' + c + ')' : ''}</span><b>${fmtMoney(Math.abs(rem), c)}</b></div>
+    </div>`;
+  }).join('') + (b.inProgress ? `<div class="bal-note">Ayrıca laboratuvarda devam eden <b>${b.inProgress}</b> işiniz var — bunlar tamamlandığında hesaba eklenir.</div>` : '');
+
+  document.getElementById('bal-cnt-jobs').textContent = b.jobs.filter(j => !j.isCarryForward).length;
+  document.getElementById('bal-cnt-pays').textContent = b.pays.length;
+  document.getElementById('bal-cnt-closures').textContent = b.closures.length;
+
+  const el = document.getElementById('bal-list');
+  if (balanceTab === 'jobs') {
+    el.innerHTML = b.jobs.length ? `<div class="hist-table-wrap"><table class="hist-table">
+      <thead><tr><th>Tarih</th><th>Hasta</th><th>İş</th><th>Adet</th><th style="text-align:right">Tutar</th></tr></thead><tbody>
+      ${b.jobs.map(j => {
+        const d = j.isCarryForward ? (j.dateout || '') : (j.completedAt ? localDateStr(new Date(j.completedAt)) : (j.dateout || ''));
+        return `<tr${j.isCarryForward ? ' class="bal-carry"' : ''}>
+          <td data-label="Tarih">${d ? fmtDateShort(d) : '—'}</td>
+          <td data-label="Hasta"><strong>${escHtml(j.patient || '—')}</strong></td>
+          <td data-label="İş">${escHtml(j.type || '—')}</td>
+          <td data-label="Adet">${j.isCarryForward ? '—' : qtyOfJob(j)}</td>
+          <td data-label="Tutar" style="text-align:right;font-weight:700">${fmtMoney((Number(j.price) || 0) * qtyOfJob(j), j.currency || 'TRY')}</td>
+        </tr>`; }).join('')}
+      </tbody></table></div>` : `<div class="empty-state"><h4>Bu dönemde tamamlanmış iş yok</h4></div>`;
+  } else if (balanceTab === 'pays') {
+    el.innerHTML = b.pays.length ? `<div class="hist-table-wrap"><table class="hist-table">
+      <thead><tr><th>Tarih</th><th>Açıklama</th><th style="text-align:right">Tutar</th></tr></thead><tbody>
+      ${b.pays.map(p => `<tr>
+        <td data-label="Tarih">${p.date ? fmtDateShort(p.date) : '—'}</td>
+        <td data-label="Açıklama">${escHtml(p.note || 'Ödeme')}</td>
+        <td data-label="Tutar" style="text-align:right;font-weight:700;color:var(--success)">${fmtMoney(p.amount, p.currency || 'TRY')}</td>
+      </tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty-state"><h4>Bu dönemde kayıtlı ödeme yok</h4></div>`;
+  } else {
+    el.innerHTML = b.closures.length ? `<div class="hist-table-wrap"><table class="hist-table">
+      <thead><tr><th>Kapanış</th><th>İş Sayısı</th><th>İşler</th><th>Ödemeler</th><th>Kapanış Bakiyesi</th></tr></thead><tbody>
+      ${b.closures.map(c => {
+        const fm = o => ['TRY','USD','EUR'].filter(k => o && Math.abs(o[k] || 0) > 0.004).map(k => fmtMoney(o[k], k)).join(' + ') || fmtMoney(0, 'TRY');
+        return `<tr>
+          <td data-label="Kapanış">${c.closedAt ? new Date(c.closedAt).toLocaleDateString('tr-TR') : '—'}</td>
+          <td data-label="İş Sayısı">${(c.jobIds || []).length}</td>
+          <td data-label="İşler">${fm(c.jobTotal)}</td>
+          <td data-label="Ödemeler">${fm(c.paymentTotal)}</td>
+          <td data-label="Kapanış Bakiyesi"><b>${fm(c.balance)}</b></td>
+        </tr>`; }).join('')}
+      </tbody></table></div><p class="section-note" style="margin-top:10px">Kapanış bakiyesi bir sonraki döneme "Devreden Bakiye" olarak aktarılır.</p>` : `<div class="empty-state"><h4>Geçmiş dönem kaydı yok</h4></div>`;
+  }
+}
+
+function printBalance() {
+  if (!currentDoctor || !isBalanceAllowed()) return;
+  const b = computeBalance();
+  let curs = ['TRY','USD','EUR'].filter(c => b.billed[c] || b.paid[c]); if (!curs.length) curs = ['TRY'];
+  const rowsJ = b.jobs.map(j => `<tr><td>${j.isCarryForward ? fmtDateShort(j.dateout||'') : (j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : fmtDateShort(j.dateout||''))}</td><td>${escHtml(j.patient||'—')}</td><td>${escHtml(j.type||'—')}</td><td>${j.isCarryForward ? '—' : qtyOfJob(j)}</td><td class="r">${fmtMoney((Number(j.price)||0)*qtyOfJob(j), j.currency||'TRY')}</td></tr>`).join('');
+  const rowsP = b.pays.map(p => `<tr><td>${p.date ? fmtDateShort(p.date) : '—'}</td><td colspan="3">${escHtml(p.note||'Ödeme')}</td><td class="r">${fmtMoney(p.amount, p.currency||'TRY')}</td></tr>`).join('');
+  const sum = curs.map(c => `<div><span>${c}</span> İşler ${fmtMoney(b.billed[c], c)} − Ödemeler ${fmtMoney(b.paid[c], c)} = <b>${fmtMoney(b.billed[c]-b.paid[c], c)}</b></div>`).join('');
+  const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Cari Hesap — ${escHtml(currentDoctor.name)}</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#1a2740;padding:24px}
+h1{font-size:17px;margin-bottom:4px}h2{font-size:13px;margin:18px 0 6px}.sub{color:#6b7f99;margin-bottom:14px}
+.sum{background:#f0f4f8;border-radius:8px;padding:10px 12px;line-height:1.8}
+table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dde3ec;padding:6px 8px;text-align:left}th{background:#f7f9fb;font-size:10.5px;text-transform:uppercase}.r{text-align:right}</style></head><body>
+<h1>${escHtml(currentDoctor.name)} — Cari Hesap Özeti</h1>
+<div class="sub">DIGICAD Dental Laboratuvar · ${new Date().toLocaleDateString('tr-TR')} itibarıyla güncel dönem</div>
+<div class="sum">${sum}</div>
+<h2>Tamamlanan İşler (${b.jobs.length})</h2>${b.jobs.length ? `<table><thead><tr><th>Tarih</th><th>Hasta</th><th>İş</th><th>Adet</th><th class="r">Tutar</th></tr></thead><tbody>${rowsJ}</tbody></table>` : '<p>Kayıt yok.</p>'}
+<h2>Ödemeler (${b.pays.length})</h2>${b.pays.length ? `<table><thead><tr><th>Tarih</th><th colspan="3">Açıklama</th><th class="r">Tutar</th></tr></thead><tbody>${rowsP}</tbody></table>` : '<p>Kayıt yok.</p>'}
+<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;
+  const win = window.open('', '_blank');
+  if (!win) { toast('Tarayıcı yeni pencereyi engelledi', 'error'); return; }
+  win.document.open(); win.document.write(html); win.document.close();
 }
 
 // ═══════════════════════════════════════════════════════

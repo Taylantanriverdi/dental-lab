@@ -1890,6 +1890,23 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
           </label>
         </div>
 
+        <div class="card" style="border-color:#0ea5e9">
+          <div class="card-title">💳 Hekim Portalı — Cari Hesap Görünümü</div>
+          <p style="font-size:12px;color:var(--text-soft);margin-bottom:14px">
+            Açıkken hekimler Hekim Portalı'nda <b>"Cari Hesabım"</b> sekmesini görür: güncel (kapatılmamış) dönemdeki tamamlanmış işlerini, tutarlarını, ödemelerini, kalan borcunu ve geçmiş dönem kapanışlarını. Kapalıyken sekme tamamen gizlenir ve fiyat bilgisi portala hiç indirilmez. Değişiklik açık portallara anında yansır.
+          </p>
+          <label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;padding:12px 16px">
+            <input type="checkbox" id="portal-balance-toggle" onchange="togglePortalBalance(this.checked)" style="width:20px;height:20px;flex-shrink:0">
+            <span style="font-size:13px;font-weight:700"><span id="portal-balance-label">Tüm hekimler için: Kapalı</span>
+              <div style="font-size:11px;color:var(--text-soft);font-weight:400;margin-top:2px">Aşağıdan tek tek hekimler için istisna tanımlayabilirsiniz.</div>
+            </span>
+          </label>
+          <div style="margin-top:14px">
+            <input type="text" id="portal-balance-search" class="inp inp-w100" placeholder="🔍 Hekim ara..." oninput="renderPortalBalanceDoctorList()" style="margin-bottom:8px">
+            <div id="portal-balance-doctors" style="max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:10px"></div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-title">💾 Veri Yedekleme</div>
           <p style="font-size:12px;color:var(--text-soft);margin-bottom:12px">Verileriniz sadece bu bilgisayarda tutulmaktadır. Format veya tarayıcı geçmişi temizliği öncesi mutlaka yedek alınız.</p>
@@ -3363,7 +3380,8 @@ function formatMultiHtml(sums) {
 // ═══════════════════════════════════════════════════════
 function fmtDate(d) {
   if (!d) return '-';
-  const [y, m, g] = d.split('-');
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(d))) return escHtml(d);
+  const [y, m, g] = String(d).slice(0,10).split('-');
   return `${g}.${m}.${y}`;
 }
 // Yerel (Türkiye saati) tarih. toISOString() UTC verdiği için gece 00:00–03:00
@@ -7982,7 +8000,11 @@ function removeAssignment() {
 
 function dispatchSetStatus(jobId, status) {
   const j = DB.jobs[jobId]; if (!j) return;
-  j.status = status; saveDB(); renderDispatch(); renderDash();
+  j.status = status;
+  // Tamamlanma tarihi gelir raporları ve hekim portalı için gerekli
+  if (status === 'Tamamlandı') { if (!j.completedAt) j.completedAt = new Date().toISOString(); }
+  else if (j.completedAt) delete j.completedAt;
+  saveDB(); renderDispatch(); renderDash();
   toast(status === 'Tamamlandı' ? '✅ Tamamlandı!' : '🔄 Güncellendi', status === 'Tamamlandı' ? 'success' : 'info');
 }
 
@@ -7999,6 +8021,7 @@ function renderSettingsPage() {
   updateRefreshStatus(stored);
   updateBackupStatusUI();
   updateGipDirectModeUI();
+  updatePortalBalanceUI();
   updateAiMailSettingsUI();
 }
 
@@ -8025,6 +8048,74 @@ function toggleGipDirectMode(checked) {
   toast(checked
     ? '🚀 Direkt Mod açıldı — Gelen İş Paneli\'nden gelen işler artık onay beklemeden Devam Eden İşler\'e düşecek'
     : '⏸️ Direkt Mod kapatıldı — Gelen İş Paneli\'nden gelen işler yine Onay Bekleyen\'e düşecek', 'info');
+}
+
+// ═══════════════════════════════════════════════════════
+//  💳 HEKİM PORTALI CARİ GÖRÜNÜMÜ
+//  settings/portalBalanceEnabled  → tüm hekimler için varsayılan (aç/kapa)
+//  doctors/{id}/portalBalance     → 'on' | 'off' | yok (= genel ayarı kullan)
+//  Doğrudan ilgili alana yazılır (saveDB beklenmez) — Hekim Portalı bu
+//  alanları canlı dinler.
+// ═══════════════════════════════════════════════════════
+function portalBalanceEffective(dr) {
+  if (dr && dr.portalBalance === 'on') return true;
+  if (dr && dr.portalBalance === 'off') return false;
+  return !!(DB.settings && DB.settings.portalBalanceEnabled);
+}
+function updatePortalBalanceUI() {
+  const toggle = document.getElementById('portal-balance-toggle');
+  if (!toggle) return;
+  const on = !!(DB.settings && DB.settings.portalBalanceEnabled);
+  toggle.checked = on;
+  const label = document.getElementById('portal-balance-label');
+  if (label) label.textContent = 'Tüm hekimler için: ' + (on ? 'Açık' : 'Kapalı');
+  renderPortalBalanceDoctorList();
+}
+function togglePortalBalance(checked) {
+  if (!DB.settings) DB.settings = {};
+  DB.settings.portalBalanceEnabled = !!checked;
+  try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
+  if (!isOfflineWorkspace()) {
+    rtdb.ref(dbPath('settings/portalBalanceEnabled')).set(!!checked).catch(e => toast('Kayıt hatası: ' + e.message, 'error'));
+  }
+  updatePortalBalanceUI();
+  toast(checked ? '💳 Hekim Portalı cari görünümü açıldı' : '🔒 Hekim Portalı cari görünümü kapatıldı', 'info');
+}
+function setDoctorPortalBalance(drId, mode) {
+  const dr = DB.doctors[drId] || drArr().find(d => String(d.id) === String(drId));
+  if (!dr) return;
+  const val = (mode === 'on' || mode === 'off') ? mode : null;
+  if (val) dr.portalBalance = val; else delete dr.portalBalance;
+  try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
+  if (!isOfflineWorkspace()) {
+    rtdb.ref(dbPath(`doctors/${dr.id}/portalBalance`)).set(val).catch(e => toast('Kayıt hatası: ' + e.message, 'error'));
+  }
+  renderPortalBalanceDoctorList();
+  toast(`${dr.name}: cari görünümü ${portalBalanceEffective(dr) ? 'AÇIK' : 'KAPALI'}`, 'info');
+}
+function renderPortalBalanceDoctorList() {
+  const el = document.getElementById('portal-balance-doctors');
+  if (!el) return;
+  const q = (document.getElementById('portal-balance-search')?.value || '').trim().toLocaleLowerCase('tr-TR');
+  const list = drArr().filter(d => !q || (d.name||'').toLocaleLowerCase('tr-TR').includes(q))
+    .sort((a,b) => (a.name||'').localeCompare(b.name||'', 'tr'));
+  if (!list.length) { el.innerHTML = '<div style="padding:14px;font-size:12px;color:var(--text-soft)">Hekim yok.</div>'; return; }
+  el.innerHTML = list.map(d => {
+    const mode = d.portalBalance === 'on' || d.portalBalance === 'off' ? d.portalBalance : '';
+    const eff = portalBalanceEffective(d);
+    const hasLogin = !!(d.username && d.password);
+    return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--border)">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(d.name||'—')}</div>
+        <div style="font-size:10.5px;color:${eff ? 'var(--success)' : 'var(--text-soft)'};font-weight:700">${eff ? '● Portalda görünüyor' : '○ Gizli'}${hasLogin ? '' : ' · portal girişi tanımlı değil'}</div>
+      </div>
+      <select class="inp" style="width:auto;padding:6px 10px;font-size:12px" onchange="setDoctorPortalBalance(${Number(d.id)}, this.value)">
+        <option value="" ${mode===''?'selected':''}>Genel ayar</option>
+        <option value="on" ${mode==='on'?'selected':''}>Her zaman göster</option>
+        <option value="off" ${mode==='off'?'selected':''}>Gizle</option>
+      </select>
+    </div>`;
+  }).join('');
 }
 
 function saveRefreshInterval() {

@@ -388,6 +388,19 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
   .h-title{font-size:13.5px}
   .h-sub{display:none}
 }
+.track-chips{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 12px}
+.track-chip{padding:7px 12px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-family:inherit;font-size:12px;font-weight:700;color:var(--text);cursor:pointer}
+.track-chip b{margin-left:4px;color:var(--primary)}
+.track-chip.warn b{color:#b45309}.track-chip.danger b{color:var(--danger)}
+.track-chip.active{background:var(--sidebar);border-color:var(--sidebar);color:#fff}.track-chip.active b{color:#fff}
+.status-select{font-family:inherit;font-size:12px;font-weight:700;padding:7px 8px;border-radius:9px;border:1.5px solid var(--border);background:#fff;cursor:pointer;max-width:150px}
+.status-select.st-wait{background:#f8fafc}.status-select.st-design{background:#eef2ff;color:#4338ca;border-color:#c7d2fe}
+.status-select.st-prod{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.status-select.st-finish{background:#fdf4ff;color:#a21caf;border-color:#f5d0fe}
+.status-select.st-done{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.row-overdue td{background:#fef2f2 !important}.row-today td{background:#fffbeb !important}
+.due-cell.overdue{color:var(--danger);font-weight:800}.due-cell.today{color:#b45309;font-weight:800}
+.mini-note{font-size:10.5px;color:var(--text-soft);margin-top:3px;font-weight:600}
+.mini-warn{font-size:10.5px;color:var(--danger);margin-top:3px;font-weight:700}
 </style>
 </head>
 <body>
@@ -436,7 +449,7 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
   <div class="page-tabs" style="justify-content:space-between">
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="page-tab-btn active" id="page-tab-incoming" onclick="setPageTab('incoming')">📥 Gelen İşler <span class="tab-count" id="cnt-incoming">0</span></button>
-      <button class="page-tab-btn" id="page-tab-processed" onclick="setPageTab('processed')">🔧 İşleme Alınanlar <span class="tab-count" id="cnt-processed">0</span></button>
+      <button class="page-tab-btn" id="page-tab-processed" onclick="setPageTab('processed')">🗂️ İş Takibi <span class="tab-count" id="cnt-processed">0</span></button>
       <button class="page-tab-btn" id="page-tab-completed" onclick="setPageTab('completed')">✅ Tamamlanan İşler <span class="tab-count" id="cnt-completed">0</span></button>
     </div>
     <button class="btn btn-primary btn-sm" onclick="startBlankOrderForm()" title="Bir hekim talebine bağlı olmadan, elden/telefonla gelen bir sipariş için boş form açar">+ Yeni Sipariş Formu</button>
@@ -571,7 +584,11 @@ firebase.auth().onAuthStateChanged(user => { if (user) _storageAuthReady = true;
 const WORKSPACE = 'digicad';
 const dbRoot = 'db/' + WORKSPACE;
 
-const escHtml = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+// Sadece http(s) bağlantılar — "javascript:" gibi linkler etkisiz kalır
+const safeUrl = u => { u = String(u || ''); return /^https?:\/\//i.test(u) ? escHtml(u) : '#'; };
+// Yerel (Türkiye saati) tarih — toISOString() gece 00:00–03:00 arası dünü veriyordu
+function localDateStr(d) { d = d || new Date(); const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
 
 // ═══════════════════════════════════════════════════════
 //  🤖 YARDIM ASİSTANI — dışarıya hiçbir veri göndermeyen, tamamen bu
@@ -650,7 +667,8 @@ function sendAiHelperQuestion() {
 
 function fmtDate(d) {
   if (!d) return '-';
-  const [y, m, g] = d.split('-');
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(d))) return escHtml(d);
+  const [y, m, g] = String(d).slice(0,10).split('-');
   return `${g}.${m}.${y}`;
 }
 // Admin panelindeki Sipariş Formu ile BİREBİR aynı sabitler — tutarlılık için
@@ -662,7 +680,7 @@ const ORDER_MATERIALS = ['ZIRCONIA', 'METAL DESTEKLİ PORSELEN', 'EMAX', 'LAMİN
 function toast(msg, type='success') {
   const el = document.getElementById('toast');
   const icons = {success:'✅', error:'❌', info:'ℹ️'};
-  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${msg}</span>`;
+  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${escHtml(msg)}</span>`;
   el.className = type; el.style.display = 'flex';
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.style.display = 'none', 3500);
@@ -883,7 +901,7 @@ function updateTabCounts() {
   // sayısı değil) BİREBİR aynı yöntemle sayılmalı. Aksi halde, birden
   // fazla kalemli bir siparişte (örn. 1 talep ama 2 ayrı iş kalemi)
   // rozet ile listede görünen satır sayısı birbirini tutmuyordu.
-  const completedJobsCount = allJobsList.filter(j => j.status === 'Tamamlandı').length;
+  const completedJobsCount = allJobsList.filter(j => j.status === 'Tamamlandı' && !j.isCarryForward).length;
   document.getElementById('cnt-incoming').textContent  = incoming;
   document.getElementById('cnt-processed').textContent = processed;
   document.getElementById('cnt-completed').textContent = completedJobsCount;
@@ -938,7 +956,7 @@ function renderDispatchList() {
       : `<div class="empty-state"><div class="icon">📭</div><h4>Kaydı açılmış iş yok</h4><p style="font-size:12px">Sipariş Formu'na aktarılmış bir iş bulunamadı.</p></div>`;
     return;
   }
-  const todayStr = new Date().toISOString().slice(0,10);
+  const todayStr = localDateStr();
   el.innerHTML = jobs.map(j => {
     const overdue = j.dateout && j.dateout < todayStr;
     const initial = (j.patient||'?').trim().charAt(0).toLocaleUpperCase('tr-TR');
@@ -1069,11 +1087,17 @@ async function assignTechToJob(techId) {
 //  henüz aktarılmamış bir talep için iş kimliği (jobId) yoktur.
 // ═══════════════════════════════════════════════════════
 let _jobChatRef = null;
+let _jobChatHandler = null;
 let _jobChatMessages = [];
 let _activeJobChatId = null;
 
 function openJobChatModal(jobId, title, sub) {
   if (!jobId) { toast('Bu talep henüz Sipariş Formu\'na aktarılmadığı için sohbet açılamıyor', 'info'); return; }
+  if (_activeJobChatId && _activeJobChatId !== 'job_' + Number(jobId)) stopJobChatListener();
+  jobId = Number(jobId);
+  const fj = _findJobAnywhere(jobId);
+  if (!title) title = fj ? `${fj.job.patient||'—'} — ${fj.job.type||''}`.trim() : 'İş Sohbeti';
+  if (!sub) sub = fj ? `👨‍⚕️ ${fj.job.drName||'Hekim'}${fj.job.techName ? ' · 🔧 ' + fj.job.techName : ''} — hekim ve teknisyenle yazışın` : '';
   _activeJobChatId = 'job_' + jobId;
   document.getElementById('job-chat-title').textContent = title || 'İş Sohbeti';
   document.getElementById('job-chat-sub').textContent = sub || 'Bu iş hakkında hekim ve teknisyenle doğrudan yazışın';
@@ -1089,14 +1113,14 @@ function closeJobChatModal() {
 function startJobChatListener() {
   if (_jobChatRef || !_activeJobChatId) return;
   _jobChatRef = rtdb.ref(`${dbRoot}/chats/${_activeJobChatId}/messages`);
-  _jobChatRef.on('value', snap => {
+  _jobChatHandler = _jobChatRef.on('value', snap => {
     const data = snap.val() || {};
     _jobChatMessages = Object.values(data).sort((a,b) => (a.timestamp||'').localeCompare(b.timestamp||''));
     renderChatMessages();
   });
 }
 function stopJobChatListener() {
-  if (_jobChatRef) { _jobChatRef.off(); _jobChatRef = null; }
+  if (_jobChatRef) { _jobChatRef.off('value', _jobChatHandler); _jobChatRef = null; _jobChatHandler = null; }
   _jobChatMessages = [];
 }
 function chatRoleLabel(senderRole) {
@@ -1119,8 +1143,8 @@ function renderChatMessages() {
       if (m.fileUrl) {
         const isImg = /\.(png|jpe?g|gif|webp)$/i.test(m.fileName||'');
         fileHtml = isImg
-          ? `<img src="${escHtml(m.fileUrl)}" class="chat-file-img" onclick="window.open('${escHtml(m.fileUrl)}','_blank')">`
-          : `<a href="${escHtml(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">📎 ${escHtml(m.fileName||'Dosya')}</a>`;
+          ? `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener"><img src="${safeUrl(m.fileUrl)}" class="chat-file-img"></a>`
+          : `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">📎 ${escHtml(m.fileName||'Dosya')}</a>`;
       }
       return `<div class="chat-bubble-row ${mine?'mine':'theirs'}">
         <div class="chat-sender-label">${mine ? 'Siz' : roleIcon + ' ' + chatRoleLabel(m.senderRole)}</div>
@@ -1294,7 +1318,7 @@ function renderList() {
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
         <button type="button" class="btn btn-outline btn-sm" title="${fileCount ? 'Tarama dosyalarını indir' : 'Bu talepte tarama dosyası yok'}" ${fileCount ? '' : 'disabled'} onclick="downloadAllSubmissionFiles(${s.id})">📦 Tarama</button>
         <button type="button" class="btn btn-outline btn-sm" title="${designFileCount ? 'Tasarım dosyalarını indir (' + designFileCount + ')' : 'Henüz yüklenmiş tasarım dosyası yok'}" ${designFileCount ? '' : 'disabled'} onclick="downloadAllSubmissionDesignFiles(${s.id})">🎨 Tasarım</button>
-        <button type="button" class="btn btn-outline btn-sm" title="${primaryJobId ? 'Bu iş hakkında mesajlaş' : 'Önce Sipariş Formuna aktarılmalı'}" ${primaryJobId ? '' : 'disabled'} onclick="openJobChatModal(${primaryJobId}, '${escHtml(chatTitle).replace(/'/g,"\\'")}', '👨‍⚕️ Hekim ve 🔧 teknisyenle bu iş hakkında yazışın')">💬 Mesaj</button>
+        <button type="button" class="btn btn-outline btn-sm" title="${primaryJobId ? 'Bu iş hakkında mesajlaş' : 'Önce Sipariş Formuna aktarılmalı'}" ${primaryJobId ? '' : 'disabled'} onclick="openJobChatModal(${primaryJobId})">💬 Mesaj</button>
         <button type="button" class="btn btn-outline btn-sm" title="${primaryJobId ? 'Teknisyen ata / değiştir' : 'Önce Sipariş Formuna aktarılmalı'}" ${primaryJobId ? '' : 'disabled'} onclick="openTechPickModal(${primaryJobId})">🔀 Teknisyen Ata</button>
         <button type="button" class="btn btn-primary btn-sm" title="${s.status !== 'Aktarıldı' ? 'Sipariş Formuna Aktar' : 'Bu talep zaten aktarıldı'}" ${s.status !== 'Aktarıldı' ? '' : 'disabled'} onclick="openOrderFormFromList(${s.id})">📝 Aktar</button>
         <button type="button" class="btn btn-danger btn-sm" title="Silme, sadece İşleme Alınanlar sekmesinde yapılabilir" disabled>🗑️ Sil</button>
@@ -1475,21 +1499,65 @@ function _processingRowHtml(j) {
   const chatTitle = `${(j.patient||'—')} — ${(j.type||'')}`.trim();
   const statusText = j._pending ? '📨 Onay Bekliyor' : (j.status || '—');
   const canDelete = gipDirectMode && !!j.sourceDoctorSubmissionId;
-  return `<tr${j._pending ? ' style="background:#fffbeb"' : ''}>
+  const todayStr = localDateStr();
+  const due = j.dateout ? (j.dateout < todayStr ? 'overdue' : j.dateout === todayStr ? 'today' : '') : '';
+  const teeth = j.orderForm && Array.isArray(j.orderForm.teeth) && j.orderForm.teeth.length ? j.orderForm.teeth.slice().sort((a,b)=>a-b).join(', ') : '';
+  const statusCell = j._pending
+    ? `<span class="badge seen">${escHtml(statusText)}</span>`
+    : `<select class="status-select st-${TRACK_STATUS_CLASS[j.status] || 'wait'}" onclick="event.stopPropagation()" onchange="setJobStatus(${Number(j.id)}, this.value, this)" title="Durumu değiştir">
+        ${TRACK_STATUSES.map(st => `<option value="${escHtml(st)}" ${j.status === st ? 'selected' : ''}>${escHtml(TRACK_STATUS_LABEL[st] || st)}</option>`).join('')}
+        ${j.status && !TRACK_STATUSES.includes(j.status) ? `<option value="${escHtml(j.status)}" selected>${escHtml(j.status)}</option>` : ''}
+      </select>${j.completionRejectReason && j.status === 'Makyajda' ? `<div class="mini-warn" title="${escHtml(j.completionRejectReason)}">↩ Onay reddedildi</div>` : ''}`;
+  return `<tr class="${due ? 'row-' + due : ''}"${j._pending ? ' style="background:#fffbeb"' : ''}>
       <td data-label="Hekim"><strong>${escHtml(j.drName||'-')}</strong></td>
       <td data-label="Hasta">${escHtml(j.patient||'-')}</td>
-      <td data-label="İş">${j.type ? escHtml(j.type) : '<span style="color:var(--text-soft)">—</span>'}${j.designSource === 'doctor' ? ' <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>' : ''}</td>
+      <td data-label="İş">${j.type ? escHtml(j.type) : '<span style="color:var(--text-soft)">—</span>'}${j.designSource === 'doctor' ? ' <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>' : ''}${teeth ? `<div class="mini-note">🦷 ${escHtml(teeth)}</div>` : ''}</td>
       <td data-label="Teknisyen">${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--danger);font-weight:700;font-size:11px">Atanmamış</span>'}</td>
-      <td data-label="Durum"><span class="badge ${j._pending ? 'seen' : 'processing'}">${escHtml(statusText)}</span></td>
-      <td data-label="Teslim">${fmtDate(j.dateout)}</td>
+      <td data-label="Durum">${statusCell}</td>
+      <td data-label="Teslim" class="due-cell ${due}">${due === 'overdue' ? '⚠️ ' : due === 'today' ? '⏰ ' : ''}${fmtDate(j.dateout)}${due === 'today' ? '<div class="mini-note">Bugün</div>' : ''}</td>
       <td data-label="Tarama">${_processingFileCell(j, 'scan')}</td>
       <td data-label="Tasarım">${_processingFileCell(j, 'design')}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
-        <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id}, '${escHtml(chatTitle).replace(/'/g,"\\'")}', '👨‍⚕️ Hekim ve 🔧 teknisyenle bu iş hakkında yazışın')">💬 Mesaj</button>
+        <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id})">💬 Mesaj</button>
         <button type="button" class="btn btn-outline btn-sm" title="${tech ? 'Teknisyeni değiştir' : 'Teknisyene ata'}" onclick="openTechPickModal(${j.id})">🔀 Teknisyen Ata</button>
         <button type="button" class="btn btn-danger btn-sm" title="${!gipDirectMode ? 'Silme özelliği admin tarafından kapatıldı' : (!j.sourceDoctorSubmissionId ? 'Bağlı bir talep bulunamadı' : 'Sil (şifre gerektirir)')}" ${canDelete ? '' : 'disabled'} onclick="deleteProcessingSubmissionWithPassword(${j.sourceDoctorSubmissionId})">🗑️ Sil</button>
       </div></td>
     </tr>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  🗂️ İŞ TAKİBİ — çalışanlar işin aşamasını buradan günceller. Yazılan
+//  alanlar Yönetim Sistemi (PrimerLab), Teknisyen Paneli ve Hekim
+//  Portalı'nın okuduğu AYNI jobs/{id} kaydıdır; hekim durumu anında görür.
+//  "Tamamlandı" bilinçli olarak burada yok: cari hesaba borç yazdığı için
+//  son onay Yönetim Sistemi'ndeki "Biten İş Onayı" ekranından verilir.
+// ═══════════════════════════════════════════════════════
+const TRACK_STATUSES = ['Bekliyor','Tasarımda','Üretimde','Makyajda','Tamamlama Onayı'];
+const TRACK_STATUS_LABEL = { 'Bekliyor':'⏳ Bekliyor', 'Tasarımda':'🖥️ Tasarımda', 'Üretimde':'⚙️ Üretimde', 'Makyajda':'🎨 Makyajda', 'Tamamlama Onayı':'✅ Bitti → Onaya' };
+const TRACK_STATUS_CLASS = { 'Bekliyor':'wait', 'Tasarımda':'design', 'Üretimde':'prod', 'Makyajda':'finish', 'Tamamlama Onayı':'done' };
+let trackFilter = 'all';
+function setTrackFilter(f) { trackFilter = f; renderProcessingList(); }
+
+async function setJobStatus(jobId, status, selEl) {
+  const j = allJobsList.find(x => x.id === jobId);
+  if (!j) { toast('İş bulunamadı', 'error'); return; }
+  if (!TRACK_STATUSES.includes(status)) return;
+  if (status === 'Tamamlama Onayı' && !confirm(`"${j.patient||'Bu iş'}" bitti olarak işaretlenip yönetici onayına gönderilsin mi?`)) {
+    if (selEl) selEl.value = j.status || 'Bekliyor';
+    return;
+  }
+  const now = new Date().toISOString();
+  const upd = { status, statusUpdatedAt: now, statusUpdatedBy: 'Gelen İşler Paneli' };
+  if (status === 'Tamamlama Onayı') upd.submittedForApprovalAt = now;
+  else upd.submittedForApprovalAt = null;
+  // Teknisyen atanmadan "Üretimde" vb. işaretlenirse uyar ama engelleme
+  try {
+    await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(upd);
+    toast(`${j.patient||'İş'} → ${TRACK_STATUS_LABEL[status] || status}${!j.techId && status !== 'Bekliyor' ? ' (teknisyen atanmamış!)' : ''}`, status === 'Tamamlama Onayı' ? 'success' : 'info');
+  } catch (err) {
+    toast('Durum kaydedilemedi: ' + err.message, 'error');
+    if (selEl) selEl.value = j.status || 'Bekliyor';
+  }
 }
 
 function renderProcessingList() {
@@ -1497,10 +1565,30 @@ function renderProcessingList() {
 
   let pending = _processingRowFilters(allPendingJobsList.map(p => Object.assign({}, p, { _pending: true })))
     .sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
-  let active = _processingRowFilters(allJobsList.filter(j => j.status !== 'Tamamlandı'))
-    .sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
+  const allActive = _processingRowFilters(allJobsList.filter(j => j.status !== 'Tamamlandı' && !j.isCarryForward));
+  const todayStr = localDateStr();
+  const counts = { all: allActive.length, unassigned: 0, overdue: 0, today: 0 };
+  TRACK_STATUSES.forEach(st => counts[st] = 0);
+  allActive.forEach(j => {
+    if (!j.techId) counts.unassigned++;
+    if (j.dateout && j.dateout < todayStr) counts.overdue++;
+    if (j.dateout === todayStr) counts.today++;
+    if (counts[j.status] !== undefined) counts[j.status]++;
+  });
+  let active = allActive.filter(j => {
+    if (trackFilter === 'all') return true;
+    if (trackFilter === 'unassigned') return !j.techId;
+    if (trackFilter === 'overdue') return j.dateout && j.dateout < todayStr;
+    if (trackFilter === 'today') return j.dateout === todayStr;
+    return j.status === trackFilter;
+  }).sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
+  const chip = (key, label, cls='') => `<button class="track-chip ${cls} ${trackFilter === key ? 'active' : ''}" onclick="setTrackFilter('${key}')">${label} <b>${counts[key] || 0}</b></button>`;
+  const chipsHtml = `<div class="track-chips">
+    ${chip('all','Tümü')}${chip('unassigned','Atanmamış','warn')}${chip('overdue','Geciken','danger')}${chip('today','Bugün Teslim','warn')}
+    ${TRACK_STATUSES.map(st => chip(st, TRACK_STATUS_LABEL[st] || st)).join('')}
+  </div>`;
 
-  if (!pending.length && !active.length) {
+  if (!pending.length && !allActive.length) {
     el.innerHTML = `<div class="empty-state"><div class="icon">🎉</div><h4>İşleme alınan iş yok</h4><p style="font-size:12px">Şu anda üretimde olan (henüz tamamlanmamış) bir iş yok.</p></div>`;
     return;
   }
@@ -1513,10 +1601,11 @@ function renderProcessingList() {
     ? `<div class="list-table-wrap" style="margin-bottom:22px"><table class="list-table">${theadRow}<tbody>${pending.map(_processingRowHtml).join('')}</tbody></table></div>`
     : `<div class="empty-state" style="margin-bottom:22px;padding:20px"><p style="font-size:12px">Onay bekleyen iş yok.</p></div>`;
 
-  h += `<h3 style="font-size:14px;margin:0 0 8px;color:var(--text)">🔧 İşleme Alınanlar <span class="chip" style="margin-left:6px">${active.length}</span></h3>`;
+  h += `<h3 style="font-size:14px;margin:0 0 8px;color:var(--text)">🔧 Üretimdeki İşler <span class="chip" style="margin-left:6px">${active.length}</span></h3>`;
+  h += chipsHtml;
   h += active.length
     ? `<div class="list-table-wrap"><table class="list-table">${theadRow}<tbody>${active.map(_processingRowHtml).join('')}</tbody></table></div>`
-    : `<div class="empty-state" style="padding:20px"><p style="font-size:12px">İşleme alınmış (onaylanmış, üretimdeki) iş yok.</p></div>`;
+    : `<div class="empty-state" style="padding:20px"><p style="font-size:12px">${trackFilter === 'all' ? 'İşleme alınmış (onaylanmış, üretimdeki) iş yok.' : 'Bu filtreye uyan iş yok.'}</p></div>`;
 
   el.innerHTML = h;
 }
@@ -1538,7 +1627,7 @@ function renderCompletedList() {
   const dateFrom = document.getElementById('date-from-filter').value;
   const dateTo   = document.getElementById('date-to-filter').value;
 
-  let list = allJobsList.filter(j => j.status === 'Tamamlandı').sort((a,b) => b.id - a.id);
+  let list = allJobsList.filter(j => j.status === 'Tamamlandı' && !j.isCarryForward).sort((a,b) => b.id - a.id);
   if (doctorFilterVal) list = list.filter(j => j.drName === doctorFilterVal);
   if (dateFrom) list = list.filter(j => j.dateout && j.dateout >= dateFrom);
   if (dateTo)   list = list.filter(j => j.dateout && j.dateout <= dateTo);
@@ -1572,7 +1661,7 @@ function renderCompletedList() {
       <td data-label="Tarama">${scanCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tarama dosyalarını indir" onclick="downloadAllJobFilesDirect(${j.id})">📦 ${scanCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="Tasarım">${designCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tasarım dosyalarını indir" onclick="downloadAllJobDesignFilesDirect(${j.id})">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
-        <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id}, '${escHtml(chatTitle).replace(/'/g,"\\'")}', '👨‍⚕️ Hekim ve 🔧 teknisyenle bu iş hakkında yazışın')">💬</button>
+        <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id})">💬</button>
         <button type="button" class="btn btn-danger btn-sm" title="${gipDirectMode ? 'Sil (şifre gerektirir)' : 'Silme özelliği admin tarafından kapatıldı'}" ${gipDirectMode ? '' : 'disabled'} onclick="deleteCompletedJobWithPassword(${j.id})">🗑️ Sil</button>
       </div></td>
     </tr>`;
@@ -1692,7 +1781,7 @@ function openDetailModal(id, silentRefresh) {
     <div class="detail-row"><div class="dr-label">Notlar</div><div class="dr-val">${s.notes ? escHtml(s.notes) : '—'}</div></div>
     <div class="detail-row"><div class="dr-label">Tarama Dosyaları</div><div class="dr-val">${
       files.length
-        ? files.map(f => `<a href="${escHtml(f.url)}" target="_blank" rel="noopener" class="file-chip">📎 ${escHtml(f.name)}</a>`).join(' ') +
+        ? files.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="file-chip">📎 ${escHtml(f.name)}</a>`).join(' ') +
           `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-outline btn-sm" onclick="downloadAllSubmissionFiles(${s.id})">📦 Tümünü Klasöre İndir</button>
             <button class="btn btn-outline btn-sm" onclick="document.getElementById('detail-scan-upload').click()">📤 Dosya Ekle</button>
@@ -1710,7 +1799,7 @@ function openDetailModal(id, silentRefresh) {
         <div class="detail-row"><div class="dr-label">Atanan Teknisyen</div><div class="dr-val">${techNames.length ? escHtml(techNames.join(', ')) : '<span style="color:var(--text-soft)">Henüz atanmadı</span>'}</div></div>
         <div class="detail-row"><div class="dr-label">Tasarım Dosyaları</div><div class="dr-val">${
           designFiles.length
-            ? designFiles.map(f => `<a href="${escHtml(f.url)}" target="_blank" rel="noopener" class="file-chip">🎨 ${escHtml(f.name)}</a>`).join(' ') +
+            ? designFiles.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="file-chip">🎨 ${escHtml(f.name)}</a>`).join(' ') +
               `<div style="margin-top:8px"><button class="btn btn-outline btn-sm" onclick="downloadAllSubmissionDesignFiles(${s.id})">📦 Tümünü Klasöre İndir</button></div>`
             : '<span style="color:var(--text-soft)">Teknisyen henüz tasarım dosyası yüklemedi</span>'
         }</div></div>`;
@@ -1724,7 +1813,7 @@ function openDetailModal(id, silentRefresh) {
   const footerLinkedJobs = getLinkedJobsFor(s);
   const footerPrimaryJobId = footerLinkedJobs.length ? footerLinkedJobs[0].id : null;
   footer.innerHTML = `
-    ${footerPrimaryJobId ? `<button class="btn btn-outline btn-sm" onclick="openJobChatModal(${footerPrimaryJobId}, '${escHtml(s.patient||'—').replace(/'/g,"\\'")}', '👨‍⚕️ Hekim ve 🔧 teknisyenle bu iş hakkında yazışın')">💬 Mesaj</button>` : ''}
+    ${footerPrimaryJobId ? `<button class="btn btn-outline btn-sm" onclick="openJobChatModal(${footerPrimaryJobId})">💬 Mesaj</button>` : ''}
     <div style="flex:1"></div>
     ${(!s.status || s.status === 'Yeni') ? `<button class="btn btn-outline btn-sm" onclick="markSeen(${s.id})">👁️ İncelendi İşaretle</button>` : ''}
     ${canTransfer ? `<button class="btn btn-primary" onclick="openOrderFormEditor(${s.id})">📝 Sipariş Formuna Aktar</button>` : `<span style="font-size:12px;color:var(--success);font-weight:700;align-self:center">✅ Bu talep zaten işleme alındı</span>`}
@@ -2157,6 +2246,8 @@ function openOrderFormEditor(id) {
   let autoNotes = '';
   const jaw = jawLabel(s);
   if (jaw) autoNotes += `ÇENE: ${jaw.toLocaleUpperCase('tr-TR')}\n`;
+  if (s.implantBrand) autoNotes += `İMPLANT: ${String(s.implantBrand).toLocaleUpperCase('tr-TR')}\n`;
+  if (s.designSource === 'doctor') autoNotes += `HAZIR TASARIM: Hekim kendi tasarımını gönderdi\n`;
   if (Array.isArray(s.files) && s.files.length) autoNotes += `TARAMA DOSYALARI: ${s.files.map(f=>f.name).join(', ')}\n`;
   if (s.notes) autoNotes += s.notes.toLocaleUpperCase('tr-TR');
   autoNotes = autoNotes.trim();
@@ -2225,7 +2316,7 @@ function openOrderFormEditor(id) {
           </div>
           <div>
             <div class="of-lbl">TESLİM TARİHİ</div>
-            <input id="of2-dateout" type="date" class="of-input" style="text-align:center;font-size:12px" value="${new Date().toISOString().split('T')[0]}">
+            <input id="of2-dateout" type="date" class="of-input" style="text-align:center;font-size:12px" value="${/^\d{4}-\d{2}-\d{2}$/.test(s.dateout||'') ? s.dateout : localDateStr()}" title="${s.dateout ? 'Hekimin talep ettiği teslim tarihi' : ''}">
           </div>
         </div>
         <div class="of-cell">
@@ -2612,6 +2703,7 @@ function submitOrderFormFromSubmission(id) {
         designFiles: f.s.designSource === 'doctor' ? files : [],
         designFilesUpdatedAt: f.s.designSource === 'doctor' ? new Date().toISOString() : null,
         designSource: f.s.designSource || 'lab',
+        implantBrand: f.s.implantBrand || '',
         sourceDoctorSubmissionId: id,
         orderGroupId: multiLine ? groupId : null,
         orderGroupIndex: multiLine ? idx : null,
@@ -2640,6 +2732,7 @@ function submitOrderFormFromSubmission(id) {
         designFiles: f.s.designSource === 'doctor' ? files : [],
         designFilesUpdatedAt: f.s.designSource === 'doctor' ? new Date().toISOString() : null,
         designSource: f.s.designSource || 'lab',
+        implantBrand: f.s.implantBrand || '',
         sourceDoctorSubmissionId: id, // Hekim Portalı'ndaki gerçek zamanlı durum takibi için
         orderGroupId: multiLine ? groupId : null,
         orderGroupIndex: multiLine ? idx : null,
@@ -2704,7 +2797,9 @@ function submitOrderFormFromSubmission(id) {
       jobTypes: lines.map(l => ({ type: l.type || f.material || 'Belirsiz', qty: l.qty || 1 })),
       teeth: f.teeth,
       color: f.color,
-      notes: f.notes
+      // Hekimin kendi notu korunur; formda oluşan ÇENE/İMPLANT/DOSYA satırlarını
+      // içeren metin ayrı alana yazılır (önceden hekimin notunun üzerine yazılıyordu).
+      ...(f.s.drId ? { orderFormNotes: f.notes } : { notes: f.notes })
     }))
     .then(() => {
       _lastSubmittedOrderFormJobId = createdIds[0];
