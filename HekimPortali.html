@@ -3315,5 +3315,132 @@ document.getElementById('hist-detail-modal').addEventListener('click', e => {
   if (e.target.id === 'hist-detail-modal') closeHistDetailModal();
 });
 </script>
+
+<!-- ═══ HAKKINDA / SÜRÜM BİLGİSİ ═══
+     Yeni bir güncelleme yayınlarken APP_INFO.versions dizisinin BAŞINA
+     yeni bir kayıt ekleyin: { v: 'sürüm', d: 'GG.AA.YYYY', t: 'başlık', items: [...] } -->
+<script>
+const APP_INFO = {
+ "name": "Hekim Portalı",
+ "mount": ".header .h-sub",
+ "block": false,
+ "versions": [
+  {
+   "v": "2.2.0",
+   "d": "11.12.2026",
+   "t": "Güvenli giriş",
+   "items": [
+    "Laboratuvar güvenlik kurulumunu yaptıktan sonra giriş, sunucu tarafında doğrulanan hesaplarla (Firebase Authentication) yapılır; şifre veritabanında tutulmaz.",
+    "Her hekim yalnızca kendi kayıtlarını, işlerini, sohbetlerini ve carisini görebilir.",
+    "Gerekirse ilk girişte zorunlu şifre değişikliği ekranı.",
+    "Yüklenen dosyalar hekimin kendi klasörüne kaydedilir."
+   ]
+  },
+  {
+   "v": "2.1.0",
+   "d": "11.12.2026",
+   "t": "Cari Hesabım",
+   "items": [
+    "Yeni “Cari Hesabım” bölümü: güncel dönemdeki tamamlanmış işler, ödemeler, kalan borç ve geçmiş dönem kapanışları.",
+    "Yazdır / PDF dökümü.",
+    "Bölümü laboratuvar Yönetim Sistemi'nden açıp kapatabilir (tümü için ya da hekim bazında)."
+   ]
+  },
+  {
+   "v": "2.0.0",
+   "d": "11.12.2026",
+   "t": "Kapsamlı güncelleme",
+   "items": [
+    "Taslak otomatik kaydı: sayfa yenilense de yarım kalan sipariş geri gelir.",
+    "Teslim tarihi kısayolları (3 gün / 5 gün / 1 hafta / 2 hafta), seçilen günün adı gösterilir.",
+    "“Benzerini Gönder” ile önceki siparişten yeni sipariş, “İptal Talebi” gönderme.",
+    "Okunmamış mesaj rozeti ve “● Yeni Mesaj” uyarıları; reddedilen işler ve sebebi gösterilir.",
+    "Gönderimden sonra eski formun aynı kayıtla tekrar gönderilip önceki talebin üzerine yazılması hatası düzeltildi.",
+    "Otomatik gönderim, form düzenlenince ya da ekran değişince durur.",
+    "Telefonda formun sağ tarafının kesilmesi, gece yarısı tarih kayması ve çeşitli güvenlik (XSS) hataları düzeltildi.",
+    "İnternet bağlantısı kesilince uyarı."
+   ]
+  },
+  {
+   "v": "1.x",
+   "d": "12.08.2026 – 05.09.2026",
+   "t": "Ara güncellemeler",
+   "items": [
+    "İşlerim, sohbet, bildirimler ve durum takibi eklendi (ayrıntılı sürüm notu tutulmamış)."
+   ]
+  },
+  {
+   "v": "1.0.0",
+   "d": "09.08.2026",
+   "t": "İlk sürüm",
+   "items": [
+    "Hekimlerin laboratuvara iş gönderdiği portal yayına alındı."
+   ]
+  }
+ ]
+};
+(function setupAboutPanel() {
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const cur = APP_INFO.versions[0];
+  const css = document.createElement('style');
+  css.textContent = `
+    .about-chip{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:2px 9px;border-radius:20px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle;white-space:nowrap}
+    .about-chip:hover{background:rgba(255,255,255,.18)}
+    .about-chip.block{display:flex;width:100%;justify-content:center;margin:0 0 8px;padding:6px 9px;color:#94a3b8;border-color:rgba(255,255,255,.15)}
+    #about-overlay{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9500;display:none;align-items:center;justify-content:center;padding:18px;font-family:inherit}
+    #about-overlay.open{display:flex}
+    #about-box{background:#fff;color:#1a2740;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #dde3ec;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    #about-box .ab-title{font-size:16px;font-weight:800}
+    #about-box .ab-sub{font-size:12px;color:#6b7f99;margin-top:3px}
+    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#6b7f99;padding:4px 8px;border-radius:8px}
+    #about-box .ab-body{padding:16px 22px 20px;overflow-y:auto}
+    #about-box .ab-cur{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+    #about-box .ab-kv{background:#f0f4f8;border-radius:10px;padding:8px 12px;font-size:12px;color:#6b7f99}
+    #about-box .ab-kv b{display:block;font-size:14px;color:#1a2740}
+    #about-box .ab-ver{border-left:3px solid #dde3ec;padding:2px 0 2px 14px;margin-bottom:16px}
+    #about-box .ab-ver.latest{border-left-color:#1565c0}
+    #about-box .ab-vh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    #about-box .ab-vn{font-weight:800;font-size:14px}
+    #about-box .ab-vt{font-weight:700;font-size:13px}
+    #about-box .ab-vd{font-size:11.5px;color:#6b7f99}
+    #about-box .ab-new{font-size:10px;font-weight:800;background:#1565c0;color:#fff;border-radius:20px;padding:2px 8px}
+    #about-box ul{margin:6px 0 0 18px;font-size:12.8px;line-height:1.6}
+    #about-box .ab-foot{font-size:11px;color:#6b7f99;border-top:1px solid #dde3ec;padding-top:12px;margin-top:4px}`;
+  document.head.appendChild(css);
+  const ov = document.createElement('div');
+  ov.id = 'about-overlay';
+  ov.innerHTML = `<div id="about-box" role="dialog" aria-modal="true" aria-label="Hakkında">
+    <div class="ab-head"><div><div class="ab-title">${esc(APP_INFO.name)} — Hakkında</div><div class="ab-sub">DIGICAD Dental Laboratuvar</div></div>
+      <button class="ab-close" aria-label="Kapat" onclick="closeAbout()">✕</button></div>
+    <div class="ab-body">
+      <div class="ab-cur">
+        <div class="ab-kv">Sürüm<b>v${esc(cur.v)}</b></div>
+        <div class="ab-kv">Güncelleme tarihi<b>${esc(cur.d)}</b></div>
+      </div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:10px">Güncelleme geçmişi</div>
+      ${APP_INFO.versions.map((x, i) => `<div class="ab-ver ${i === 0 ? 'latest' : ''}">
+        <div class="ab-vh"><span class="ab-vn">v${esc(x.v)}</span><span class="ab-vt">${esc(x.t)}</span>${i === 0 ? '<span class="ab-new">GÜNCEL</span>' : ''}</div>
+        <div class="ab-vd">${esc(x.d)}</div>
+        <ul>${(x.items || []).map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('')}
+      <div class="ab-foot">Bir sorun görürseniz laboratuvara bildirirken bu sürüm numarasını (v${esc(cur.v)}) belirtin.</div>
+    </div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) closeAbout(); });
+  document.body.appendChild(ov);
+  window.openAbout = () => ov.classList.add('open');
+  window.closeAbout = () => ov.classList.remove('open');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'about-chip' + (APP_INFO.block ? ' block' : '');
+  btn.title = 'Sürüm bilgisi ve güncelleme geçmişi';
+  btn.innerHTML = `ℹ️ v${esc(cur.v)} · Hakkında`;
+  btn.onclick = e => { e.stopPropagation(); openAbout(); };
+  const mount = document.querySelector(APP_INFO.mount);
+  if (APP_INFO.block && mount) mount.insertBefore(btn, mount.firstChild);
+  else if (mount) mount.appendChild(btn);
+  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#0c1a2e;color:#fff'; document.body.appendChild(btn); }
+})();
+</script>
 </body>
 </html>
