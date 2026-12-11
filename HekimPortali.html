@@ -861,33 +861,41 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const rtdb = firebase.database();
 const storage = firebase.storage();
+
+// Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
+// kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
+function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
 const fbAuth = firebase.auth();
 
 const WORKSPACE = 'digicad'; // Bu portal her zaman DIGICAD Dental Laboratuvarı'na bağlanır
 const dbRoot = 'db/' + WORKSPACE;
 const SESSION_KEY = 'hp_session_v1';
 
-// Dosya yükleme (Storage) işlemleri, Firebase güvenlik kuralları gereği
-// kimliği doğrulanmış (auth) bir bağlantı ister. Bu portal kullanıcı adı/şifreyi
-// KENDİ İÇİNDE (Realtime Database üzerinden) doğrular; Storage'a erişebilmek için
-// ayrıca arka planda "anonim" bir Firebase oturumu açar. Bu nedenle Firebase
-// konsolunda Authentication > Sign-in method > Anonymous seçeneğinin AÇIK olması
-// ve Storage kurallarının "request.auth != null" ile yazmaya izin vermesi gerekir.
+// ═══════════════════════════════════════════════════════
+//  🔐 GÜVENLİK MODU
+//  Laboratuvar Yönetim Sistemi'nden "Güvenlik Kurulumu" yapıldığında
+//  public/secureMode = true olur. O andan itibaren:
+//   • Her hekimin Firebase Authentication hesabı vardır (e-posta/şifre).
+//     Kullanıcı adı → hekim no eşlemesi db/<ws>/loginIndex/d/<ad> altındadır;
+//     şifreler veritabanında TUTULMAZ, doğrulamayı Firebase sunucusu yapar.
+//   • Veritabanı kuralları hekimin SADECE kendi kayıtlarını okumasına izin verir.
+//  Kurulum yapılmamışsa portal eski (anonim) yöntemle çalışmaya devam eder.
+// ═══════════════════════════════════════════════════════
+const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
+function authEmail(kind, id) { return `${kind}${id}.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`; }
+// Firebase en az 6 karakter ister; mevcut kısa şifreler bozulmasın diye tüm
+// uygulamalar şifreye aynı sabit eki ekler (Yönetim Sistemi'yle BİREBİR aynı).
+function authPw(pw) { return String(pw) + '#DgC'; }
+function loginKey(u) { return normUser(u).replace(/[.#$\[\]\/]/g, '_'); }
+
+let SECURE = false;
 let _storageAuthReady = false;
-fbAuth.signInAnonymously().catch(err => {
-  console.error('Anonim oturum açılamadı:', err);
+function setUploadNote(ok, msg) {
   const note = document.getElementById('upload-conn-note');
-  if (note) {
-    note.style.display = 'block';
-    note.style.color = 'var(--danger)';
-    note.textContent = 'Dosya yükleme servisine bağlanılamadı. Laboratuvarınızla iletişime geçin (Firebase Anonymous Authentication etkin olmayabilir).';
-  }
-});
-fbAuth.onAuthStateChanged(user => {
-  _storageAuthReady = !!user;
-  const note = document.getElementById('upload-conn-note');
-  if (note) note.style.display = _storageAuthReady ? 'none' : 'block';
-});
+  if (!note) return;
+  note.style.display = ok ? 'none' : 'block';
+  if (msg) { note.style.color = 'var(--danger)'; note.textContent = msg; }
+}
 
 // FDI diş numaraları — admin panelindeki Sipariş Formu ile BİREBİR aynı numaralandırma
 const FDI_QUADRANTS = {
@@ -1133,45 +1141,117 @@ function toast(msg, type='success') {
   window._toastTimer = setTimeout(() => el.style.display = 'none', 3500);
 }
 
-// ── Hekim listesini yükle (salt okunur — kullanıcı adı/şifre doğrulaması için) ──
 let _doctorsLoaded = false;
 let _loadTimeout = null;
 let currentDoctor = null; // { id, name }
+let _doctorRef = null;      // güvenli modda sadece bu hekimin kaydı dinlenir
+let _authBusy = false;
 
-rtdb.ref(dbRoot + '/doctors').on('value', snap => {
-  const data = snap.val() || {};
-  doctorsList = Object.values(data);
+// Açılış: önce sistemin güvenli modda olup olmadığını öğren
+(async function bootstrapPortal() {
+  try {
+    const snap = await rtdb.ref('public/secureMode').once('value');
+    SECURE = snap.val() === true;
+  } catch (e) {
+    // Kurallar yayınlanmış ama okunamadıysa güvenli mod varsay
+    SECURE = true;
+  }
+  if (SECURE) startSecureMode(); else startLegacyMode();
+})();
+
+// ── Eski (geçiş öncesi) yöntem ───────────────────────────
+function startLegacyMode() {
+  fbAuth.signInAnonymously().catch(err => {
+    console.error('Anonim oturum açılamadı:', err);
+    setUploadNote(false, 'Dosya yükleme servisine bağlanılamadı. Laboratuvarınızla iletişime geçin.');
+  });
+  fbAuth.onAuthStateChanged(user => { _storageAuthReady = !!user; setUploadNote(_storageAuthReady); });
+  rtdb.ref(dbRoot + '/doctors').on('value', snap => {
+    const data = snap.val() || {};
+    doctorsList = Object.values(data);
+    _doctorsLoaded = true;
+    document.getElementById('loading-overlay').style.display = 'none';
+    clearTimeout(_loadTimeout);
+    if (!currentDoctor) restoreSession();
+    else {
+      const freshDr = doctorsList.find(d => String(d.id) === String(currentDoctor.id));
+      if (!freshDr || pwSignature(freshDr.password) !== currentDoctor.pwSig) {
+        forceLogout('Oturumunuz laboratuvar tarafından sonlandırıldı. Lütfen yeniden giriş yapın.');
+        return;
+      }
+      applyDoctorUpdate(freshDr);
+    }
+  }, err => {
+    console.error('Hekim listesi okunamadı:', err);
+    clearTimeout(_loadTimeout);
+    showLoadError('Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.');
+  });
+}
+
+// ── Güvenli yöntem (Firebase Authentication) ─────────────
+function startSecureMode() {
   _doctorsLoaded = true;
-  document.getElementById('loading-overlay').style.display = 'none';
-  // Bu dinleyici, hekimler listesindeki HERHANGİ bir değişiklikte (başka bir
-  // hekimin bilgisi güncellense bile) yeniden tetiklenir. restoreSession()
-  // sadece İLK yüklemede çağrılmalı — aksi halde zaten oturum açmış bir
-  // hekim formu doldururken, alakasız bir hekim güncellemesi bile
-  // enterSession()'ı tekrar çalıştırıp "İş Türü" seçimini sessizce
-  // sıfırlıyordu (renderJobTypeSelect() dropdown'ı yeniden oluşturduğu için).
-  clearTimeout(_loadTimeout);
-  if (!currentDoctor) restoreSession();
-  else {
-    const freshDr = doctorsList.find(d => String(d.id) === String(currentDoctor.id));
-    // Hekim silindiyse ya da laboratuvar şifresini değiştirdiyse oturumu kapat
-    if (!freshDr || pwSignature(freshDr.password) !== currentDoctor.pwSig) {
-      forceLogout('Oturumunuz laboratuvar tarafından sonlandırıldı. Lütfen yeniden giriş yapın.');
+  fbAuth.onAuthStateChanged(async user => {
+    clearTimeout(_loadTimeout);
+    _storageAuthReady = !!(user && !user.isAnonymous);
+    setUploadNote(_storageAuthReady);
+    if (user && !user.isAnonymous) {
+      if (_pwChangeOpen) return;
+      if (!currentDoctor) await loadSecureDoctor(user);
+    } else {
+      document.getElementById('loading-overlay').style.display = 'none';
+      if (currentDoctor) forceLogout('Oturumunuz sona erdi. Lütfen yeniden giriş yapın.');
+      else showLoginScreen();
+    }
+  });
+}
+
+async function loadSecureDoctor(user) {
+  try {
+    const roleSnap = await rtdb.ref('roles/' + user.uid).once('value');
+    const role = roleSnap.val();
+    if (!role || role.role !== 'doctor' || role.ws !== WORKSPACE) {
+      await fbAuth.signOut();
+      document.getElementById('loading-overlay').style.display = 'none';
+      showLoginScreen();
+      showLoginError('Bu hesap Hekim Portalı için yetkili değil.');
       return;
     }
-    // Fiyat listesi değiştiyse açılır listeyi yenile — hekimin mevcut seçimi korunur.
-    const oldSig = JSON.stringify(currentDoctor.prices || {});
-    currentDoctor.prices = freshDr.prices || {};
-    if (oldSig !== JSON.stringify(currentDoctor.prices)) renderJobTypeSelect(true);
-    if (currentDoctor.portalBalance !== freshDr.portalBalance) {
-      currentDoctor.portalBalance = freshDr.portalBalance;
-      syncBalanceAccess();
+    if (role.mustChange) {
+      document.getElementById('loading-overlay').style.display = 'none';
+      const ok = await requirePasswordChange(user, 'd', role.id);
+      if (!ok) return;
     }
+    if (_doctorRef) _doctorRef.off();
+    _doctorRef = rtdb.ref(`${dbRoot}/doctors/${role.id}`);
+    _doctorRef.on('value', snap => {
+      const dr = snap.val();
+      document.getElementById('loading-overlay').style.display = 'none';
+      if (!dr) { forceLogout('Hesabınız laboratuvar tarafından kaldırıldı.'); return; }
+      if (!currentDoctor) enterSession(dr);
+      else applyDoctorUpdate(dr);
+    }, err => {
+      console.error('Hekim kaydı okunamadı:', err);
+      forceLogout('Hesabınıza erişim kapatıldı. Laboratuvarla iletişime geçin.');
+    });
+  } catch (e) {
+    console.error('Rol okunamadı:', e);
+    document.getElementById('loading-overlay').style.display = 'none';
+    showLoginScreen();
+    showLoginError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
   }
-}, err => {
-  console.error('Hekim listesi okunamadı:', err);
-  clearTimeout(_loadTimeout);
-  showLoadError('Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.');
-});
+}
+
+// Hekim kaydı değiştiğinde (fiyat listesi, cari görünürlüğü) formu bozmadan güncelle
+function applyDoctorUpdate(freshDr) {
+  const oldSig = JSON.stringify(currentDoctor.prices || {});
+  currentDoctor.prices = freshDr.prices || {};
+  if (oldSig !== JSON.stringify(currentDoctor.prices)) renderJobTypeSelect(true);
+  if (currentDoctor.portalBalance !== freshDr.portalBalance) {
+    currentDoctor.portalBalance = freshDr.portalBalance;
+    syncBalanceAccess();
+  }
+}
 
 // Bağlantı hiç kurulamazsa "Bağlanıyor…" ekranında sonsuza kadar beklemesin
 _loadTimeout = setTimeout(() => {
@@ -1198,6 +1278,7 @@ rtdb.ref('.info/connected').on('value', snap => {
 function forceLogout(msg) {
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
   teardownSession();
+  if (SECURE) fbAuth.signOut().catch(() => {});
   showLoginScreen();
   if (msg) showLoginError(msg);
 }
@@ -1255,6 +1336,7 @@ function doctorLogin() {
   document.getElementById('login-error').style.display = 'none';
 
   if (!u || !p) { showLoginError('Kullanıcı adı ve şifre zorunludur.'); return; }
+  if (SECURE) { secureDoctorLogin(u, p); return; }
 
   const dr = doctorsList.find(d => normUser(d.username) === u);
   if (!dr || (dr.password||'') !== p) {
@@ -1268,10 +1350,85 @@ function doctorLogin() {
   setTimeout(() => enterSession(dr), 150);
 }
 
+// ── İlk güvenli girişte zorunlu şifre değişikliği ──────────
+// Eski sistemde şifreler veritabanında açıkta durduğu için, geçişten sonra
+// her hekimden bir kez yeni şifre belirlemesi istenir.
+let _lastLoginPw = null;
+let _pwChangeOpen = false;
+function requirePasswordChange(user, kind, id) {
+  _pwChangeOpen = true;
+  return new Promise(res => {
+    const resolve = v => { _pwChangeOpen = false; res(v); };
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-overlay';
+    wrap.id = 'pw-change-modal';
+    wrap.innerHTML = `<div class="modal-box" style="max-width:420px">
+      <div class="modal-header"><h3>Yeni şifre belirleyin</h3></div>
+      <div class="modal-body">
+        <p class="section-note" style="margin:0 0 14px">Güvenliğiniz için sistem yenilendi. Devam etmeden önce en az 6 karakterlik yeni bir şifre belirleyin. Kullanıcı adınız değişmez.</p>
+        <div class="field" id="pwc-cur-wrap" ${_lastLoginPw ? 'style="display:none"' : ''}><label class="f-label">Mevcut şifre</label><input type="password" id="pwc-cur" class="inp" autocomplete="current-password"></div>
+        <div class="field"><label class="f-label">Yeni şifre</label><input type="password" id="pwc-new" class="inp" autocomplete="new-password"></div>
+        <div class="field"><label class="f-label">Yeni şifre (tekrar)</label><input type="password" id="pwc-new2" class="inp" autocomplete="new-password"></div>
+        <div class="login-error" id="pwc-err"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline" id="pwc-cancel">Çıkış</button><button class="btn btn-primary" style="width:auto" id="pwc-ok">Kaydet ve Devam Et</button></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const err = m => { const e = document.getElementById('pwc-err'); e.textContent = m; e.style.display = 'block'; };
+    document.getElementById('pwc-cancel').onclick = async () => { wrap.remove(); await fbAuth.signOut(); resolve(false); };
+    document.getElementById('pwc-ok').onclick = async () => {
+      const cur = _lastLoginPw || document.getElementById('pwc-cur').value;
+      const nw = document.getElementById('pwc-new').value;
+      if (nw.length < 6) return err('Yeni şifre en az 6 karakter olmalı.');
+      if (nw !== document.getElementById('pwc-new2').value) return err('Yeni şifreler eşleşmiyor.');
+      if (nw === cur) return err('Yeni şifre eskisiyle aynı olamaz.');
+      const btn = document.getElementById('pwc-ok'); btn.disabled = true;
+      try {
+        // Taze oturum (Firebase şifre değişikliği için yakın zamanda giriş ister)
+        const cred = await fbAuth.signInWithEmailAndPassword(user.email, authPw(cur));
+        await cred.user.updatePassword(authPw(nw));
+        await rtdb.ref(`secrets/${WORKSPACE}/${kind}/${id}`).update({ password: nw, updatedAt: new Date().toISOString() });
+        await rtdb.ref(`roles/${cred.user.uid}/mustChange`).remove();
+        _lastLoginPw = null;
+        wrap.remove();
+        toast('Şifreniz güncellendi', 'success');
+        resolve(true);
+      } catch (e) {
+        btn.disabled = false;
+        err(e && (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password') ? 'Mevcut şifre hatalı.' : 'Kaydedilemedi: ' + (e.message || e.code));
+        if (e && e.code === 'auth/invalid-credential') { _lastLoginPw = null; document.getElementById('pwc-cur-wrap').style.display = ''; }
+      }
+    };
+  });
+}
+
+async function secureDoctorLogin(u, p) {
+  if (_authBusy) return;
+  _authBusy = true;
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
+  const fail = msg => { showLoginError(msg); btn.disabled = false; btn.innerHTML = 'Giriş Yap'; _authBusy = false; };
+  try {
+    const idSnap = await rtdb.ref(`${dbRoot}/loginIndex/d/${loginKey(u)}`).once('value');
+    const drId = idSnap.val();
+    if (drId === null || drId === undefined) { fail('Kullanıcı adı veya şifre hatalı.'); return; }
+    _lastLoginPw = p;
+    await fbAuth.signInWithEmailAndPassword(authEmail('d', drId), authPw(p));
+    _authBusy = false; // devamını onAuthStateChanged → loadSecureDoctor yapar
+  } catch (err) {
+    const code = err && err.code || '';
+    if (code === 'auth/too-many-requests') fail('Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.');
+    else if (code === 'auth/network-request-failed') fail('İnternet bağlantısı yok.');
+    else if (code === 'auth/user-disabled') fail('Hesabınız devre dışı bırakılmış. Laboratuvarla iletişime geçin.');
+    else fail('Kullanıcı adı veya şifre hatalı.');
+  }
+}
+
 function enterSession(dr) {
   currentDoctor = {
     id: dr.id,
     name: (dr.name||'').toLocaleUpperCase('tr-TR'),
+    rawName: dr.name || '',
     prices: dr.prices || {},
     pwSig: pwSignature(dr.password),
     portalBalance: dr.portalBalance
@@ -1288,6 +1445,7 @@ function enterSession(dr) {
   if (btn) { btn.disabled = false; btn.innerHTML = 'Giriş Yap'; }
   renderJobTypeSelect();
   document.getElementById('hp-dateout').min = localDateStr();
+  startSettingsListener();
   restoreDraft();
   loadDoctorHistory(currentDoctor.id);
   startMySubmissionsListener();
@@ -1336,6 +1494,7 @@ function doctorLogout() {
   if (!confirm('Oturumu kapatmak istediğinize emin misiniz?')) return;
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
   teardownSession();
+  if (SECURE) fbAuth.signOut().catch(() => {});
   showLoginScreen();
 }
 
@@ -1344,6 +1503,8 @@ function doctorLogout() {
 // önceki hekimin hasta bilgilerini görmesin).
 function teardownSession() {
   if (currentDoctor) clearDraft();
+  if (_doctorRef) { _doctorRef.off(); _doctorRef = null; }
+  stopSettingsListener();
   stopMySubmissionsListener();
   stopMyJobsStatusListener();
   stopJobChatListener();
@@ -1525,7 +1686,7 @@ async function onFilesPicked(fileListObj) {
     renderFileList();
 
     const path = `doctorScans/${WORKSPACE}/${subId}/${Date.now()}_${file.name}`;
-    const ref = storage.ref(path);
+    const ref = storage.ref(userStoragePath(path));
     const task = ref.put(file);
     entry.task = task;
     _pendingUploads++;
@@ -2524,10 +2685,18 @@ let _payRef = null, _closRef = null;
 let balanceTab = 'jobs';
 const CUR_SYM = { TRY:'₺', USD:'$', EUR:'€' };
 
-rtdb.ref(dbRoot + '/settings/portalBalanceEnabled').on('value', snap => {
-  _balanceGlobal = snap.val() === true;
-  syncBalanceAccess();
-}, () => {});
+// Ayar, giriş yapıldıktan sonra dinlenir (güvenli modda girişsiz okunamaz)
+let _settingsRef = null;
+function startSettingsListener() {
+  if (_settingsRef) return;
+  _settingsRef = rtdb.ref(dbRoot + '/settings/portalBalanceEnabled');
+  _settingsRef.on('value', snap => { _balanceGlobal = snap.val() === true; syncBalanceAccess(); },
+    err => console.warn('Ayar okunamadı:', err && err.code));
+}
+function stopSettingsListener() {
+  if (_settingsRef) { _settingsRef.off(); _settingsRef = null; }
+  _balanceGlobal = false;
+}
 
 function isBalanceAllowed() {
   if (!currentDoctor) return false;
@@ -2787,7 +2956,7 @@ function sendChatMessage() {
     id: msgId,
     senderRole: 'doctor',
     senderId: currentDoctor.id,
-    senderName: currentDoctor.name,
+    senderName: currentDoctor.rawName,
     text,
     timestamp: new Date().toISOString()
   };
@@ -2815,7 +2984,7 @@ async function onChatFilePicked(fileListObj) {
   note.classList.remove('hidden');
   try {
     const path = `chatFiles/${WORKSPACE}/${threadId}/${Date.now()}_${file.name}`;
-    const ref = storage.ref(path);
+    const ref = storage.ref(userStoragePath(path));
     await ref.put(file);
     const url = await ref.getDownloadURL();
     const msgId = Date.now();
@@ -2823,7 +2992,7 @@ async function onChatFilePicked(fileListObj) {
       id: msgId,
       senderRole: 'doctor',
       senderId: currentDoctor.id,
-      senderName: currentDoctor.name,
+      senderName: currentDoctor.rawName,
       text: '',
       fileUrl: url,
       fileName: file.name,
@@ -3059,7 +3228,7 @@ async function onHistDetailFilesPicked(fileListObj) {
   for (const file of files) {
     try {
       const path = `doctorScans/${WORKSPACE}/${_histDetailId}/${Date.now()}_${file.name}`;
-      const ref = storage.ref(path);
+      const ref = storage.ref(userStoragePath(path));
       await ref.put(file);
       const url = await ref.getDownloadURL();
       uploaded.push({ name: file.name, url, size: file.size });

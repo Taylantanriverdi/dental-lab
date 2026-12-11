@@ -717,6 +717,16 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
       <div class="lock-dot" id="d2"></div>
       <div class="lock-dot" id="d3"></div>
     </div>
+    <div id="admin-login-form" style="display:none;margin:14px 0 6px;text-align:left">
+      <input type="email" id="admin-login-email" autocomplete="username" placeholder="Yönetici e-postası"
+        style="width:100%;padding:12px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font-size:15px;font-family:inherit;margin-bottom:8px"
+        onkeydown="if(event.key==='Enter')document.getElementById('admin-login-pass').focus()">
+      <input type="password" id="admin-login-pass" autocomplete="current-password" placeholder="Şifre"
+        style="width:100%;padding:12px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font-size:15px;font-family:inherit;margin-bottom:10px"
+        onkeydown="if(event.key==='Enter')adminLogin()">
+      <button id="admin-login-btn" class="btn btn-primary" style="width:100%" onclick="adminLogin()">Giriş Yap</button>
+      <div style="text-align:center;margin-top:10px"><span style="font-size:11px;color:#94a3b8;cursor:pointer;text-decoration:underline" onclick="adminForgotPassword()">Şifremi unuttum</span></div>
+    </div>
     <p id="lock-msg" style="font-size:11px;color:#ef4444;min-height:16px;margin-bottom:8px"></p>
     <div class="numpad" style="margin-top:8px">
       <button class="num-btn" onclick="numPress('1')">1</button>
@@ -1890,6 +1900,11 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
           </label>
         </div>
 
+        <div class="card" style="border-color:#16a34a" id="security-card">
+          <div class="card-title">🔐 Güvenlik</div>
+          <div id="security-card-body"></div>
+        </div>
+
         <div class="card" style="border-color:#0ea5e9">
           <div class="card-title">💳 Hekim Portalı — Cari Hesap Görünümü</div>
           <p style="font-size:12px;color:var(--text-soft);margin-bottom:14px">
@@ -2571,14 +2586,20 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const rtdb = firebase.database();
 const fbStorage = firebase.storage();
+
+// Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
+// kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
+function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
 const fbAuth = firebase.auth();
 // Admin panelinden dosya yükleyebilmek (Firebase Storage kuralları gereği) için
 // arka planda sessizce anonim oturum açılır — Hekim Portalı'nda kullanılan
 // mekanizmanın AYNISI. Storage kurallarında "request.auth != null" şartı varsa
 // bu olmadan yükleme başarısız olur.
 let _adminStorageAuthReady = false;
-fbAuth.signInAnonymously().catch(err => console.error('Anonim oturum açılamadı (dosya yükleme):', err));
-fbAuth.onAuthStateChanged(user => { _adminStorageAuthReady = !!user; });
+fbAuth.onAuthStateChanged(user => { _adminStorageAuthReady = !!user && (!SECURE || !user.isAnonymous); });
+// SECURE: public/secureMode === true → yönetici e-posta/şifre ile giriş yapar,
+// hekim/teknisyen/personel hesapları Firebase Authentication'da tutulur.
+let SECURE = false;
 
 // ═══════════════════════════════════════════════════════
 //  WORKSPACE (Çalışma Alanı — DIGICAD vs PRIMER TEK)
@@ -2915,10 +2936,21 @@ function loadDB() {
     DB.sales       = data.sales       || {};
     DB.orderForms  = data.orderForms  || {};
     DB.doctorSubmissions = data.doctorSubmissions || {};
+    // Hekim adı, talebe yazılan metinden değil hekim kaydından gösterilir
+    // (bir hekim başka hekim adıyla talep gönderemesin).
+    Object.values(DB.doctorSubmissions).forEach(sub => {
+      const d = sub && sub.drId != null && DB.doctors[sub.drId];
+      if (d && d.name) sub.doctorName = d.name.toLocaleUpperCase('tr-TR');
+    });
     DB.statementClosures = data.statementClosures || {};
     DB.pass        = data.pass        || DB.pass || '0000';
     DB.mailFilters = Array.isArray(data.mailFilters) ? data.mailFilters : (data.mailFilters ? Object.values(data.mailFilters) : []);
     DB.settings    = data.settings    || {};
+    _serverState = JSON.parse(JSON.stringify({
+      doctors: DB.doctors, jobs: DB.jobs, payments: DB.payments, technicians: DB.technicians,
+      pendingJobs: DB.pendingJobs, expenses: DB.expenses, sales: DB.sales, orderForms: DB.orderForms,
+      statementClosures: DB.statementClosures, pass: data.pass, mailFilters: DB.mailFilters, settings: DB.settings
+    }));
 
     try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
 
@@ -3265,7 +3297,7 @@ async function onChatFilePicked(fileListObj) {
   note.classList.remove('hidden');
   try {
     const path = `chatFiles/${_workspace||'digicad'}/${_activeChatThreadId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     await ref.put(file);
     const url = await ref.getDownloadURL();
     const msgId = Date.now();
@@ -3282,13 +3314,23 @@ async function onChatFilePicked(fileListObj) {
 
 // ── Tüm DB'yi yaz ────────────────────────────────────
 function saveDB() {
+  // Güvenli modda şifreler veritabanına YAZILMAZ: yeni/değişen giriş bilgileri
+  // ayıklanıp Firebase Authentication hesaplarına aktarılır (aşağıda).
+  const loginTasks = (SECURE && !isOfflineWorkspace()) ? collectLoginChanges() : [];
+  if (loginTasks.length) runLoginTasks(loginTasks);
   // Her zaman localStorage'a yaz
   try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
 
   // Primer workspace'i Firebase'e yazmaz
   if (isOfflineWorkspace()) return;
 
-  rtdb.ref(dbPath()).update({
+  // Sadece DEĞİŞEN kayıtlar yazılır. Önceki sürüm iş/hekim/teknisyen
+  // listelerinin TAMAMINI bellekteki kopyayla değiştiriyordu; bu sırada
+  // teknisyenin, personelin ya da hekimin yaptığı (henüz bu ekrana ulaşmamış)
+  // değişiklikler siliniyordu.
+  const upd = buildSaveDiff();
+  if (upd && !Object.keys(upd).length) return;
+  rtdb.ref(dbPath()).update(upd || {
     doctors:     DB.doctors,
     jobs:        DB.jobs,
     payments:    DB.payments,
@@ -3304,8 +3346,43 @@ function saveDB() {
   }).catch(e => toast('Kayıt hatası: ' + e.message, 'error'));
 }
 
+// Sunucudan en son gelen durum (loadDB dinleyicisi günceller)
+let _serverState = null;
+const SAVE_RECORD_COLLS = ['doctors','jobs','payments','technicians','pendingJobs','expenses','sales','orderForms','statementClosures'];
+function _clean(v) { return v === undefined ? null : JSON.parse(JSON.stringify(v)); }
+function buildSaveDiff() {
+  if (!_serverState) return null; // ilk yükleme gelmeden: eski davranış
+  const upd = {};
+  SAVE_RECORD_COLLS.forEach(coll => {
+    const cur = DB[coll] || {}, srv = _serverState[coll] || {};
+    Object.keys(cur).forEach(id => {
+      const a = JSON.stringify(cur[id]);
+      if (a !== JSON.stringify(srv[id])) upd[`${coll}/${id}`] = a === undefined ? null : JSON.parse(a);
+    });
+    Object.keys(srv).forEach(id => { if (!(id in cur)) upd[`${coll}/${id}`] = null; });
+  });
+  if (JSON.stringify(DB.pass) !== JSON.stringify(_serverState.pass)) upd.pass = _clean(DB.pass);
+  if (JSON.stringify(DB.mailFilters) !== JSON.stringify(_serverState.mailFilters)) upd.mailFilters = _clean(DB.mailFilters);
+  const st = DB.settings || {}, sst = _serverState.settings || {};
+  Object.keys(st).forEach(k => { if (JSON.stringify(st[k]) !== JSON.stringify(sst[k])) upd[`settings/${k}`] = _clean(st[k]); });
+  Object.keys(sst).forEach(k => { if (!(k in st)) upd[`settings/${k}`] = null; });
+  return upd;
+}
+
 // ── Tek kayıt yaz (daha verimli) ─────────────────────
 function savePath(path, val) {
+  // Güvenli modda hekim/teknisyen kaydı şifresiz yazılır; şifre değişikliği
+  // Firebase Authentication hesabına aktarılır.
+  if (SECURE && !isOfflineWorkspace() && /^(doctors|technicians)\/[^/]+$/.test(path) && val && typeof val === 'object') {
+    // drArr()/techArr() kopya döndürür: düzenleme ekranında değişen kayıt
+    // (yeni şifre/kullanıcı adı dahil) önce bellekteki asıl kayda işlenir.
+    const [coll, rid] = path.split('/');
+    const bucket = coll === 'doctors' ? DB.doctors : DB.technicians;
+    bucket[rid] = Object.assign(bucket[rid] || {}, val);
+    const tasks = collectLoginChanges();
+    if (tasks.length) runLoginTasks(tasks);
+    val = Object.assign({}, val); delete val.password;
+  }
   try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
   if (isOfflineWorkspace()) return Promise.resolve();
   return rtdb.ref(dbPath(path)).set(val)
@@ -5122,7 +5199,7 @@ async function onEditFilesPicked(fileListObj) {
     renderEditFilesList();
 
     const path = `adminJobScans/${_workspace||'digicad'}/${subId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     const task = ref.put(file);
 
     task.on('state_changed',
@@ -5305,9 +5382,9 @@ function renderDrNav() {
   el.innerHTML = drArr().map(d => `
     <div class="dr-card ${DB.activeDr===d.id?'selected':''}" data-drid="${d.id}" onclick="selectDr(${d.id})">
       <div>
-        <div style="font-weight:600;font-size:13px">${d.name}</div>
-        ${d.phone?`<div style="font-size:11px;color:var(--text-soft)">${d.phone}</div>`:''}
-        ${d.email?`<div style="font-size:10px;color:var(--primary)">✉️ ${d.email}</div>`:''}
+        <div style="font-weight:600;font-size:13px">${escHtml(d.name)}</div>
+        ${d.phone?`<div style="font-size:11px;color:var(--text-soft)">${escHtml(d.phone)}</div>`:''}
+        ${d.email?`<div style="font-size:10px;color:var(--primary)">✉️ ${escHtml(d.email)}</div>`:''}
         ${d.autoTechId ? `<div style="font-size:10px;color:#a21caf;margin-top:2px">⚡ Otomatik: ${escHtml(techArr().find(t=>t.id===d.autoTechId)?.name||'—')}</div>` : ''}
       </div>
       <span style="font-size:11px;color:var(--text-soft)">${(d.prices||[]).length} fiyat</span>
@@ -5336,7 +5413,7 @@ function selectDr(id) {
   const loginEl = document.getElementById('dr-detail-login');
   if (loginEl) {
     if (dr.username) {
-      loginEl.innerHTML = `🔑 Portal Girişi — Kullanıcı: <b>${escHtml(dr.username)}</b> · Şifre: <b id="dr-pass-mask" data-pass="${escHtml(dr.password||'')}">••••</b> <span style="cursor:pointer;color:var(--primary)" onclick="toggleDrPassVisibility()">👁</span>`;
+      loginEl.innerHTML = `🔑 Portal Girişi — Kullanıcı: <b>${escHtml(dr.username)}</b> · Şifre: <b id="dr-pass-mask" data-pass="${escHtml(getLoginPw('d', dr))}">••••</b> <span style="cursor:pointer;color:var(--primary)" onclick="toggleDrPassVisibility()">👁</span>`;
     } else {
       loginEl.innerHTML = `⚠️ Hekim Portalı girişi tanımlı değil — <span style="cursor:pointer;color:var(--primary);text-decoration:underline" onclick="openDrEmailModal()">şimdi tanımla</span>`;
     }
@@ -5602,7 +5679,7 @@ function openDrEmailModal() {
   document.getElementById('dr-phone-input').value = dr.phone || '';
   document.getElementById('dr-email-input').value = dr.email || '';
   document.getElementById('dr-username-input').value = dr.username || '';
-  document.getElementById('dr-password-input').value = dr.password || '';
+  document.getElementById('dr-password-input').value = getLoginPw('d', dr);
   const autoTechSel = document.getElementById('dr-auto-tech-input');
   autoTechSel.innerHTML = '<option value="">— Yok, onay bekleyene düşsün —</option>' +
     techArr().map(t => `<option value="${t.id}">${escHtml(t.name)}${t.spec?' ('+escHtml(t.spec)+')':''}</option>`).join('');
@@ -5655,7 +5732,7 @@ function _saveDrEmailInner() {
   const nameChanged  = dr.name  !== newName;
   const phoneChanged = (dr.phone||'') !== newPhone;
   const emailChanged = (dr.email||'') !== e;
-  const loginChanged = (dr.username||'') !== newUsername || (dr.password||'') !== newPassword;
+  const loginChanged = (dr.username||'') !== newUsername || getLoginPw('d', dr) !== newPassword;
 
   // Eski maili filtre listesinden kaldır
   if (dr.email && dr.email !== e) {
@@ -5840,7 +5917,7 @@ async function downloadMailAttachments(mail, drName, patient, jobId) {
       //    dursun ki iş kaydı üzerinden her yerden erişilebilsin.
       if (jobId) {
         const path = `mailAttachments/${_workspace}/${jobId}/${Date.now()}_${a.filename}`;
-        const ref = fbStorage.ref(path);
+        const ref = fbStorage.ref(userStoragePath(path));
         await ref.put(blob);
         const url = await ref.getDownloadURL();
         uploadedFiles.push({ name: a.filename, url, size: blob.size });
@@ -6062,11 +6139,14 @@ function selectWorkspace(ws) {
   // Veri yükleme
   // _fbLoaded'ı sıfırla ki bu workspace'in verisi yeni baştan yüklensin
   _fbLoaded = false;
+  _serverState = null;
   _firstBackupDone = false;
   DB = { doctors:{}, jobs:{}, payments:{}, technicians:{}, pendingJobs:{}, expenses:{}, sales:{}, orderForms:{}, doctorSubmissions:{}, pass:DB.pass||'0000', mailFilters:[] };
   // Loading overlay'i geçici göster
   document.getElementById('loading-overlay').style.display = 'flex';
   loadDB();
+  stopSecretsListener();
+  startSecretsListener();
 
   toast(`✅ ${cfg.name} açıldı`, 'success');
 }
@@ -7703,7 +7783,7 @@ function openTechEditModal(id) {
   document.getElementById('te-name').value  = t.name  || '';
   document.getElementById('te-phone').value = t.phone || '';
   document.getElementById('te-username-input').value = t.username || '';
-  document.getElementById('te-password-input').value = t.password || '';
+  document.getElementById('te-password-input').value = getLoginPw('t', t);
   document.getElementById('te-type-input').value = t.type || 'ic';
 
   // Mevcut rolleri checkbox'lara yansıt
@@ -8022,6 +8102,7 @@ function renderSettingsPage() {
   updateBackupStatusUI();
   updateGipDirectModeUI();
   updatePortalBalanceUI();
+  renderSecurityCard();
   updateAiMailSettingsUI();
 }
 
@@ -8116,6 +8197,490 @@ function renderPortalBalanceDoctorList() {
       </select>
     </div>`;
   }).join('');
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+//  🔐 GÜVENLİK MODÜLÜ
+//  Kurulumdan önce: tüm uygulamalar anonim bağlanır, şifreler veritabanında
+//  açık durur (herkes okuyabilir). Kurulumdan sonra:
+//   • Yönetici e-posta/şifre ile giriş yapar (meta/admins/<uid>).
+//   • Her hekim/teknisyen ve personel paneli için Firebase Authentication
+//     hesabı açılır; e-posta adresleri sentetiktir (<tür><no>.<ws>@hesap.digicad.app),
+//     şifrelere uygulamaların ortak eki eklenir (authPw).
+//   • roles/<uid>         → { role, ws, id, num }   (kuralların kimlik kaynağı)
+//   • db/<ws>/loginIndex  → kullanıcı adı → numara  (giriş ekranı için)
+//   • secrets/<ws>/<tür>/<no> → { username, password, uid } (SADECE yönetici okur;
+//     yöneticinin şifreleri görebilmesi ve değiştirebilmesi için)
+//   • doctors/technicians kayıtlarından "password" alanı silinir.
+//  Kurallar (database.rules.json / storage.rules) bu yapıyı zorunlu kılar.
+// ═══════════════════════════════════════════════════════════════
+const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
+const SEC_RULES_DB = "{\n  \"rules\": {\n    \".read\": \"auth != null && root.child('meta/admins/'+auth.uid).val() === true\",\n    \".write\": \"auth != null && root.child('meta/admins/'+auth.uid).val() === true\",\n    \"public\": {\n      \".read\": true,\n      \"secureMode\": {\n        \".validate\": \"newData.isBoolean()\"\n      }\n    },\n    \"meta\": {\n      \"owner\": {\n        \".read\": \"auth != null && auth.token.firebase.sign_in_provider === 'password'\",\n        \".write\": \"auth != null && !data.exists() && newData.val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'\"\n      },\n      \"admins\": {\n        \"$uid\": {\n          \".write\": \"auth != null && $uid === auth.uid && newData.val() === true && newData.parent().parent().child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'\"\n        }\n      }\n    },\n    \"roles\": {\n      \"$uid\": {\n        \".read\": \"auth != null && auth.uid === $uid\",\n        \"mustChange\": {\n          \".write\": \"auth != null && auth.uid === $uid && !newData.exists()\"\n        }\n      }\n    },\n    \"db\": {\n      \"$ws\": {\n        \"loginIndex\": {\n          \"$kind\": {\n            \"$key\": {\n              \".read\": true\n            }\n          }\n        },\n        \"settings\": {\n          \"portalBalanceEnabled\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) || (auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n          },\n          \"gipDirectMode\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\"\n          }\n        },\n        \"doctors\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\",\n          \"$drId\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('roles/'+auth.uid+'/id').val() === $drId\"\n          }\n        },\n        \"technicians\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n        },\n        \"jobs\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$jid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n            \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"statusUpdatedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"statusUpdatedBy\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"submittedForApprovalAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedByTech\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"acceptedByTechName\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"designFiles\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"designFilesUpdatedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"implantParts\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 2000)\"\n            },\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"status\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n              \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || (newData.isString() && newData.val() !== 'Tamamland\u0131')\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"pendingJobs\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$pid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && ((!data.exists() && (newData.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() || newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('status').val() === 'Onay Bekliyor') || (!newData.exists() && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() && data.child('status').val() === 'Reddedildi')))\",\n            \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"patient\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"note\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10000)\"\n            },\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\"\n            },\n            \"designFiles\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"doctorSubmissions\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$sid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && newData.child('status').val() === 'Yeni')\",\n            \"patient\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \"notes\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 5000)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \"implantBrand\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"color\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 100)\"\n            },\n            \"jobType\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 200)\"\n            },\n            \"cancelRequestReason\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 1000)\",\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\"\n            },\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()\",\n            \"files\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \"$i\": {\n                \".validate\": \"$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['name','url'])\",\n                \"name\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 300)\"\n                },\n                \"url\": {\n                  \".validate\": \"newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000\"\n                },\n                \"size\": {\n                  \".validate\": \"newData.isNumber()\"\n                },\n                \"$other\": {\n                  \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n                }\n              }\n            },\n            \"cancelRequested\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || newData.isBoolean()\"\n            },\n            \"cancelRequestedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"cancelRejectedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === '\u0130ncelendi' || data.parent().child('status').val() === 'Aktar\u0131ld\u0131')\",\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"$other\": {\n              \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n            },\n            \"id\": {\n              \".validate\": \"newData.isNumber()\"\n            },\n            \"drId\": {},\n            \"doctorName\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 120)\"\n            },\n            \"teeth\": {\n              \"$i\": {\n                \".validate\": \"$i.matches(/^[0-9]{1,2}$/) && newData.isNumber() && newData.val() >= 11 && newData.val() <= 48\"\n              }\n            },\n            \"jaw\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 20)\"\n            },\n            \"dateout\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10)\"\n            },\n            \"designSource\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 10)\"\n            },\n            \"status\": {},\n            \"createdAt\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            },\n            \"source\": {\n              \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 40)\"\n            }\n          },\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"payments\": {\n          \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))\",\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"statementClosures\": {\n          \".read\": \"((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))\",\n          \".indexOn\": [\n            \"drId\"\n          ]\n        },\n        \"orderForms\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'submittedByTechId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())\",\n          \"$oid\": {\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \"printed\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \"printedAt\": {\n              \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n            },\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()\"\n          },\n          \".indexOn\": [\n            \"submittedByTechId\",\n            \"orderGroupId\"\n          ]\n        },\n        \"chats\": {\n          \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n          \"$tid\": {\n            \".read\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val())\",\n            \".write\": \"(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')\",\n            \"messages\": {\n              \"$mid\": {\n                \".write\": \"!data.exists() && ((((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'doctor') || (((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'technician'))\",\n                \"text\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 5000)\"\n                },\n                \".validate\": \"newData.hasChildren(['senderRole'])\",\n                \"id\": {},\n                \"senderRole\": {},\n                \"senderId\": {},\n                \"senderName\": {\n                  \".validate\": \"(!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val()) && (!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val())\"\n                },\n                \"fileUrl\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000)\"\n                },\n                \"fileName\": {\n                  \".validate\": \"!newData.exists() || (newData.isString() && newData.val().length <= 300)\"\n                },\n                \"timestamp\": {},\n                \"$other\": {\n                  \".validate\": \"!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) && !((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))\"\n                }\n              }\n            }\n          }\n        }\n      }\n    },\n    \"secrets\": {\n      \"$ws\": {\n        \"$kind\": {\n          \"$id\": {\n            \"password\": {\n              \".write\": \"auth != null && data.parent().child('uid').val() === auth.uid && newData.isString() && newData.val().length >= 6 && newData.val().length <= 128\"\n            },\n            \"updatedAt\": {\n              \".write\": \"auth != null && data.parent().child('uid').val() === auth.uid\"\n            }\n          }\n        }\n      }\n    }\n  }\n}";
+const SEC_RULES_STORAGE = "rules_version = '2';\n// DIGICAD \u2014 Firebase Storage kurallar\u0131\n//  \u2022 Herkes yaln\u0131zca kendi klas\u00f6r\u00fcne (u/<uid>/...) y\u00fckleyebilir, oradakileri\n//    okuyabilir/silebilir. Ba\u015fkas\u0131n\u0131n klas\u00f6r\u00fcn\u00fc listeleyemez/silemez.\n//  \u2022 Y\u00f6netici ve personel hesaplar\u0131 t\u00fcm dosyalar\u0131 okuyup silebilir.\n//  \u2022 Anonim oturumlar hi\u00e7bir \u015fey yapamaz. Tek dosya en fazla 500 MB.\n//  (Dosyalar uygulamalarda \"indirme ba\u011flant\u0131s\u0131\" ile a\u00e7\u0131l\u0131r; bu ba\u011flant\u0131lar\n//   kurallardan ba\u011f\u0131ms\u0131z \u00e7al\u0131\u015f\u0131r ve tahmin edilemez.)\nservice firebase.storage {\n  match /b/{bucket}/o {\n    function signedIn() {\n      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password';\n    }\n    function privileged() {\n      return signedIn() && request.auth.token.email in __PRIVILEGED_EMAILS__;\n    }\n    match /u/{uid}/{allPaths=**} {\n      allow read, delete: if signedIn() && (request.auth.uid == uid || privileged());\n      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.size < 500 * 1024 * 1024;\n    }\n    match /{allPaths=**} {\n      allow read, delete: if privileged();\n    }\n  }\n}\n";
+let SECRETS = {};            // { d: {id: {...}}, t: {...}, staff: {...} }
+let _secretsRef = null;
+let _secretsLoaded = false;
+const _loginInFlight = {};   // "d:123" → hedef durum imzası
+
+function authPw(pw) { return String(pw) + '#DgC'; }
+function authEmailFor(kind, id, ws) {
+  ws = ws || _workspace || 'digicad';
+  return kind === 'staff' ? `personel.${ws}@${AUTH_MAIL_DOMAIN}` : `${kind}${id}.${ws}@${AUTH_MAIL_DOMAIN}`;
+}
+function normUser(v) { return String(v || '').trim().normalize('NFC').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/̇/g, '').replace(/ı/g, 'i').normalize('NFC'); }
+function loginKey(u) { return normUser(u).replace(/[.#$\[\]\/]/g, '_'); }
+function getLoginPw(kind, obj) {
+  if (!obj) return '';
+  if (obj.password) return obj.password;
+  const sec = SECRETS[kind] && SECRETS[kind][obj.id];
+  return sec ? (sec.password || '') : '';
+}
+function secondaryAuth() {
+  const app = firebase.apps.find(a => a.name === 'sec-admin') || firebase.initializeApp(firebaseConfig, 'sec-admin');
+  return app.auth();
+}
+
+function startSecretsListener() {
+  if (!SECURE || isOfflineWorkspace() || _secretsRef) return;
+  loadAdminEmails();
+  _secretsRef = rtdb.ref('secrets/' + _workspace);
+  _secretsRef.on('value', snap => {
+    SECRETS = snap.val() || {};
+    const firstLoad = !_secretsLoaded && !_setupRunning;
+    _secretsLoaded = true;
+    if (firstLoad && Object.values(_heldPw).some(m => m && Object.keys(m).length)) {
+      const tasks = collectLoginChanges();
+      if (tasks.length) runLoginTasks(tasks);
+    }
+    // Kurulum sonucu ekrandayken kartı yeniden çizme (sonuç okunabilsin)
+    if (document.getElementById('security-card-body') && !_setupRunning && !document.getElementById('sec-result-hold')) renderSecurityCard();
+  }, err => console.error('Gizli bilgiler okunamadı:', err));
+}
+function stopSecretsListener() {
+  if (_secretsRef) { _secretsRef.off(); _secretsRef = null; }
+  SECRETS = {}; _secretsLoaded = false;
+}
+
+// DB'deki hekim/teknisyen kayıtlarını SECRETS ile karşılaştırıp yapılması
+// gereken hesap işlemlerini çıkarır ve "password" alanlarını kayıtlardan siler.
+function collectLoginChanges() {
+  const tasks = [];
+  if (!_secretsLoaded) {
+    // Gizli bilgiler henüz gelmediyse sadece şifreleri ayıkla; işlemi beklet
+    [['d', DB.doctors], ['t', DB.technicians]].forEach(([kind, coll]) => {
+      Object.values(coll || {}).forEach(o => { if (o && o.password) { (_heldPw[kind] = _heldPw[kind] || {})[o.id] = o.password; delete o.password; } });
+    });
+    return tasks;
+  }
+  [['d', DB.doctors], ['t', DB.technicians]].forEach(([kind, coll]) => {
+    const secs = SECRETS[kind] || {};
+    Object.values(coll || {}).forEach(o => {
+      if (!o || !o.id) return;
+      const sec = secs[o.id];
+      const held = _heldPw[kind] && _heldPw[kind][o.id];
+      let pw = o.password || held || '';
+      if ('password' in o) delete o.password;
+      if (held) delete _heldPw[kind][o.id];
+      const u = (o.username || '').trim();
+      const key = kind + ':' + o.id;
+      if (!u) {
+        if (sec && _loginInFlight[key] !== 'removed') tasks.push({ op: 'remove', kind, id: o.id });
+        return;
+      }
+      if (!pw) pw = sec ? (sec.password || '') : '';
+      if (!pw) return;
+      const sig = u + '\u0000' + pw;
+      if (sec && sec.username === u && sec.password === pw) return;
+      if (_loginInFlight[key] === sig) return;
+      tasks.push({ op: 'ensure', kind, id: o.id, username: u, password: pw, sig });
+    });
+    Object.keys(secs).forEach(id => {
+      if (!coll || !coll[id]) {
+        const key = kind + ':' + id;
+        if (_loginInFlight[key] !== 'removed') tasks.push({ op: 'remove', kind, id: Number(id) || id });
+      }
+    });
+  });
+  return tasks;
+}
+const _heldPw = {};
+let _setupRunning = false;
+
+let _loginQueue = Promise.resolve();
+function runLoginTasks(tasks) {
+  tasks.forEach(t => {
+    const key = t.kind + ':' + t.id;
+    _loginInFlight[key] = t.op === 'remove' ? 'removed' : t.sig;
+    _loginQueue = _loginQueue.then(async () => {
+      try {
+        if (t.op === 'ensure') await ensureLoginAccount(t.kind, t.id, t.username, t.password);
+        else await removeLoginAccount(t.kind, t.id);
+      } catch (e) {
+        console.error('Hesap işlemi başarısız:', t, e);
+        toast(`⚠️ ${t.kind === 'd' ? 'Hekim' : 'Teknisyen'} giriş hesabı güncellenemedi: ${e.message || e.code || e}`, 'error');
+      } finally {
+        if (_loginInFlight[key] === (t.op === 'remove' ? 'removed' : t.sig)) delete _loginInFlight[key];
+      }
+    });
+  });
+  return _loginQueue;
+}
+
+// Hesabı oluşturur ya da günceller (şifre / kullanıcı adı). İkincil bir
+// Firebase uygulaması kullanılır — yöneticinin kendi oturumu etkilenmez.
+async function ensureLoginAccount(kind, id, username, password, wsOverride, opts) {
+  opts = opts || {};
+  const ws = wsOverride || _workspace;
+  // Geçişte eski (kısa olabilen) şifreler kabul edilir ama ilk girişte
+  // değiştirilmesi zorunlu tutulur; yöneticinin yeni belirlediği şifreler en az 6.
+  if (!opts.migrate && String(password).length < 6) throw new Error('Şifre en az 6 karakter olmalı');
+  if (String(password).length < 1) throw new Error('Şifre boş olamaz');
+  const sa = secondaryAuth();
+  const email = authEmailFor(kind, id, ws);
+  const sec = (SECRETS[kind] || {})[id] || null;
+  let user;
+  try {
+    user = (await sa.createUserWithEmailAndPassword(email, authPw(password))).user;
+  } catch (e) {
+    if (e.code !== 'auth/email-already-in-use') throw e;
+    const tryPws = [password, sec && sec.password].filter((v, i, a) => v && a.indexOf(v) === i);
+    let lastErr = null;
+    for (const pw of tryPws) {
+      try { user = (await sa.signInWithEmailAndPassword(email, authPw(pw))).user; lastErr = null; break; }
+      catch (err) { lastErr = err; }
+    }
+    if (!user) throw new Error('Mevcut hesabın şifresi bilinmiyor — Firebase konsolundan bu kullanıcıyı (' + email + ') silip tekrar deneyin' + (lastErr ? ' [' + lastErr.code + ']' : ''));
+    if (sec && sec.password !== password) await user.updatePassword(authPw(password));
+    else if (!sec) { try { await user.updatePassword(authPw(password)); } catch (e2) {} }
+  }
+  const uid = user.uid;
+  await sa.signOut();
+  const upd = {};
+  upd[`roles/${uid}`] = kind === 'staff'
+    ? { role: 'staff', ws, id: 'staff', num: 0 }
+    : Object.assign({ role: kind === 'd' ? 'doctor' : 'tech', ws, id: String(id), num: Number(id) }, opts.migrate ? { mustChange: true } : {});
+  upd[`secrets/${ws}/${kind}/${id}`] = { username: username || '', password, uid, email, updatedAt: new Date().toISOString() };
+  if (kind !== 'staff') {
+    const newKey = loginKey(username);
+    const existing = (await rtdb.ref(`db/${ws}/loginIndex/${kind}/${newKey}`).once('value')).val();
+    if (existing !== null && existing !== undefined && String(existing) !== String(id)) {
+      throw new Error(`"${username}" kullanıcı adı başka bir hesapta kullanılıyor`);
+    }
+    if (sec && sec.username && loginKey(sec.username) !== newKey) upd[`db/${ws}/loginIndex/${kind}/${loginKey(sec.username)}`] = null;
+    upd[`db/${ws}/loginIndex/${kind}/${newKey}`] = Number(id);
+    upd[`db/${ws}/${kind === 'd' ? 'doctors' : 'technicians'}/${id}/password`] = null;
+  }
+  await rtdb.ref().update(upd);
+  return uid;
+}
+
+async function removeLoginAccount(kind, id, wsOverride) {
+  const ws = wsOverride || _workspace;
+  const sec = (SECRETS[kind] || {})[id];
+  if (!sec) return;
+  const sa = secondaryAuth();
+  try {
+    const user = (await sa.signInWithEmailAndPassword(sec.email || authEmailFor(kind, id, ws), authPw(sec.password))).user;
+    await user.delete();
+  } catch (e) {
+    console.warn('Auth hesabı silinemedi (rolü yine de kaldırılıyor):', e);
+  }
+  try { await sa.signOut(); } catch (e) {}
+  const upd = {};
+  if (sec.uid) upd[`roles/${sec.uid}`] = null;
+  upd[`secrets/${ws}/${kind}/${id}`] = null;
+  if (sec.username) upd[`db/${ws}/loginIndex/${kind}/${loginKey(sec.username)}`] = null;
+  await rtdb.ref().update(upd);
+}
+
+// ── Yönetici girişi ───────────────────────────────────────
+function openAdminLogin(msg) {
+  _appUnlocked = false;
+  document.getElementById('lock-title').innerText = 'DIGICAD Dental Laboratuvar';
+  document.getElementById('lock-subtitle').innerText = 'Yönetici hesabınızla giriş yapın';
+  document.querySelector('#lock-screen .lock-dots').style.display = 'none';
+  document.querySelector('#lock-screen .numpad').style.display = 'none';
+  document.getElementById('admin-login-form').style.display = 'block';
+  document.getElementById('lock-msg').innerText = msg || '';
+  document.getElementById('lock-cancel-btn').style.display = 'none';
+  document.getElementById('lock-screen').style.display = 'flex';
+  const unsub = fbAuth.onAuthStateChanged(async user => {
+    unsub();
+    if (user && !user.isAnonymous) await finishAdminLogin(user);
+    else setTimeout(() => document.getElementById('admin-login-email').focus(), 50);
+  });
+}
+async function adminLogin() {
+  const email = document.getElementById('admin-login-email').value.trim();
+  const pw = document.getElementById('admin-login-pass').value;
+  const btn = document.getElementById('admin-login-btn');
+  if (!email || !pw) { document.getElementById('lock-msg').innerText = 'E-posta ve şifre zorunlu.'; return; }
+  btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
+  document.getElementById('lock-msg').innerText = '';
+  try {
+    // Oturum sekme kapanınca biter — ortak bilgisayarda açık kalmasın
+    await fbAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    const cred = await fbAuth.signInWithEmailAndPassword(email, pw);
+    document.getElementById('admin-login-pass').value = '';
+    await finishAdminLogin(cred.user);
+  } catch (e) {
+    const code = e && e.code || '';
+    document.getElementById('lock-msg').innerText = code === 'auth/too-many-requests'
+      ? '❌ Çok fazla hatalı deneme. Birkaç dakika bekleyin.'
+      : code === 'auth/network-request-failed' ? '❌ İnternet bağlantısı yok.' : '❌ E-posta veya şifre hatalı.';
+  }
+  btn.disabled = false; btn.textContent = 'Giriş Yap';
+}
+async function finishAdminLogin(user) {
+  let isAdmin = false;
+  try { isAdmin = (await rtdb.ref('meta/admins/' + user.uid).once('value')).val() === true; } catch (e) { isAdmin = false; }
+  if (!isAdmin) {
+    await fbAuth.signOut();
+    document.getElementById('lock-msg').innerText = '❌ Bu hesap yönetici değil.';
+    return;
+  }
+  _appUnlocked = true;
+  document.getElementById('lock-screen').style.display = 'none';
+  showWorkspaceScreen();
+}
+async function adminForgotPassword() {
+  const email = document.getElementById('admin-login-email').value.trim();
+  if (!email) { document.getElementById('lock-msg').innerText = 'Önce e-posta adresinizi yazın.'; return; }
+  try { await fbAuth.sendPasswordResetEmail(email); } catch (e) {}
+  document.getElementById('lock-msg').innerText = 'Hesap varsa, şifre sıfırlama bağlantısı e-postanıza gönderildi.';
+}
+async function adminLogout() {
+  if (!confirm('Yönetici oturumu kapatılsın mı?')) return;
+  stopSecretsListener();
+  // Bu bilgisayarda hasta verisi kalmasın
+  try { Object.keys(localStorage).filter(k => k.startsWith(LOCAL_KEY)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
+  await fbAuth.signOut();
+  location.reload();
+}
+
+// ── Ayarlar > Güvenlik kartı ──────────────────────────────
+function renderSecurityCard() {
+  const el = document.getElementById('security-card-body');
+  if (!el) return;
+  // Kurulum sürerken ya da sonucu ekrandayken kartı yeniden çizme
+  if (_setupRunning || document.getElementById('sec-result-hold')) return;
+  if (isOfflineWorkspace()) { el.innerHTML = '<p style="font-size:12px;color:var(--text-soft)">Bu çalışma alanı çevrimdışıdır.</p>'; return; }
+  if (!SECURE) {
+    el.innerHTML = `
+      <div style="background:#fef2f2;border:1.5px solid #fecaca;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#991b1b;margin-bottom:14px;line-height:1.6">
+        <b>Sistem şu an korumasız.</b> Veritabanı adresini bilen biri giriş yapmadan tüm hasta kayıtlarını, fiyatları ve hekim şifrelerini okuyabilir ve değiştirebilir.
+        Kurulum; yönetici hesabı açar, her hekim/teknisyen için sunucu tarafında doğrulanan hesaplar oluşturur, şifreleri veritabanından siler ve Hekim Portalı, Teknisyen Paneli ve Gelen İşler Paneli'ni güvenli girişe geçirir. <b>Hekimler ve teknisyenler mevcut kullanıcı adı ve şifreleriyle girmeye devam eder.</b>
+      </div>
+      ${_workspace !== 'digicad' ? '<p style="font-size:12px;color:var(--danger);font-weight:700">Kurulumu DIGICAD çalışma alanında yapın.</p>' : `
+      <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px">
+        <div><label class="f-label">Yönetici e-postası</label><input class="inp inp-w100" type="email" id="sec-admin-email" placeholder="ornek@gmail.com" autocomplete="off"></div>
+        <div><label class="f-label">Personel paneli şifresi (en az 6)</label><input class="inp inp-w100" type="text" id="sec-staff-pass" placeholder="Gelen İşler Paneli için" autocomplete="off"></div>
+        <div><label class="f-label">Yönetici şifresi (en az 8)</label><input class="inp inp-w100" type="password" id="sec-admin-pass" autocomplete="new-password"></div>
+        <div><label class="f-label">Yönetici şifresi (tekrar)</label><input class="inp inp-w100" type="password" id="sec-admin-pass2" autocomplete="new-password"></div>
+      </div>
+      <div style="margin:12px 0 4px;font-size:12.5px;line-height:1.5;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px">
+        <b>Herkese yeni şifre verilecek.</b> Eski şifreler veritabanında herkese açık durduğu için ele geçirilmiş olabilir; bu yüzden kurulumda her hekim ve teknisyene yeni bir şifre üretilir (kullanıcı adları aynı kalır). Kurulum sonunda liste gösterilir, yazdırıp kişilere iletirsiniz. Şifreleri sonradan Hekimler / Teknisyenler sayfasından görebilir ve değiştirebilirsiniz.
+      </div>
+      <p style="font-size:11.5px;color:var(--text-soft);margin:10px 0">Yönetici e-postası gerçek bir adres olmalı — şifrenizi unutursanız sıfırlama bağlantısı oraya gider. Kurulumdan sonra bu programa 4 haneli PIN yerine bu e-posta ve şifreyle girersiniz.</p>
+      <button class="btn btn-primary" id="sec-enable-btn" onclick="enableSecurity()">🔐 Güvenliği Etkinleştir</button>
+      <div id="sec-progress" style="margin-top:12px;font-size:12px;white-space:pre-line"></div>`}`;
+    return;
+  }
+  const cnt = k => Object.keys(SECRETS[k] || {}).length;
+  const drWithLogin = drArr().filter(d => d.username).length;
+  const tWithLogin = techArr().filter(t => t.username).length;
+  const weak = [];
+  ['d','t'].forEach(k => Object.entries(SECRETS[k] || {}).forEach(([id, s]) => {
+    if (String(s.password || '').length < 6) {
+      const o = (k === 'd' ? DB.doctors : DB.technicians)[id];
+      weak.push(`${o ? o.name : id} (${k === 'd' ? 'hekim' : 'teknisyen'})`);
+    }
+  }));
+  const missing = drArr().filter(d => d.username && !(SECRETS.d || {})[d.id]).map(d => d.name)
+    .concat(techArr().filter(t => t.username && !(SECRETS.t || {})[t.id]).map(t => t.name));
+  el.innerHTML = `
+    <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#166534;margin-bottom:12px;line-height:1.6">
+      <b>Güvenli mod açık.</b> Giriş yapan: <b>${escHtml(fbAuth.currentUser ? fbAuth.currentUser.email : '—')}</b><br>
+      Hekim hesapları: <b>${cnt('d')}</b> / ${drWithLogin} · Teknisyen hesapları: <b>${cnt('t')}</b> / ${tWithLogin} · Personel hesabı: <b>${cnt('staff') ? 'var' : 'YOK'}</b>
+    </div>
+    ${missing.length ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;font-size:12px;color:#92400e;margin-bottom:10px"><b>Hesabı oluşturulamamış:</b> ${escHtml(missing.join(', '))} <button class="btn btn-outline btn-sm" style="margin-left:6px" onclick="resyncAllLogins()">Tekrar Dene</button></div>` : ''}
+    ${weak.length ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;font-size:12px;color:#92400e;margin-bottom:10px"><b>Zayıf şifre (6 karakterden kısa):</b> ${escHtml(weak.join(', '))} — Hekimler/Teknisyenler sayfasından değiştirmeniz önerilir.</div>` : ''}
+    <div style="border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">1) Firebase kurallarını yayınlayın (bir kez)</div>
+      <div style="font-size:12px;color:var(--text-soft);line-height:1.6;margin-bottom:8px">Firebase Console → Realtime Database → Rules: aşağıdaki "Veritabanı kuralları"nı yapıştırıp <b>Publish</b>. Storage → Rules: "Depolama kuralları"nı yapıştırıp Publish. Ardından Authentication → Sign-in method → <b>Anonymous</b>'ı kapatın. Bu adımlar yapılmadan sistem hâlâ korumasızdır.</div>
+      <button class="btn btn-outline btn-sm" onclick="copySecRules('db')">📋 Veritabanı kurallarını kopyala</button>
+      <button class="btn btn-outline btn-sm" onclick="copySecRules('st')">📋 Depolama kurallarını kopyala</button>
+      <button class="btn btn-outline btn-sm" onclick="downloadSecRules()">⬇️ İndir</button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      <div><label class="f-label">Personel paneli şifresi</label>
+        <div style="display:flex;gap:6px"><input class="inp" type="text" id="sec-staff-new" placeholder="${(SECRETS.staff && SECRETS.staff.staff) ? 'mevcut: ' + escHtml(SECRETS.staff.staff.password) : 'yeni şifre'}" style="flex:1"><button class="btn btn-outline btn-sm" onclick="changeStaffPassword()">Kaydet</button></div></div>
+      <div><label class="f-label">Yönetici şifremi değiştir</label>
+        <div style="display:flex;gap:6px"><input class="inp" type="password" id="sec-admin-new" placeholder="yeni şifre (en az 8)" style="flex:1"><button class="btn btn-outline btn-sm" onclick="changeAdminPassword()">Kaydet</button></div></div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-outline btn-sm" onclick="resyncAllLogins()">🔄 Hesapları Eşitle</button>
+      <button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:#fecaca" onclick="adminLogout()">🚪 Yönetici Oturumunu Kapat</button>
+    </div>`;
+}
+let _adminEmails = [];
+function storageRulesText() {
+  const emails = Array.from(new Set(_adminEmails.concat([authEmailFor('staff', 'staff', 'digicad')]))).filter(Boolean);
+  return SEC_RULES_STORAGE.replace('__PRIVILEGED_EMAILS__', JSON.stringify(emails));
+}
+function loadAdminEmails() {
+  rtdb.ref('meta/adminEmails').once('value').then(s => { _adminEmails = Object.values(s.val() || {}); }).catch(() => {});
+}
+function copySecRules(which) {
+  const txt = which === 'db' ? SEC_RULES_DB : storageRulesText();
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+    () => toast('📋 Kopyalandı — Firebase Console\'a yapıştırın', 'success'),
+    () => { downloadSecRules(); });
+}
+function downloadSecRules() {
+  [['database.rules.json', SEC_RULES_DB], ['storage.rules', storageRulesText()]].forEach(([n, t]) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain' }));
+    a.download = n; document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+function resyncAllLogins() {
+  if (!_secretsLoaded) { toast('Bilgiler yükleniyor, birazdan tekrar deneyin', 'info'); return; }
+  const tasks = collectLoginChanges();
+  if (!tasks.length) { toast('✅ Tüm hesaplar güncel', 'success'); return; }
+  toast(`🔄 ${tasks.length} hesap işleniyor…`, 'info');
+  runLoginTasks(tasks).then(() => toast('✅ Hesaplar eşitlendi', 'success'));
+}
+async function changeStaffPassword() {
+  const pw = document.getElementById('sec-staff-new').value.trim();
+  if (pw.length < 6) { toast('Personel şifresi en az 6 karakter olmalı', 'error'); return; }
+  try { await ensureLoginAccount('staff', 'staff', 'personel', pw); toast('🔑 Personel şifresi değişti — açık paneller bir saat içinde yeniden giriş ister', 'success'); document.getElementById('sec-staff-new').value = ''; }
+  catch (e) { toast('Değiştirilemedi: ' + (e.message || e.code), 'error'); }
+}
+async function changeAdminPassword() {
+  const pw = document.getElementById('sec-admin-new').value;
+  if (pw.length < 8) { toast('Yönetici şifresi en az 8 karakter olmalı', 'error'); return; }
+  try { await fbAuth.currentUser.updatePassword(pw); toast('🔑 Yönetici şifreniz değişti', 'success'); document.getElementById('sec-admin-new').value = ''; }
+  catch (e) {
+    if (e.code === 'auth/requires-recent-login') toast('Güvenlik gereği önce çıkış yapıp yeniden giriş yapın, sonra tekrar deneyin', 'error');
+    else toast('Değiştirilemedi: ' + (e.message || e.code), 'error');
+  }
+}
+
+// Okunması/yazması kolay, karışan harfler (0/O, 1/l/I) olmadan 8 karakter
+function generatePassword() {
+  const a = 'abcdefghjkmnpqrstuvwxyz', d = '23456789';
+  const rnd = n => { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0] % n; };
+  let p = '';
+  for (let i = 0; i < 4; i++) p += a[rnd(a.length)];
+  for (let i = 0; i < 4; i++) p += d[rnd(d.length)];
+  return p;
+}
+function showIssuedPasswords(list) {
+  const rows = list.map(x => `<tr><td>${x.kind === 'd' ? 'Hekim' : 'Teknisyen'}</td><td>${escHtml(x.name)}</td><td><b>${escHtml(x.username)}</b></td><td style="font-family:monospace;font-size:14px"><b>${escHtml(x.password)}</b></td></tr>`).join('');
+  const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Yeni giriş bilgileri</title>
+<style>body{font-family:Arial,sans-serif;padding:24px;color:#1a2740}h1{font-size:17px}p{font-size:12px;color:#6b7f99}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #dde3ec;padding:8px;text-align:left;font-size:13px}th{background:#f7f9fb;font-size:11px;text-transform:uppercase}</style></head><body>
+<h1>DIGICAD — Yeni giriş bilgileri (${new Date().toLocaleDateString('tr-TR')})</h1>
+<p>Bu sayfayı yazdırın ya da bilgileri kişilere tek tek iletin, sonra kapatın. Şifreleri daha sonra Hekimler / Teknisyenler sayfasından da görebilirsiniz. Kullanıcı adları değişmedi.</p>
+<table><thead><tr><th>Tür</th><th>Ad</th><th>Kullanıcı adı</th><th>Yeni şifre</th></tr></thead><tbody>${rows}</tbody></table>
+<p style="margin-top:16px">Hekim Portalı: https://taylantanriverdi.github.io/dental-lab/HekimPortali.html · Teknisyen Paneli: https://taylantanriverdi.github.io/dental-lab/TeknisyenPaneli.html</p>
+</body></html>`;
+  window._issuedPwHtml = html;
+  const prog = document.getElementById('sec-progress');
+  if (prog) prog.insertAdjacentHTML('afterend', `<div style="margin-top:12px;border:1.5px solid #fde68a;background:#fffbeb;border-radius:10px;padding:12px">
+    <div style="font-size:13px;font-weight:700;margin-bottom:6px">Yeni giriş bilgileri — kişilere iletin</div>
+    <div style="max-height:260px;overflow:auto"><table class="tbl" style="width:100%;font-size:12px"><thead><tr><th>Tür</th><th>Ad</th><th>Kullanıcı adı</th><th>Yeni şifre</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="const w=window.open('','_blank');if(w){w.document.open();w.document.write(window._issuedPwHtml);w.document.close();setTimeout(()=>w.print(),300)}">🖨️ Yazdır</button>
+  </div>`);
+}
+
+// ── Tek seferlik kurulum ──────────────────────────────────
+async function enableSecurity() {
+  if (SECURE) return;
+  if (_workspace !== 'digicad') { toast('Kurulumu DIGICAD çalışma alanında yapın', 'error'); return; }
+  const email = document.getElementById('sec-admin-email').value.trim();
+  const pw = document.getElementById('sec-admin-pass').value;
+  const pw2 = document.getElementById('sec-admin-pass2').value;
+  const staffPw = document.getElementById('sec-staff-pass').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Geçerli bir yönetici e-postası girin', 'error'); return; }
+  if (pw.length < 8) { toast('Yönetici şifresi en az 8 karakter olmalı', 'error'); return; }
+  if (pw !== pw2) { toast('Yönetici şifreleri eşleşmiyor', 'error'); return; }
+  if (staffPw.length < 6) { toast('Personel paneli şifresi en az 6 karakter olmalı', 'error'); return; }
+  if (!confirm('Güvenlik kurulumu başlatılsın mı?\n\n• Yönetici hesabınız açılacak\n• Tüm hekim ve teknisyenlere YENİ şifreyle giriş hesabı oluşturulacak (liste gösterilecek)\n• Şifreler veritabanından silinecek\n• Diğer uygulamalar güvenli girişe geçecek\n\nİşlem birkaç dakika sürebilir; sayfayı kapatmayın.')) return;
+  const btn = document.getElementById('sec-enable-btn');
+  const prog = document.getElementById('sec-progress');
+  _setupRunning = true;
+  const log = m => { prog.textContent += m + '\n'; };
+  btn.disabled = true; prog.textContent = '';
+  try {
+    log('1/5 Yönetici hesabı açılıyor…');
+    await fbAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    let cred;
+    try { cred = await fbAuth.createUserWithEmailAndPassword(email, pw); }
+    catch (e) {
+      if (e.code === 'auth/email-already-in-use') cred = await fbAuth.signInWithEmailAndPassword(email, pw);
+      else throw e;
+    }
+    const uid = cred.user.uid;
+    // Veritabanı korumasızken birilerinin önceden yerleştirmiş olabileceği
+    // yönetici/rol/hesap kayıtları tamamen temizlenip baştan kurulur.
+    const upd = {
+      'meta/admins': { [uid]: true },
+      'meta/owner': uid,
+      'meta/adminEmails': { [uid]: cred.user.email },
+      'roles': null,
+      'secrets/digicad': null,
+      'db/digicad/loginIndex': null
+    };
+    await rtdb.ref().update(upd);
+
+    log('2/5 Mevcut bilgiler okunuyor…');
+    SECRETS = {};
+    _secretsLoaded = true;
+    // Bellekteki şifreler (Firebase'den yüklenmiş açık şifreler)
+    const items = [];
+    drArr().forEach(d => { if (d.username && (d.password || (SECRETS.d||{})[d.id])) items.push(['d', d]); });
+    techArr().forEach(t => { if (t.username && (t.password || (SECRETS.t||{})[t.id])) items.push(['t', t]); });
+    let ok = 0, fail = [];
+    const freshPw = true; // eski şifreler sızmış olabilir — her zaman yeni şifre
+    const issued = [];
+    log(`3/5 ${items.length} giriş hesabı oluşturuluyor…`);
+    for (const [kind, o] of items) {
+      const pwd = freshPw ? generatePassword() : (o.password || ((SECRETS[kind]||{})[o.id] || {}).password);
+      try {
+        await ensureLoginAccount(kind, o.id, o.username, pwd, 'digicad', freshPw ? {} : { migrate: true });
+        ok++; delete o.password;
+        if (freshPw) issued.push({ kind, name: o.name, username: o.username, password: pwd, phone: o.phone || '' });
+      }
+      catch (e) { fail.push(`${o.name}: ${e.message || e.code}`); }
+      prog.textContent = prog.textContent.replace(/\(\d+\/\d+\)\n?$/, '') ;
+      log(`   (${ok + fail.length}/${items.length})`);
+    }
+    log('4/5 Personel hesabı…');
+    await ensureLoginAccount('staff', 'staff', 'personel', staffPw, 'digicad');
+
+    log('5/5 Şifreler veritabanından siliniyor ve güvenli mod açılıyor…');
+    const strip = {};
+    drArr().forEach(d => { strip[`db/digicad/doctors/${d.id}/password`] = null; delete d.password; });
+    techArr().forEach(t => { strip[`db/digicad/technicians/${t.id}/password`] = null; delete t.password; });
+    strip['public/secureMode'] = true;
+    await rtdb.ref().update(strip);
+    SECURE = true;
+    try { localStorage.setItem(LOCAL_KEY + '_' + (_workspace||'default'), JSON.stringify(DB)); } catch(e) {}
+    startSecretsListener();
+    log(`\n✅ Tamamlandı: ${ok} hesap oluşturuldu.` + (fail.length ? `\n⚠️ ${fail.length} hata:\n  ${fail.join('\n  ')}` : ''));
+    if (issued.length) showIssuedPasswords(issued);
+    toast('🔐 Güvenli mod açıldı — şimdi Firebase kurallarını yayınlayın', 'success');
+    _setupRunning = false;
+    prog.insertAdjacentHTML('afterend', `<div id="sec-result-hold" style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="this.parentNode.remove();renderSecurityCard()">Devam — Kuralları Yayınlama Adımı</button></div>`);
+  } catch (e) {
+    console.error(e);
+    log('❌ Hata: ' + (e.message || e.code));
+    toast('Kurulum tamamlanamadı: ' + (e.message || e.code), 'error');
+    btn.disabled = false;
+    _setupRunning = false;
+  }
 }
 
 function saveRefreshInterval() {
@@ -13108,6 +13673,19 @@ window.onload = async () => {
     }, storedRefresh * 60 * 1000);
   }
   updateRefreshStatus(storedRefresh);
+
+  // 🔐 Güvenli mod açıksa PIN yerine yönetici hesabıyla giriş
+  try { SECURE = (await rtdb.ref('public/secureMode').once('value')).val() === true; }
+  catch (e) { SECURE = true; }
+  if (SECURE) {
+    document.getElementById('loading-overlay').style.display = 'none';
+    openAdminLogin();
+    await initAutoBackup();
+    const waitBk2 = setInterval(() => { if (_fbLoaded && _workspace) { clearInterval(waitBk2); tryOpeningBackup(); } }, 500);
+    setTimeout(() => clearInterval(waitBk2), 30000);
+    return;
+  }
+  fbAuth.signInAnonymously().catch(err => console.error('Anonim oturum açılamadı (dosya yükleme):', err));
 
   // Şifreyi her iki workspace için de ortak yerden çek
   // Öncelik sırası: 1) localStorage, 2) meta/pass (Firebase), 3) db/pass (eski), 4) '0000'

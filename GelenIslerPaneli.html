@@ -413,6 +413,12 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
     <div class="dots" id="lock-dots">
       <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
     </div>
+    <div id="lock-secure" style="display:none;margin-bottom:10px">
+      <input type="password" id="lock-password" autocomplete="current-password" placeholder="Personel şifresi"
+        style="width:100%;padding:13px 15px;border-radius:11px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:16px;font-family:inherit;margin-bottom:10px"
+        onkeydown="if(event.key==='Enter')staffSecureLogin()">
+      <button id="lock-login-btn" class="num-btn" style="width:100%;height:auto;padding:13px;font-size:15px" onclick="staffSecureLogin()">Giriş Yap</button>
+    </div>
     <div id="lock-msg"></div>
     <div class="numpad">
       <button class="num-btn" onclick="numPress('1')">1</button>
@@ -442,6 +448,7 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
   <div class="h-right">
     <span class="conn-dot" id="conn-dot"></span>
     <span class="conn-label" id="conn-label">Bağlanıyor…</span>
+    <button type="button" onclick="staffLogout()" style="margin-left:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;font-family:inherit;font-size:12px;font-weight:700;padding:7px 12px;border-radius:9px;cursor:pointer">🔒 Çıkış</button>
   </div>
 </div>
 
@@ -578,11 +585,90 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const rtdb = firebase.database();
 const fbStorage = firebase.storage();
-let _storageAuthReady = false;
-firebase.auth().signInAnonymously().catch(err => console.error('Depolama girişi başarısız:', err));
-firebase.auth().onAuthStateChanged(user => { if (user) _storageAuthReady = true; });
+
+// Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
+// kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
+function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
+const fbAuth = firebase.auth();
 const WORKSPACE = 'digicad';
 const dbRoot = 'db/' + WORKSPACE;
+// ═══════════════════════════════════════════════════════
+//  🔐 GÜVENLİK MODU — Yönetim Sistemi'nden "Güvenlik Kurulumu" yapıldıysa
+//  (public/secureMode) personel, laboratuvarın belirlediği PERSONEL ŞİFRESİ
+//  ile Firebase Authentication üzerinden giriş yapar; şifre veritabanında
+//  tutulmaz ve doğrulamayı Firebase sunucusu yapar. Kurulum yapılmamışsa
+//  eski 4 haneli PIN yöntemi geçerlidir.
+// ═══════════════════════════════════════════════════════
+const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
+const STAFF_EMAIL = `personel.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`;
+function authPw(pw) { return String(pw) + '#DgC'; }
+let SECURE = false;
+let _storageAuthReady = false;
+fbAuth.onAuthStateChanged(user => {
+  _storageAuthReady = !!user && (!SECURE || !user.isAnonymous);
+  if (SECURE) {
+    if (user && !user.isAnonymous) verifyStaffRole(user);
+    else if (_unlocked) { lockPanel('Oturum sona erdi — yeniden giriş yapın.'); }
+  }
+});
+try { const m = sessionStorage.getItem('gip_lock_msg'); if (m) { sessionStorage.removeItem('gip_lock_msg'); setTimeout(() => { const el = document.getElementById('lock-msg'); if (el) el.innerText = m; }, 0); } } catch(e) {}
+(async function bootstrapPanel() {
+  try { SECURE = (await rtdb.ref('public/secureMode').once('value')).val() === true; }
+  catch (e) { SECURE = true; }
+  if (SECURE) {
+    document.getElementById('lock-dots').style.display = 'none';
+    document.querySelector('#lock-screen .numpad').style.display = 'none';
+    document.getElementById('lock-secure').style.display = 'block';
+    document.querySelector('#lock-screen .lock-sub').innerHTML = 'DIGICAD Dental Laboratuvarı — Personel Girişi<br>Personel şifresini girin';
+    setTimeout(() => document.getElementById('lock-password').focus(), 100);
+  } else {
+    fbAuth.signInAnonymously().catch(err => console.error('Depolama girişi başarısız:', err));
+    rtdb.ref(dbRoot + '/pass').once('value').then(snap => { dbPass = snap.val() || '0000'; }).catch(() => {});
+  }
+})();
+async function staffSecureLogin() {
+  const inp = document.getElementById('lock-password');
+  const btn = document.getElementById('lock-login-btn');
+  const pw = inp.value;
+  if (!pw) return;
+  btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
+  document.getElementById('lock-msg').innerText = '';
+  try {
+    await fbAuth.signInWithEmailAndPassword(STAFF_EMAIL, authPw(pw));
+    inp.value = '';
+  } catch (err) {
+    const code = err && err.code || '';
+    document.getElementById('lock-msg').innerText = code === 'auth/too-many-requests'
+      ? '❌ Çok fazla hatalı deneme — birkaç dakika bekleyin.'
+      : code === 'auth/network-request-failed' ? '❌ İnternet bağlantısı yok.' : '❌ Hatalı şifre!';
+  }
+  btn.disabled = false; btn.textContent = 'Giriş Yap';
+}
+async function verifyStaffRole(user) {
+  try {
+    const role = (await rtdb.ref('roles/' + user.uid).once('value')).val();
+    if (!role || role.role !== 'staff' || role.ws !== WORKSPACE) {
+      await fbAuth.signOut();
+      document.getElementById('lock-msg').innerText = '❌ Bu hesap personel paneli için yetkili değil.';
+      return;
+    }
+    _unlocked = true;
+    document.getElementById('lock-screen').style.display = 'none';
+    startApp();
+  } catch (e) {
+    document.getElementById('lock-msg').innerText = '❌ Sunucuya bağlanılamadı.';
+  }
+}
+function lockPanel(msg) {
+  // Güvenli modda oturum kapanınca verileri ekrandan kaldırmak için sayfa yenilenir
+  if (msg) { try { sessionStorage.setItem('gip_lock_msg', msg); } catch(e) {} }
+  location.reload();
+}
+function staffLogout() {
+  if (!confirm('Panelden çıkış yapılsın mı?')) return;
+  if (SECURE) fbAuth.signOut().finally(() => location.reload());
+  else location.reload();
+}
 
 const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 // Sadece http(s) bağlantılar — "javascript:" gibi linkler etkisiz kalır
@@ -688,12 +774,8 @@ function toast(msg, type='success') {
 
 // ── Kilit Ekranı (mevcut sistemle AYNI 4 haneli laboratuvar şifresi) ──
 let lockInput = '';
-let dbPass = '0000';
+let dbPass = null; // eski yöntemde veritabanından okunur; okunamazsa hiçbir PIN kabul edilmez
 let _unlocked = false;
-
-rtdb.ref(dbRoot + '/pass').once('value').then(snap => {
-  dbPass = snap.val() || '0000';
-}).catch(() => {});
 
 function updateDots() {
   document.querySelectorAll('#lock-dots .dot').forEach((d,i) => d.classList.toggle('filled', i < lockInput.length));
@@ -704,7 +786,7 @@ function numPress(n) {
   updateDots();
   if (lockInput.length === 4) {
     setTimeout(() => {
-      if (lockInput === dbPass) {
+      if (!SECURE && dbPass && lockInput === dbPass) {
         _unlocked = true;
         document.getElementById('lock-screen').style.display = 'none';
         startApp();
@@ -743,6 +825,14 @@ let pageTab = 'incoming';   // 'incoming' (Gelen İşler) | 'processed' (İşlem
 let _appStarted = false;
 let _knownDoctorNames = [];
 
+// Hekim adı, talebe yazılan metinden değil hekim kaydından alınır
+// (bir hekim başka bir hekimin adıyla talep gönderemesin).
+function applyDoctorNames() {
+  submissions.forEach(sub => {
+    const d = sub && sub.drId != null ? doctorsById[sub.drId] : null;
+    if (d && d.name) sub.doctorName = d.name.toLocaleUpperCase('tr-TR');
+  });
+}
 function startApp() {
   if (_appStarted) return;
   _appStarted = true;
@@ -756,6 +846,8 @@ function startApp() {
   rtdb.ref(dbRoot + '/doctors').on('value', snap => {
     const data = snap.val() || {};
     doctorsById = data;
+    applyDoctorNames();
+    if (typeof renderList === 'function' && _appStarted) renderList();
   });
 
   rtdb.ref(dbRoot + '/technicians').on('value', snap => {
@@ -809,6 +901,7 @@ function startApp() {
   rtdb.ref(dbRoot + '/doctorSubmissions').on('value', snap => {
     const data = snap.val() || {};
     submissions = Object.values(data).sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
+    applyDoctorNames();
     updateTabCounts();
     populateDoctorFilter();
     renderList();
@@ -1192,7 +1285,7 @@ async function onChatFilePicked(fileListObj) {
   note.classList.remove('hidden');
   try {
     const path = `chatFiles/${WORKSPACE}/${_activeJobChatId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     await ref.put(file);
     const url = await ref.getDownloadURL();
     const msgId = Date.now();
@@ -1369,7 +1462,7 @@ async function onProcessingScanFilesPicked(jobId, fileListObj) {
   const uploaded = [];
   await Promise.all(files.map((file, idx) => new Promise(resolve => {
     const path = `doctorScans/${WORKSPACE}/${jobId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     const task = ref.put(file);
     task.on('state_changed',
       snap => { _uploadProgressList[idx].progress = Math.round((snap.bytesTransferred / snap.totalBytes) * 100); renderUploadProgress(); },
@@ -1431,7 +1524,7 @@ async function onProcessingDesignFilesPicked(jobId, fileListObj) {
   const uploaded = [];
   await Promise.all(files.map((file, idx) => new Promise(resolve => {
     const path = `techDesigns/${WORKSPACE}/${jobId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     const task = ref.put(file);
     task.on('state_changed',
       snap => { _uploadProgressList[idx].progress = Math.round((snap.bytesTransferred / snap.totalBytes) * 100); renderUploadProgress(); },
@@ -1776,7 +1869,7 @@ function openDetailModal(id, silentRefresh) {
       return jl.length ? jl.map(jt => `<span class="tooth-tag" style="font-family:inherit">${escHtml(jt.type)}${jt.qty>1?` ×${jt.qty}`:''}</span>`).join(' ') : '—';
     })()}</div></div>
     <div class="detail-row"><div class="dr-label">Çene</div><div class="dr-val">${jaw || '—'}</div></div>
-    <div class="detail-row"><div class="dr-label">Dişler</div><div class="dr-val">${teeth.length ? `<div class="tooth-tags">${teeth.map(t=>`<span class="tooth-tag">${t}</span>`).join('')}</div>` : '—'}</div></div>
+    <div class="detail-row"><div class="dr-label">Dişler</div><div class="dr-val">${teeth.length ? `<div class="tooth-tags">${teeth.map(t=>`<span class="tooth-tag">${escHtml(t)}</span>`).join('')}</div>` : '—'}</div></div>
     <div class="detail-row"><div class="dr-label">Diş Rengi</div><div class="dr-val">${s.color ? escHtml(s.color) : '—'}</div></div>
     <div class="detail-row"><div class="dr-label">Notlar</div><div class="dr-val">${s.notes ? escHtml(s.notes) : '—'}</div></div>
     <div class="detail-row"><div class="dr-label">Tarama Dosyaları</div><div class="dr-val">${
@@ -1919,7 +2012,7 @@ async function _uploadScanFilesForSubmission(submissionId, fileListObj, inputElI
   const uploaded = [];
   await Promise.all(files.map((file, idx) => new Promise(resolve => {
     const path = `doctorScans/${WORKSPACE}/${submissionId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     const task = ref.put(file);
     task.on('state_changed',
       snap => {
@@ -2334,7 +2427,7 @@ function openOrderFormEditor(id) {
 
       <div class="of-teeth-summary">
         <span style="color:var(--text-soft);font-weight:600">Seçilen Dişler:</span>
-        <span style="font-weight:700;color:var(--text)">${teeth.length ? teeth.slice().sort((a,b)=>a-b).join(', ') + ` (${teeth.length} diş)` : '—'}</span>
+        <span style="font-weight:700;color:var(--text)">${teeth.length ? escHtml(teeth.slice().sort((a,b)=>a-b).join(', ')) + ` (${teeth.length} diş)` : '—'}</span>
       </div>
 
       <div style="margin-top:14px;padding:10px 12px;background:#eef6ff;border-radius:9px;font-size:11.5px;color:var(--primary)">
