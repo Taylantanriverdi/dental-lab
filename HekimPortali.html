@@ -440,6 +440,52 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
   .tooth-cell{flex:1;font-size:8px}
   .tooth-btn{min-width:0;font-size:10px}
 }
+
+/* ── v2 eklemeleri ───────────────────────────────── */
+.hist-row-badge.rejected,.hist-badge.rejected{background:#fef2f2;color:var(--danger);border:1px solid #fecaca}
+.btn-danger-outline{border-color:#fecaca !important;color:var(--danger) !important}
+.reject-box{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:11px 14px;font-size:13px}
+.reject-box div{margin-top:4px;font-size:12.5px}
+.main-grid{grid-template-columns:minmax(0,1fr) 360px}
+@media (max-width:980px){.main-grid{grid-template-columns:minmax(0,1fr)}}
+.tooth-cell{min-width:0}
+#toast{z-index:6000}
+body.modal-open #ai-helper-btn{display:none}
+@media (max-width:640px){ .inp, select.inp, textarea.inp, .chat-text-input{font-size:16px} }
+.bal-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.bal-card{background:#f7f9fb;border:1.5px solid var(--border);border-radius:12px;padding:14px 16px}
+.bal-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:var(--text-soft)}
+.bal-row b{color:var(--text)}
+.bal-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px solid var(--border);margin-top:8px;padding-top:10px;font-weight:700}
+.bal-total b{font-size:20px}
+.bal-total.debt b{color:var(--danger)}.bal-total.credit b{color:var(--success)}
+.bal-note{grid-column:1/-1;font-size:12.5px;color:var(--text-soft);background:var(--primary-light);border-radius:10px;padding:10px 12px}
+tr.bal-carry td{background:#fffbeb;font-style:italic}
+#offline-bar{background:#b45309;color:#fff;font-size:13px;font-weight:600;text-align:center;padding:8px 14px;position:sticky;top:0;z-index:1500}
+.date-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.date-chip{padding:9px 14px;border-radius:20px;border:1.5px solid var(--border);background:#fff;font-family:inherit;font-weight:700;font-size:13px;color:var(--text);cursor:pointer;transition:all .15s}
+.date-chip:hover{border-color:var(--primary);color:var(--primary)}
+.date-chip.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.date-hint{font-size:12.5px;color:var(--text-soft);margin-top:8px;font-weight:600;min-height:1em}
+.date-hint.warn{color:var(--warning)}
+.success-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;margin:0 auto 20px;max-width:420px}
+.success-summary:empty{display:none}
+.success-summary div{background:#f7f9fb;border-radius:10px;padding:9px 12px;min-width:0}
+.success-summary span{display:block;font-size:10.5px;font-weight:700;color:var(--text-soft);text-transform:uppercase;letter-spacing:.4px}
+.success-summary b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.success-actions{display:flex;flex-direction:column;gap:9px;max-width:320px;margin:0 auto}
+.success-actions .btn{width:100%}
+.h-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;margin-left:4px}
+.h-nav.active{background:#fff;color:var(--sidebar);border-color:#fff}
+.btn.has-unread{border-color:var(--danger);color:var(--danger);font-weight:800}
+.file-item .fi-icon{font-size:10px;font-weight:800;min-width:38px;height:30px;border-radius:8px;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace}
+.file-item.error .fi-icon{background:#fef2f2;color:var(--danger)}
+.file-item.done .fi-icon{background:#ecfdf5;color:var(--success)}
+@media (max-width:640px){
+  .success-summary{grid-template-columns:1fr}
+  .h-nav{flex:1 1 auto;text-align:center}
+  .date-chip{flex:1 1 calc(50% - 8px)}
+}
 </style>
 </head>
 <body>
@@ -459,11 +505,15 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
   </div>
   <div class="h-session hidden" id="header-session">
     <span><b id="session-doctor-name">—</b></span>
-    <button class="h-logout" id="h-myjobs-btn" onclick="showMyJobsScreen()">İşlerim</button>
-    <button class="h-logout" id="h-history-btn" onclick="showHistoryScreen()">Gönderdiğim İşler</button>
+    <button class="h-logout h-nav" id="h-newjob-btn" onclick="showFormScreen()">+ Yeni İş</button>
+    <button class="h-logout h-nav" id="h-myjobs-btn" onclick="showMyJobsScreen()">İşlerim <span class="h-badge hidden" id="h-myjobs-badge" title="Okunmamış mesaj">0</span></button>
+    <button class="h-logout h-nav" id="h-history-btn" onclick="showHistoryScreen()">Gönderdiklerim</button>
+    <button class="h-logout h-nav hidden" id="h-balance-btn" onclick="showBalanceScreen()">Cari Hesabım</button>
     <button class="h-logout" onclick="doctorLogout()">Çıkış Yap</button>
   </div>
 </div>
+
+<div id="offline-bar" class="hidden">İnternet bağlantısı yok — gönderimleriniz bağlantı gelince iletilecek, sayfayı kapatmayın.</div>
 
 <!-- GİRİŞ EKRANI -->
 <div class="login-wrap hidden" id="login-wrap">
@@ -474,7 +524,7 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
     <div class="login-error" id="login-error"></div>
     <div class="field">
       <label class="f-label">Kullanıcı Adı</label>
-      <input type="text" id="login-username" class="inp" placeholder="kullanıcı adınız" autocomplete="username" onkeydown="if(event.key==='Enter')document.getElementById('login-password').focus()">
+      <input type="text" id="login-username" class="inp" placeholder="kullanıcı adınız" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')document.getElementById('login-password').focus()">
     </div>
     <div class="field">
       <label class="f-label">Şifre</label>
@@ -580,7 +630,14 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
           <div class="step-content">
             <div class="step-title-row"><div class="step-title">Talep Edilen Teslim Tarihi</div></div>
             <p class="section-note">Bu işin ne zaman hazır olmasını istediğinizi seçiniz.</p>
-            <input type="date" id="hp-dateout" class="inp" onchange="updateSummary()">
+            <div class="date-chips" id="hp-date-chips">
+              <button type="button" class="date-chip" data-days="3" onclick="setDateIn(3)">3 gün</button>
+              <button type="button" class="date-chip" data-days="5" onclick="setDateIn(5)">5 gün</button>
+              <button type="button" class="date-chip" data-days="7" onclick="setDateIn(7)">1 hafta</button>
+              <button type="button" class="date-chip" data-days="14" onclick="setDateIn(14)">2 hafta</button>
+            </div>
+            <input type="date" id="hp-dateout" class="inp" onchange="syncDateChips();updateSummary()">
+            <div class="date-hint" id="hp-date-hint"></div>
           </div>
         </div>
 
@@ -613,7 +670,7 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
       <div class="summary-col">
         <div class="card summary-card">
           <div class="card-title">Sipariş Özeti</div>
-          <div class="summary-progress"><b id="summary-progress-count">0</b> / 5 zorunlu alan tamamlandı</div>
+          <div class="summary-progress"><b id="summary-progress-count">0</b> / 6 zorunlu alan tamamlandı</div>
           <div class="summary-list" id="summary-list"></div>
           <button class="btn btn-primary" id="hp-submit-btn" onclick="submitDoctorJob()">Laboratuvara Gönder</button>
           <button class="btn btn-outline hidden" id="hp-cancel-autosend-btn" onclick="cancelAutoSendManually()" style="width:100%;margin-top:8px;border-color:var(--danger);color:var(--danger)">✕ Otomatik Gönderimi İptal Et</button>
@@ -633,8 +690,13 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
   <div id="success-screen" class="card success-screen hidden">
     <div class="success-check">✓</div>
     <h2>İşiniz Laboratuvara İletildi</h2>
-    <p>Talebiniz DIGICAD Dental Laboratuvarı'na ulaştı. Laboratuvar ekibimiz talebinizi inceleyip en kısa sürede işleme alacaktır.</p>
-    <button class="btn btn-primary" onclick="resetFormForNewJob()">Yeni İş Gönder</button>
+    <p>Talebiniz DIGICAD Dental Laboratuvarı'na ulaştı. Laboratuvar ekibimiz talebinizi inceleyip en kısa sürede işleme alacaktır. Durumunu "İşlerim" ekranından takip edebilirsiniz.</p>
+    <div class="success-summary" id="success-summary"></div>
+    <div class="success-actions">
+      <button class="btn btn-primary" onclick="resetFormForNewJob()">Yeni İş Gönder</button>
+      <button class="btn btn-outline" onclick="repeatLastSubmission()" title="İş türü, dişler, renk ve notlar dolu gelir; hasta adı ve dosyalar boş">Benzer Yeni Sipariş</button>
+      <button class="btn btn-outline" onclick="showMyJobsScreen()">İşlerimi Gör</button>
+    </div>
   </div>
 
   <!-- GÖNDERDİĞİM İŞLER — TAM SAYFA, FİLTRELENEBİLİR, DETAYA GİRİLEBİLİR -->
@@ -648,9 +710,11 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
         <input type="text" id="hist-search" class="inp" placeholder="Hasta adı ara..." oninput="renderHistoryList()">
         <select id="hist-status-filter" class="inp" onchange="renderHistoryList()">
           <option value="">Tüm Durumlar</option>
-          <option value="Yeni">🆕 Yeni</option>
-          <option value="İncelendi">İncelendi</option>
-          <option value="Aktarıldı">İşleme Alındı</option>
+          <option value="Yeni">Yeni (laboratuvar henüz görmedi)</option>
+          <option value="approval">Onay Bekliyor</option>
+          <option value="production">Üretimde</option>
+          <option value="done">Tamamlandı</option>
+          <option value="rejected">Reddedildi</option>
         </select>
         <input type="date" id="hist-date-from" class="inp" title="Başlangıç tarihi" onchange="renderHistoryList()">
         <span style="color:var(--text-soft);font-size:12px">—</span>
@@ -690,6 +754,31 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
     </div>
   </div>
 
+</div>
+
+<!-- CARİ HESABIM — laboratuvar Yönetim Sistemi'nden açıldığında görünür -->
+<div class="wrap" style="padding-top:0">
+  <div id="balance-screen" class="hidden">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <span>Cari Hesabım</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="printBalance()">Yazdır / PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="showFormScreen()">← Yeni İş Ekranına Dön</button>
+        </span>
+      </div>
+      <p class="section-note" style="margin:0">Güncel dönemdeki tamamlanmış işleriniz ve ödemeleriniz. Bakiye, laboratuvarın kayıtlarıyla anlık olarak eşleşir; sorunuz olursa laboratuvarla iletişime geçin.</p>
+      <div class="bal-cards" id="bal-cards"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="tab-group">
+        <div class="tab-item active" id="bal-tab-jobs" onclick="setBalanceTab('jobs')">İşler <span class="tab-count" id="bal-cnt-jobs">0</span></div>
+        <div class="tab-item" id="bal-tab-pays" onclick="setBalanceTab('pays')">Ödemeler <span class="tab-count" id="bal-cnt-pays">0</span></div>
+        <div class="tab-item" id="bal-tab-closures" onclick="setBalanceTab('closures')">Geçmiş Dönemler <span class="tab-count" id="bal-cnt-closures">0</span></div>
+      </div>
+      <div id="bal-list" style="margin-top:14px"></div>
+    </div>
+  </div>
 </div>
 
 <!-- İŞ ÖZELİNDE SOHBET MODALI — her iş için ayrı, dosya paylaşımlı yazışma -->
@@ -772,33 +861,41 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const rtdb = firebase.database();
 const storage = firebase.storage();
+
+// Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
+// kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
+function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
 const fbAuth = firebase.auth();
 
 const WORKSPACE = 'digicad'; // Bu portal her zaman DIGICAD Dental Laboratuvarı'na bağlanır
 const dbRoot = 'db/' + WORKSPACE;
 const SESSION_KEY = 'hp_session_v1';
 
-// Dosya yükleme (Storage) işlemleri, Firebase güvenlik kuralları gereği
-// kimliği doğrulanmış (auth) bir bağlantı ister. Bu portal kullanıcı adı/şifreyi
-// KENDİ İÇİNDE (Realtime Database üzerinden) doğrular; Storage'a erişebilmek için
-// ayrıca arka planda "anonim" bir Firebase oturumu açar. Bu nedenle Firebase
-// konsolunda Authentication > Sign-in method > Anonymous seçeneğinin AÇIK olması
-// ve Storage kurallarının "request.auth != null" ile yazmaya izin vermesi gerekir.
+// ═══════════════════════════════════════════════════════
+//  🔐 GÜVENLİK MODU
+//  Laboratuvar Yönetim Sistemi'nden "Güvenlik Kurulumu" yapıldığında
+//  public/secureMode = true olur. O andan itibaren:
+//   • Her hekimin Firebase Authentication hesabı vardır (e-posta/şifre).
+//     Kullanıcı adı → hekim no eşlemesi db/<ws>/loginIndex/d/<ad> altındadır;
+//     şifreler veritabanında TUTULMAZ, doğrulamayı Firebase sunucusu yapar.
+//   • Veritabanı kuralları hekimin SADECE kendi kayıtlarını okumasına izin verir.
+//  Kurulum yapılmamışsa portal eski (anonim) yöntemle çalışmaya devam eder.
+// ═══════════════════════════════════════════════════════
+const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
+function authEmail(kind, id) { return `${kind}${id}.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`; }
+// Firebase en az 6 karakter ister; mevcut kısa şifreler bozulmasın diye tüm
+// uygulamalar şifreye aynı sabit eki ekler (Yönetim Sistemi'yle BİREBİR aynı).
+function authPw(pw) { return String(pw) + '#DgC'; }
+function loginKey(u) { return normUser(u).replace(/[.#$\[\]\/]/g, '_'); }
+
+let SECURE = false;
 let _storageAuthReady = false;
-fbAuth.signInAnonymously().catch(err => {
-  console.error('Anonim oturum açılamadı:', err);
+function setUploadNote(ok, msg) {
   const note = document.getElementById('upload-conn-note');
-  if (note) {
-    note.style.display = 'block';
-    note.style.color = 'var(--danger)';
-    note.textContent = 'Dosya yükleme servisine bağlanılamadı. Laboratuvarınızla iletişime geçin (Firebase Anonymous Authentication etkin olmayabilir).';
-  }
-});
-fbAuth.onAuthStateChanged(user => {
-  _storageAuthReady = !!user;
-  const note = document.getElementById('upload-conn-note');
-  if (note) note.style.display = _storageAuthReady ? 'none' : 'block';
-});
+  if (!note) return;
+  note.style.display = ok ? 'none' : 'block';
+  if (msg) { note.style.color = 'var(--danger)'; note.textContent = msg; }
+}
 
 // FDI diş numaraları — admin panelindeki Sipariş Formu ile BİREBİR aynı numaralandırma
 const FDI_QUADRANTS = {
@@ -818,6 +915,7 @@ let selectedTeeth = new Set();
 let designSource = 'lab';
 function setDesignSource(value) {
   designSource = value;
+  if (typeof saveDraft === 'function') saveDraft();
   document.querySelectorAll('#hp-design-source .design-source-opt').forEach(el => {
     el.classList.toggle('active', el.dataset.value === value);
   });
@@ -838,7 +936,29 @@ let selectedColor = '';
 let uploadedFiles = [];     // {name, size, url, uploading, error}
 let _pendingUploads = 0;
 
-const escHtml = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+// Yerel (Türkiye saati) tarih — toISOString() UTC döndürdüğü için gece
+// 00:00–03:00 arasında "dün"ü veriyordu; min tarih ve gecikme hesabı bozuluyordu.
+function localDateStr(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function addDaysStr(days) {
+  const d = new Date(); d.setDate(d.getDate() + days);
+  return localDateStr(d);
+}
+// Basit, geri döndürülemez imza — oturumda şifrenin kendisi yerine saklanır;
+// laboratuvar şifreyi değiştirirse eski oturumlar otomatik kapanır.
+function pwSignature(pw) {
+  let h = 5381; const s = String(pw || '');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+// Sadece http(s) bağlantılar — veritabanına elle yazılmış "javascript:" linkleri etkisiz kalır
+function safeUrl(u) { u = String(u || ''); return /^https?:\/\//i.test(u) ? escHtml(u) : '#'; }
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500 MB — tek dosya üst sınırı
 
 // ═══════════════════════════════════════════════════════
 //  🔔 SESLİ + GÖRÜNTÜLÜ BİLDİRİM SİSTEMİ
@@ -934,7 +1054,15 @@ const AI_HELPER_KB = [
   { keywords: ['dosya yükle','tarama','stl','fotoğraf yükle','scan'],
     a: 'Adım 5\'teki "Dosyaları sürükleyin ya da seçmek için dokunun" kutusuna tıklayıp STL, PLY, DCM, ZIP, PDF veya fotoğraf yükleyebilirsiniz. Birden fazla dosya seçebilirsiniz.' },
   { keywords: ['otomatik gönder','30 saniye','geri sayım','iptal et'],
-    a: 'Tüm zorunlu alanları doldurup dosya yükledikten sonra, "Laboratuvara Gönder" butonu 30 saniyelik bir geri sayıma girer ve süre dolunca otomatik gönderir. Göndermek istemiyorsanız, aynı butonun altında beliren "✕ Otomatik Gönderimi İptal Et" butonuna basabilirsiniz.' },
+    a: 'Tüm zorunlu alanlar dolu ve dosyalar yüklenmişse, "Laboratuvara Gönder" butonu 30 saniyelik bir geri sayıma girer ve süre dolunca otomatik gönderir. Bu sırada formda herhangi bir şeye dokunursanız (not yazmak gibi) geri sayım kendiliğinden durur; hazır olunca butona kendiniz basarsınız. "✕ Otomatik Gönderimi İptal Et" ile de durdurabilirsiniz.' },
+  { keywords: ['taslak','kayboldu','sayfa yenilendi','yarım kaldı','silindi'],
+    a: 'Formu doldururken yazdıklarınız bu cihaza otomatik kaydedilir. Sayfa yenilenir ya da kapanırsa, tekrar girdiğinizde yarım kalan sipariş geri yüklenir. Çıkış yaptığınızda taslak silinir.' },
+  { keywords: ['cari','borç','borcum','bakiye','ödeme','hesabım','ekstre'],
+    a: 'Laboratuvar açtıysa üst menüde "Cari Hesabım" butonu görünür. Orada güncel dönemdeki tamamlanmış işlerinizi, ödemelerinizi, kalan borcunuzu ve geçmiş dönem kapanışlarını görebilir, "Yazdır / PDF" ile döküm alabilirsiniz. Buton görünmüyorsa bu özellik sizin için kapalıdır — laboratuvarla iletişime geçebilirsiniz.' },
+  { keywords: ['benzer','tekrar sipariş','aynısını','kopyala'],
+    a: 'Gönderdiğiniz bir talebin detayını açıp "Benzerini Gönder"e basarsanız iş türü, dişler, renk ve notlar dolu bir yeni sipariş formu açılır; sadece hasta adını, dosyaları ve teslim tarihini girersiniz.' },
+  { keywords: ['teslim tarihi','tarih','ne zaman'],
+    a: 'Adım 6\'da "3 gün", "5 gün", "1 hafta", "2 hafta" kısayollarından birine dokunabilir ya da takvimden tarih seçebilirsiniz. Seçtiğiniz günün adı altında gösterilir.' },
   { keywords: ['işlerim','onay bekliyor','üretimde','tamamlandı','durum takip'],
     a: '"İşlerim" ekranında üç sekme var: Onay Bekleyen (laboratuvar henüz onaylamadı), Devam Eden İşler (üretimde), Tamamlanan İşler. Her satırdaki durum, teknisyen değiştirdikçe anlık güncellenir.' },
   { keywords: ['gönderdiğim işler','geçmiş','ne gönderdim'],
@@ -948,7 +1076,7 @@ const AI_HELPER_KB = [
   { keywords: ['pdf','yazdır','indir'],
     a: '"İşlerim" ekranındaki PDF butonuna basarak, o an ekranda görünen (filtrelenmiş) listeyi yazdırılabilir/PDF olarak kaydedilebilir formatta açabilirsiniz.' },
   { keywords: ['bildirim','yeni mesaj','sağ alt'],
-    a: 'Bir işin sohbetine yeni bir mesaj geldiğinde, ekranın sağ alt köşesinde kalıcı bir bildirim belirir. Bu bildirim otomatik kapanmaz — ya üzerine tıklayıp sohbeti açmalı ya da ✕ ile kapatmalısınız.' },
+    a: 'Bir işin sohbetine yeni bir mesaj geldiğinde ekranın sağ alt köşesinde bir bildirim belirir, üst menüdeki "İşlerim" butonunda kırmızı bir sayı görünür ve ilgili işin butonu "● Yeni Mesaj" olur. Sohbeti açtığınızda okundu sayılır.' },
   { keywords: ['nasıl kullan','yardım','ne yapabilirim','özellik'],
     a: 'Bu portaldan: yeni iş gönderebilir, gönderdiğiniz işlerin gerçek zamanlı durumunu takip edebilir, laboratuvar ve teknisyenle iş bazlı sohbet edebilir, dosya paylaşabilir ve raporlarınızı PDF olarak indirebilirsiniz. Başka bir konuda yardımcı olmamı ister misiniz?' }
 ];
@@ -1007,39 +1135,153 @@ function sendAiHelperQuestion() {
 function toast(msg, type='success') {
   const el = document.getElementById('toast');
   const icons = {success:'', error:'', info:''};
-  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${msg}</span>`;
+  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${escHtml(msg)}</span>`;
   el.className = type; el.style.display = 'flex';
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.style.display = 'none', 3500);
 }
 
-// ── Hekim listesini yükle (salt okunur — kullanıcı adı/şifre doğrulaması için) ──
 let _doctorsLoaded = false;
+let _loadTimeout = null;
 let currentDoctor = null; // { id, name }
+let _doctorRef = null;      // güvenli modda sadece bu hekimin kaydı dinlenir
+let _authBusy = false;
 
-rtdb.ref(dbRoot + '/doctors').on('value', snap => {
-  const data = snap.val() || {};
-  doctorsList = Object.values(data);
-  _doctorsLoaded = true;
-  document.getElementById('loading-overlay').style.display = 'none';
-  // Bu dinleyici, hekimler listesindeki HERHANGİ bir değişiklikte (başka bir
-  // hekimin bilgisi güncellense bile) yeniden tetiklenir. restoreSession()
-  // sadece İLK yüklemede çağrılmalı — aksi halde zaten oturum açmış bir
-  // hekim formu doldururken, alakasız bir hekim güncellemesi bile
-  // enterSession()'ı tekrar çalıştırıp "İş Türü" seçimini sessizce
-  // sıfırlıyordu (renderJobTypeSelect() dropdown'ı yeniden oluşturduğu için).
-  if (!currentDoctor) restoreSession();
-  else if (currentDoctor) {
-    // Hâlihazırda oturum açmışsa sadece fiyat listesini güncel tut (fiyatlar
-    // değişmiş olabilir) — formu veya seçimleri asla sıfırlama.
-    const freshDr = doctorsList.find(d => String(d.id) === String(currentDoctor.id));
-    if (freshDr) currentDoctor.prices = freshDr.prices || {};
+// Açılış: önce sistemin güvenli modda olup olmadığını öğren
+(async function bootstrapPortal() {
+  try {
+    const snap = await rtdb.ref('public/secureMode').once('value');
+    SECURE = snap.val() === true;
+  } catch (e) {
+    // Kurallar yayınlanmış ama okunamadıysa güvenli mod varsay
+    SECURE = true;
   }
-}, err => {
-  console.error('Hekim listesi okunamadı:', err);
-  document.getElementById('loading-overlay').style.display = 'none';
-  toast('Bağlantı hatası — internet bağlantınızı kontrol edin', 'error');
+  if (SECURE) startSecureMode(); else startLegacyMode();
+})();
+
+// ── Eski (geçiş öncesi) yöntem ───────────────────────────
+function startLegacyMode() {
+  fbAuth.signInAnonymously().catch(err => {
+    console.error('Anonim oturum açılamadı:', err);
+    setUploadNote(false, 'Dosya yükleme servisine bağlanılamadı. Laboratuvarınızla iletişime geçin.');
+  });
+  fbAuth.onAuthStateChanged(user => { _storageAuthReady = !!user; setUploadNote(_storageAuthReady); });
+  rtdb.ref(dbRoot + '/doctors').on('value', snap => {
+    const data = snap.val() || {};
+    doctorsList = Object.values(data);
+    _doctorsLoaded = true;
+    document.getElementById('loading-overlay').style.display = 'none';
+    clearTimeout(_loadTimeout);
+    if (!currentDoctor) restoreSession();
+    else {
+      const freshDr = doctorsList.find(d => String(d.id) === String(currentDoctor.id));
+      if (!freshDr || pwSignature(freshDr.password) !== currentDoctor.pwSig) {
+        forceLogout('Oturumunuz laboratuvar tarafından sonlandırıldı. Lütfen yeniden giriş yapın.');
+        return;
+      }
+      applyDoctorUpdate(freshDr);
+    }
+  }, err => {
+    console.error('Hekim listesi okunamadı:', err);
+    clearTimeout(_loadTimeout);
+    showLoadError('Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.');
+  });
+}
+
+// ── Güvenli yöntem (Firebase Authentication) ─────────────
+function startSecureMode() {
+  _doctorsLoaded = true;
+  fbAuth.onAuthStateChanged(async user => {
+    clearTimeout(_loadTimeout);
+    _storageAuthReady = !!(user && !user.isAnonymous);
+    setUploadNote(_storageAuthReady);
+    if (user && !user.isAnonymous) {
+      if (_pwChangeOpen) return;
+      if (!currentDoctor) await loadSecureDoctor(user);
+    } else {
+      document.getElementById('loading-overlay').style.display = 'none';
+      if (currentDoctor) forceLogout('Oturumunuz sona erdi. Lütfen yeniden giriş yapın.');
+      else showLoginScreen();
+    }
+  });
+}
+
+async function loadSecureDoctor(user) {
+  try {
+    const roleSnap = await rtdb.ref('roles/' + user.uid).once('value');
+    const role = roleSnap.val();
+    if (!role || role.role !== 'doctor' || role.ws !== WORKSPACE) {
+      await fbAuth.signOut();
+      document.getElementById('loading-overlay').style.display = 'none';
+      showLoginScreen();
+      showLoginError('Bu hesap Hekim Portalı için yetkili değil.');
+      return;
+    }
+    if (role.mustChange) {
+      document.getElementById('loading-overlay').style.display = 'none';
+      const ok = await requirePasswordChange(user, 'd', role.id);
+      if (!ok) return;
+    }
+    if (_doctorRef) _doctorRef.off();
+    _doctorRef = rtdb.ref(`${dbRoot}/doctors/${role.id}`);
+    _doctorRef.on('value', snap => {
+      const dr = snap.val();
+      document.getElementById('loading-overlay').style.display = 'none';
+      if (!dr) { forceLogout('Hesabınız laboratuvar tarafından kaldırıldı.'); return; }
+      if (!currentDoctor) enterSession(dr);
+      else applyDoctorUpdate(dr);
+    }, err => {
+      console.error('Hekim kaydı okunamadı:', err);
+      forceLogout('Hesabınıza erişim kapatıldı. Laboratuvarla iletişime geçin.');
+    });
+  } catch (e) {
+    console.error('Rol okunamadı:', e);
+    document.getElementById('loading-overlay').style.display = 'none';
+    showLoginScreen();
+    showLoginError('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+  }
+}
+
+// Hekim kaydı değiştiğinde (fiyat listesi, cari görünürlüğü) formu bozmadan güncelle
+function applyDoctorUpdate(freshDr) {
+  const oldSig = JSON.stringify(currentDoctor.prices || {});
+  currentDoctor.prices = freshDr.prices || {};
+  if (oldSig !== JSON.stringify(currentDoctor.prices)) renderJobTypeSelect(true);
+  if (currentDoctor.portalBalance !== freshDr.portalBalance) {
+    currentDoctor.portalBalance = freshDr.portalBalance;
+    syncBalanceAccess();
+  }
+}
+
+// Bağlantı hiç kurulamazsa "Bağlanıyor…" ekranında sonsuza kadar beklemesin
+_loadTimeout = setTimeout(() => {
+  if (!_doctorsLoaded) showLoadError('Bağlantı beklenenden uzun sürüyor. İnternet bağlantınızı kontrol edin.');
+}, 15000);
+function showLoadError(msg) {
+  const ov = document.getElementById('loading-overlay');
+  ov.style.display = 'flex';
+  ov.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--text);text-align:center;max-width:320px;padding:0 20px">${escHtml(msg)}</div>
+    <button class="btn btn-primary" style="width:auto" onclick="location.reload()">Yeniden Dene</button>`;
+}
+
+// Çevrimdışı uyarısı — klinikte Wi-Fi koptuğunda hekim gönderimin gitmediğini bilsin
+let _wasConnected = null;
+rtdb.ref('.info/connected').on('value', snap => {
+  const connected = snap.val() === true;
+  const bar = document.getElementById('offline-bar');
+  if (bar) bar.classList.toggle('hidden', connected || _wasConnected === null);
+  if (_wasConnected === false && connected) toast('Bağlantı yeniden kuruldu', 'success');
+  if (connected) _wasConnected = true;
+  else if (_wasConnected === true) _wasConnected = false;
 });
+
+function forceLogout(msg) {
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  teardownSession();
+  if (SECURE) fbAuth.signOut().catch(() => {});
+  showLoginScreen();
+  if (msg) showLoginError(msg);
+}
 
 // ── Giriş / Oturum ───────────────────────────────────────
 function restoreSession() {
@@ -1047,7 +1289,12 @@ function restoreSession() {
   try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) {}
   if (saved && saved.id) {
     const dr = doctorsList.find(d => String(d.id) === String(saved.id));
-    if (dr) { enterSession(dr); return; }
+    // İmzası olmayan (eski sürüm ya da elle düzenlenmiş) oturumlar kabul
+    // edilmez — hekim bir kez yeniden giriş yapar.
+    if (dr && saved.sig && saved.sig === pwSignature(dr.password)) {
+      enterSession(dr); return;
+    }
+    try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
   }
   showLoginScreen();
 }
@@ -1060,7 +1307,7 @@ function showLoginScreen() {
   // Gönderdiğim İşler, Başarı ekranı) da kapatılmalı — aksi halde bir
   // sonraki kullanıcı (ya da yeniden giriş yapan aynı hekim) giriş formunun
   // altında/yanında bir önceki oturumdan kalma hasta bilgilerini görebilirdi.
-  const otherScreens = ['history-screen', 'myjobs-screen', 'success-screen'];
+  const otherScreens = ['history-screen', 'myjobs-screen', 'success-screen', 'balance-screen'];
   otherScreens.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
@@ -1078,15 +1325,20 @@ function showLoginError(msg) {
   el.style.display = 'block';
 }
 
+// Türkçe İ/ı farkları ("İsmail" → "i̇smail") girişte sorun çıkarmasın
+function normUser(v) {
+  return String(v || '').trim().normalize('NFC').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\u0307/g, '').replace(/ı/g, 'i').normalize('NFC');
+}
 function doctorLogin() {
   if (!_doctorsLoaded) { toast('Bağlantı hazırlanıyor, birazdan tekrar deneyin', 'info'); return; }
-  const u = document.getElementById('login-username').value.trim().toLowerCase();
+  const u = normUser(document.getElementById('login-username').value);
   const p = document.getElementById('login-password').value;
   document.getElementById('login-error').style.display = 'none';
 
   if (!u || !p) { showLoginError('Kullanıcı adı ve şifre zorunludur.'); return; }
+  if (SECURE) { secureDoctorLogin(u, p); return; }
 
-  const dr = doctorsList.find(d => (d.username||'').toLowerCase() === u);
+  const dr = doctorsList.find(d => normUser(d.username) === u);
   if (!dr || (dr.password||'') !== p) {
     showLoginError('Kullanıcı adı veya şifre hatalı.');
     return;
@@ -1094,30 +1346,112 @@ function doctorLogin() {
 
   const btn = document.getElementById('login-btn');
   btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ id: dr.id, name: dr.name })); } catch(e) {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ id: dr.id, name: dr.name, sig: pwSignature(dr.password) })); } catch(e) {}
   setTimeout(() => enterSession(dr), 150);
+}
+
+// ── İlk güvenli girişte zorunlu şifre değişikliği ──────────
+// Eski sistemde şifreler veritabanında açıkta durduğu için, geçişten sonra
+// her hekimden bir kez yeni şifre belirlemesi istenir.
+let _lastLoginPw = null;
+let _pwChangeOpen = false;
+function requirePasswordChange(user, kind, id) {
+  _pwChangeOpen = true;
+  return new Promise(res => {
+    const resolve = v => { _pwChangeOpen = false; res(v); };
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-overlay';
+    wrap.id = 'pw-change-modal';
+    wrap.innerHTML = `<div class="modal-box" style="max-width:420px">
+      <div class="modal-header"><h3>Yeni şifre belirleyin</h3></div>
+      <div class="modal-body">
+        <p class="section-note" style="margin:0 0 14px">Güvenliğiniz için sistem yenilendi. Devam etmeden önce en az 6 karakterlik yeni bir şifre belirleyin. Kullanıcı adınız değişmez.</p>
+        <div class="field" id="pwc-cur-wrap" ${_lastLoginPw ? 'style="display:none"' : ''}><label class="f-label">Mevcut şifre</label><input type="password" id="pwc-cur" class="inp" autocomplete="current-password"></div>
+        <div class="field"><label class="f-label">Yeni şifre</label><input type="password" id="pwc-new" class="inp" autocomplete="new-password"></div>
+        <div class="field"><label class="f-label">Yeni şifre (tekrar)</label><input type="password" id="pwc-new2" class="inp" autocomplete="new-password"></div>
+        <div class="login-error" id="pwc-err"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline" id="pwc-cancel">Çıkış</button><button class="btn btn-primary" style="width:auto" id="pwc-ok">Kaydet ve Devam Et</button></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const err = m => { const e = document.getElementById('pwc-err'); e.textContent = m; e.style.display = 'block'; };
+    document.getElementById('pwc-cancel').onclick = async () => { wrap.remove(); await fbAuth.signOut(); resolve(false); };
+    document.getElementById('pwc-ok').onclick = async () => {
+      const cur = _lastLoginPw || document.getElementById('pwc-cur').value;
+      const nw = document.getElementById('pwc-new').value;
+      if (nw.length < 6) return err('Yeni şifre en az 6 karakter olmalı.');
+      if (nw !== document.getElementById('pwc-new2').value) return err('Yeni şifreler eşleşmiyor.');
+      if (nw === cur) return err('Yeni şifre eskisiyle aynı olamaz.');
+      const btn = document.getElementById('pwc-ok'); btn.disabled = true;
+      try {
+        // Taze oturum (Firebase şifre değişikliği için yakın zamanda giriş ister)
+        const cred = await fbAuth.signInWithEmailAndPassword(user.email, authPw(cur));
+        await cred.user.updatePassword(authPw(nw));
+        await rtdb.ref(`secrets/${WORKSPACE}/${kind}/${id}`).update({ password: nw, updatedAt: new Date().toISOString() });
+        await rtdb.ref(`roles/${cred.user.uid}/mustChange`).remove();
+        _lastLoginPw = null;
+        wrap.remove();
+        toast('Şifreniz güncellendi', 'success');
+        resolve(true);
+      } catch (e) {
+        btn.disabled = false;
+        err(e && (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password') ? 'Mevcut şifre hatalı.' : 'Kaydedilemedi: ' + (e.message || e.code));
+        if (e && e.code === 'auth/invalid-credential') { _lastLoginPw = null; document.getElementById('pwc-cur-wrap').style.display = ''; }
+      }
+    };
+  });
+}
+
+async function secureDoctorLogin(u, p) {
+  if (_authBusy) return;
+  _authBusy = true;
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
+  const fail = msg => { showLoginError(msg); btn.disabled = false; btn.innerHTML = 'Giriş Yap'; _authBusy = false; };
+  try {
+    const idSnap = await rtdb.ref(`${dbRoot}/loginIndex/d/${loginKey(u)}`).once('value');
+    const drId = idSnap.val();
+    if (drId === null || drId === undefined) { fail('Kullanıcı adı veya şifre hatalı.'); return; }
+    _lastLoginPw = p;
+    await fbAuth.signInWithEmailAndPassword(authEmail('d', drId), authPw(p));
+    _authBusy = false; // devamını onAuthStateChanged → loadSecureDoctor yapar
+  } catch (err) {
+    const code = err && err.code || '';
+    if (code === 'auth/too-many-requests') fail('Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.');
+    else if (code === 'auth/network-request-failed') fail('İnternet bağlantısı yok.');
+    else if (code === 'auth/user-disabled') fail('Hesabınız devre dışı bırakılmış. Laboratuvarla iletişime geçin.');
+    else fail('Kullanıcı adı veya şifre hatalı.');
+  }
 }
 
 function enterSession(dr) {
   currentDoctor = {
     id: dr.id,
     name: (dr.name||'').toLocaleUpperCase('tr-TR'),
-    prices: dr.prices || {}
+    rawName: dr.name || '',
+    prices: dr.prices || {},
+    pwSig: pwSignature(dr.password),
+    portalBalance: dr.portalBalance
   };
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
   document.getElementById('form-screen').classList.remove('hidden');
   document.getElementById('header-session').classList.remove('hidden');
   document.getElementById('session-doctor-name').textContent = currentDoctor.name;
+  setActiveNav('h-newjob-btn');
   document.getElementById('login-username').value = '';
   document.getElementById('login-password').value = '';
   const btn = document.getElementById('login-btn');
   if (btn) { btn.disabled = false; btn.innerHTML = 'Giriş Yap'; }
   renderJobTypeSelect();
+  document.getElementById('hp-dateout').min = localDateStr();
+  startSettingsListener();
+  restoreDraft();
   loadDoctorHistory(currentDoctor.id);
   startMySubmissionsListener();
   startMyJobsStatusListener();
   startChatDataListener();
+  syncBalanceAccess();
   updateSummary();
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -1126,23 +1460,30 @@ function enterSession(dr) {
 // Hekim tek bir iş türü seçer; birden fazla kalem (iş türü/adet) ekleme
 // yetkisi bilinçli olarak sadece admin/laboratuvar tarafındaki Sipariş
 // Formu'nda bırakıldı — hekim burada sadece talebini iletir.
-function renderJobTypeSelect() {
-  const sel = document.getElementById('hp-jobtype');
+function renderJobTypeSelect(keepValue) {
   const note = document.getElementById('jobtype-note');
+  const wrap = document.getElementById('jobtype-field-wrap');
+  const prev = keepValue ? getJobTypeValue() : '';
   const prices = currentDoctor && currentDoctor.prices
-    ? (Array.isArray(currentDoctor.prices) ? currentDoctor.prices : Object.values(currentDoctor.prices))
+    ? (Array.isArray(currentDoctor.prices) ? currentDoctor.prices : Object.values(currentDoctor.prices)).filter(p => p && p.name)
     : [];
 
+  // Alan her seferinde baştan kurulur: önceki sürümde fiyat listesi olmayan
+  // bir hekimden sonra giriş yapan hekimde liste kalıcı olarak metin kutusuna
+  // dönüşüp kalıyordu.
   if (prices.length) {
     note.textContent = 'Size atanmış iş listesinden seçiniz.';
-    sel.innerHTML = '<option value="">— Seçiniz —</option>' +
-      prices.map(p => `<option value="${escHtml(p.name)}">${escHtml((p.name||'').toLocaleUpperCase('tr-TR'))}</option>`).join('');
+    const names = prices.map(p => p.name);
+    const extra = prev && !names.includes(prev) ? `<option value="${escHtml(prev)}">${escHtml(prev.toLocaleUpperCase('tr-TR'))}</option>` : '';
+    wrap.innerHTML = `<select id="hp-jobtype" class="inp" onchange="updateSummary();saveDraft()">
+      <option value="">— Seçiniz —</option>${extra}
+      ${prices.map(p => `<option value="${escHtml(p.name)}">${escHtml((p.name||'').toLocaleUpperCase('tr-TR'))}</option>`).join('')}
+    </select>`;
   } else {
-    // Hekime henüz bir iş listesi atanmamışsa serbest metin girişine izin ver
     note.textContent = 'Size henüz atanmış bir iş listesi yok — iş türünü yazınız.';
-    const wrap = document.getElementById('jobtype-field-wrap');
-    wrap.innerHTML = `<input type="text" id="hp-jobtype" class="inp" placeholder="Örn. Zirkonya Kron" oninput="updateSummary()">`;
+    wrap.innerHTML = `<input type="text" id="hp-jobtype" class="inp" placeholder="Örn. Zirkonya Kron" oninput="updateSummary();saveDraft()">`;
   }
+  if (prev) document.getElementById('hp-jobtype').value = prev;
 }
 function getJobTypeValue() {
   const el = document.getElementById('hp-jobtype');
@@ -1152,14 +1493,33 @@ function getJobTypeValue() {
 function doctorLogout() {
   if (!confirm('Oturumu kapatmak istediğinize emin misiniz?')) return;
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  teardownSession();
+  if (SECURE) fbAuth.signOut().catch(() => {});
+  showLoginScreen();
+}
+
+// Oturumla ilgili tüm dinleyicileri kapatır ve formu temizler (taslak da
+// silinir — ortak kullanılan klinik bilgisayarında bir sonraki kişi
+// önceki hekimin hasta bilgilerini görmesin).
+function teardownSession() {
+  if (currentDoctor) clearDraft();
+  if (_doctorRef) { _doctorRef.off(); _doctorRef = null; }
+  stopSettingsListener();
   stopMySubmissionsListener();
   stopMyJobsStatusListener();
   stopJobChatListener();
   stopChatDataListener();
+  stopBalanceListeners();
+  document.getElementById('h-balance-btn').classList.add('hidden');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('job-chat-modal').classList.add('hidden');
+  _activeJobChatId = null;
+  // Önceki hekimin hasta adlarını içeren her şeyi temizle
+  ['chat-notif-stack','hist-list-container','myjobs-list-container','hp-history-list','hist-detail-body','chat-messages','success-summary','bal-cards','bal-list']
+    .forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+  _lastSubmittedRecord = null;
   currentDoctor = null;
   resetFormForNewJob(true);
-  showLoginScreen();
 }
 
 // ── Diş şeması ───────────────────────────────────────────
@@ -1298,7 +1658,19 @@ function storageErrorMessage(err) {
 }
 
 async function onFilesPicked(fileListObj) {
-  const files = Array.from(fileListObj);
+  let files = Array.from(fileListObj || []);
+  if (!files.length) return;
+  const tooBig = files.filter(f => f.size > MAX_UPLOAD_BYTES);
+  if (tooBig.length) {
+    toast(`${tooBig.map(f => f.name).join(', ')} çok büyük (en fazla ${fmtSize(MAX_UPLOAD_BYTES)}). ZIP ile sıkıştırıp tekrar deneyin.`, 'error');
+    files = files.filter(f => f.size <= MAX_UPLOAD_BYTES);
+  }
+  const empties = files.filter(f => f.size === 0);
+  if (empties.length) { toast(`Boş dosya atlandı: ${empties.map(f => f.name).join(', ')}`, 'error'); files = files.filter(f => f.size > 0); }
+  // Aynı dosya iki kez seçildiyse tekrar yükleme
+  const dup = files.filter(f => uploadedFiles.some(u => !u.error && u.name === f.name && u.size === f.size));
+  if (dup.length) { toast(`Zaten eklenmiş: ${dup.map(f => f.name).join(', ')}`, 'info'); files = files.filter(f => !dup.includes(f)); }
+  if (!files.length) { document.getElementById('hp-file-input').value = ''; return; }
   const subId = ensureSubmissionId();
 
   const ok = await waitForStorageAuth();
@@ -1314,31 +1686,35 @@ async function onFilesPicked(fileListObj) {
     renderFileList();
 
     const path = `doctorScans/${WORKSPACE}/${subId}/${Date.now()}_${file.name}`;
-    const ref = storage.ref(path);
+    const ref = storage.ref(userStoragePath(path));
     const task = ref.put(file);
+    entry.task = task;
     _pendingUploads++;
     updateSubmitState();
 
     task.on('state_changed',
       snap => {
-        entry.progress = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+        if (entry.canceled) return;
+        entry.progress = snap.totalBytes ? Math.round((snap.bytesTransferred / snap.totalBytes) * 100) : 0;
         renderFileList();
       },
       err => {
+        if (entry.canceled) return; // hekim kendisi kaldırdı — sayaç removeFile'da düşüldü
         console.error('Dosya yükleme hatası:', err);
         entry.uploading = false; entry.error = true; entry.errMsg = storageErrorMessage(err);
-        _pendingUploads--;
+        _pendingUploads = Math.max(0, _pendingUploads - 1);
         renderFileList(); updateSubmitState();
         toast(`"${file.name}" yüklenemedi — ${entry.errMsg}`, 'error');
       },
       async () => {
+        if (entry.canceled) return;
         try {
           entry.url = await task.snapshot.ref.getDownloadURL();
           entry.uploading = false;
         } catch(e) {
-          entry.error = true; entry.uploading = false;
+          entry.error = true; entry.uploading = false; entry.errMsg = 'Dosya bağlantısı alınamadı';
         }
-        _pendingUploads--;
+        _pendingUploads = Math.max(0, _pendingUploads - 1);
         renderFileList(); updateSubmitState(); updateSummary();
       }
     );
@@ -1347,6 +1723,17 @@ async function onFilesPicked(fileListObj) {
 }
 
 function removeFile(idx) {
+  const f = uploadedFiles[idx];
+  if (!f) return;
+  if (f.uploading) {
+    // Yükleme sürerken kaldırıldıysa yüklemeyi gerçekten durdur
+    f.canceled = true;
+    try { f.task && f.task.cancel(); } catch(e) {}
+    _pendingUploads = Math.max(0, _pendingUploads - 1);
+  } else if (f.url) {
+    // Henüz gönderilmemiş bir taslağa aitti — depoda boşuna yer kaplamasın
+    try { storage.refFromURL(f.url).delete().catch(() => {}); } catch(e) {}
+  }
   uploadedFiles.splice(idx, 1);
   renderFileList();
   updateSubmitState();
@@ -1358,7 +1745,8 @@ function renderFileList() {
   if (!uploadedFiles.length) { el.innerHTML = ''; return; }
   el.innerHTML = uploadedFiles.map((f, i) => {
     const statusClass = f.error ? 'error' : (f.uploading ? '' : 'done');
-    const icon = '';
+    const ext = (f.name.split('.').pop() || '').toUpperCase().slice(0, 4);
+    const icon = f.error ? '!' : (f.uploading ? `${f.progress||0}%` : ext);
     return `<div class="file-item ${statusClass}">
       <span class="fi-icon">${icon}</span>
       <div style="flex:1;min-width:0">
@@ -1419,6 +1807,11 @@ function startAutoSendCountdown() {
   if (cancelBtn) cancelBtn.classList.remove('hidden');
   const tick = () => {
     if (!btn) return;
+    // Hekim başka bir ekrana geçtiyse ya da sekme arka plandaysa gönderme
+    if (document.getElementById('form-screen').classList.contains('hidden') || document.visibilityState === 'hidden') {
+      cancelAutoSendCountdown();
+      return;
+    }
     btn.innerHTML = `Laboratuvara Gönder <span style="opacity:.75;font-weight:600">(${secondsLeft} sn sonra otomatik)</span>`;
     if (secondsLeft <= 0) {
       cancelAutoSendCountdown();
@@ -1493,7 +1886,106 @@ function updateSummary() {
       if (card) card.classList.toggle('missing', !it.value);
     });
   }
+  saveDraft();
 }
+
+// ═══════════════════════════════════════════════════════
+//  TASLAK — form her değiştiğinde bu cihaza kaydedilir. Telefonda dosya
+//  seçerken/kamera açılırken tarayıcı sayfayı yeniden yüklerse ya da sekme
+//  yanlışlıkla kapanırsa hekim yazdıklarını kaybetmez.
+// ═══════════════════════════════════════════════════════
+let _draftRestoring = false;
+function draftKey() { return currentDoctor ? 'hp_draft_' + currentDoctor.id : null; }
+function saveDraft() {
+  const key = draftKey();
+  if (!key || _draftRestoring) return;
+  const draft = {
+    patient: document.getElementById('hp-patient').value,
+    jobType: getJobTypeValue(),
+    teeth: Array.from(selectedTeeth),
+    color: selectedColor,
+    colorCustom: document.getElementById('hp-color-custom').value,
+    designSource,
+    files: getUploadedFileRecords(),
+    dateout: document.getElementById('hp-dateout').value,
+    notes: document.getElementById('hp-notes').value,
+    implantBrand: document.getElementById('hp-implant-brand').value,
+    subId: _pendingSubmissionId,
+    savedAt: Date.now()
+  };
+  const empty = !draft.patient && !draft.jobType && !draft.teeth.length && !draft.color && !draft.colorCustom &&
+    !draft.files.length && !draft.dateout && !draft.notes && !draft.implantBrand;
+  try {
+    if (empty) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(draft));
+  } catch(e) {}
+}
+function clearDraft() {
+  const key = draftKey();
+  if (key) { try { localStorage.removeItem(key); } catch(e) {} }
+}
+function restoreDraft() {
+  const key = draftKey();
+  if (!key) return;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(key) || 'null'); } catch(e) {}
+  if (!d) return;
+  // 14 günden eski taslaklar artık anlamlı değil
+  if (d.savedAt && Date.now() - d.savedAt > 14 * 864e5) { clearDraft(); return; }
+  fillFormFromData(d);
+  if (d.subId) _pendingSubmissionId = d.subId;
+  if (Array.isArray(d.files)) {
+    uploadedFiles = d.files.filter(f => f && f.url).map(f => ({ name: f.name, size: f.size || 0, url: f.url, uploading: false, error: false, progress: 100 }));
+    renderFileList();
+  }
+  updateSummary();
+  toast('Yarım kalan siparişiniz geri yüklendi', 'info');
+}
+// Formu bir veri nesnesinden doldurur — taslak geri yükleme ve
+// "Benzerini Yeni İş Olarak Gönder" tarafından kullanılır.
+function fillFormFromData(d) {
+  _draftRestoring = true;
+  try {
+    document.getElementById('hp-patient').value = d.patient || '';
+    const jt = document.getElementById('hp-jobtype');
+    if (d.jobType) {
+      if (jt.tagName === 'SELECT' && ![...jt.options].some(o => o.value === d.jobType)) {
+        const opt = document.createElement('option');
+        opt.value = d.jobType; opt.textContent = d.jobType.toLocaleUpperCase('tr-TR');
+        jt.appendChild(opt);
+      }
+      jt.value = d.jobType;
+    }
+    selectedTeeth = new Set((d.teeth || []).map(Number).filter(Boolean));
+    document.querySelectorAll('.tooth-btn').forEach(b => b.classList.toggle('selected', selectedTeeth.has(Number(b.dataset.tooth))));
+    refreshTeethDisplay(); syncJawButtons();
+    const isChip = d.color && TOOTH_COLORS.includes(d.color);
+    selectedColor = isChip ? d.color : '';
+    document.getElementById('hp-color-custom').value = d.colorCustom || (!isChip && d.color ? d.color : '');
+    document.querySelectorAll('.color-chip').forEach(el => el.classList.toggle('selected', el.dataset.color === selectedColor));
+    setDesignSource(d.designSource === 'doctor' ? 'doctor' : 'lab');
+    document.getElementById('hp-dateout').value = d.dateout && d.dateout >= localDateStr() ? d.dateout : '';
+    document.getElementById('hp-notes').value = d.notes || '';
+    document.getElementById('hp-implant-brand').value = d.implantBrand || '';
+    syncDateChips();
+  } finally {
+    _draftRestoring = false;
+  }
+}
+
+// Formda herhangi bir değişiklik: taslağı kaydet, ve otomatik gönderim geri
+// sayımı sürüyorsa DURDUR — hekim not yazarken iş yarım gitmesin.
+['input','change','click'].forEach(evt => {
+  document.addEventListener(evt, e => {
+    const col = e.target.closest && e.target.closest('#form-screen .form-col');
+    if (!col) return;
+    if (evt !== 'click') saveDraft();
+    if (_autoSendInterval) {
+      cancelAutoSendCountdown();
+      toast('Formu düzenlediğiniz için otomatik gönderim durduruldu — hazır olunca "Laboratuvara Gönder"e basın', 'info');
+    }
+  }, true);
+});
 
 // ── Gönder ───────────────────────────────────────────────
 function submitDoctorJob() {
@@ -1524,6 +2016,7 @@ function submitDoctorJob() {
   if (!color) missing.push('Diş Rengi');
   if (!files.length) missing.push('Tarama Dosyası');
   if (!dateout) missing.push('Teslim Tarihi');
+  else if (dateout < localDateStr()) missing.push('Teslim Tarihi (geçmiş bir tarih seçilmiş)');
 
   if (missing.length) {
     toast(`Eksik alanlar: ${missing.join(', ')}`, 'error');
@@ -1562,25 +2055,69 @@ function submitDoctorJob() {
   const btn = document.getElementById('hp-submit-btn');
   btn.disabled = true; btn.innerHTML = '⏳ Gönderiliyor…';
 
+  // Bağlantı yoksa Firebase yazmayı kuyruğa alır ama "tamamlandı" demez;
+  // hekim boş yere beklemesin diye bilgilendiriyoruz.
+  const offlineTimer = setTimeout(() => {
+    btn.innerHTML = '⏳ Bağlantı bekleniyor… (sayfayı kapatmayın)';
+  }, 6000);
   rtdb.ref(`${dbRoot}/doctorSubmissions/${id}`).set(record)
     .then(() => {
+      clearTimeout(offlineTimer);
       try {
         const key = 'hp_history_' + drId;
         const hist = JSON.parse(localStorage.getItem(key) || '[]');
         hist.unshift(id);
         localStorage.setItem(key, JSON.stringify(hist.slice(0, 30)));
       } catch(e) {}
-      showSuccessScreen();
+      _lastSubmittedRecord = record;
+      // Formu HEMEN temizle: önceki sürümde başarı ekranından başka bir
+      // ekrana geçip forma dönen hekim aynı kayıt numarasıyla eski formu
+      // görüyor, tekrar gönderdiğinde önceki talebin ÜZERİNE yazıyordu.
+      clearDraft();
+      resetFormForNewJob(true);
+      showSuccessScreen(record);
     })
     .catch(e => {
+      clearTimeout(offlineTimer);
       console.error(e);
       toast('Gönderim hatası: ' + e.message, 'error');
       btn.disabled = false; btn.innerHTML = 'Laboratuvara Gönder';
     });
 }
 
-function showSuccessScreen() {
+let _lastSubmittedRecord = null;
+function repeatLastSubmission() {
+  if (_lastSubmittedRecord) startSimilarOrder(_lastSubmittedRecord);
+  else resetFormForNewJob();
+}
+// Önceki bir talebi şablon olarak kullanıp yeni sipariş formunu doldurur.
+// Hasta adı, dosyalar ve teslim tarihi bilinçli olarak boş bırakılır.
+function startSimilarOrder(sub) {
+  resetFormForNewJob();
+  closeHistDetailModal();
+  fillFormFromData({
+    patient: '', jobType: sub.jobType || (Array.isArray(sub.jobTypes) && sub.jobTypes[0] ? sub.jobTypes[0].type : ''),
+    teeth: sub.teeth || [], color: sub.color || '', designSource: sub.designSource,
+    notes: sub.notes || '', implantBrand: sub.implantBrand || '', dateout: ''
+  });
+  updateSummary();
+  toast('Önceki sipariş bilgileri dolduruldu — hasta adını, dosyaları ve teslim tarihini girin', 'info');
+  setTimeout(() => document.getElementById('hp-patient').focus(), 300);
+}
+function showSuccessScreen(rec) {
   document.getElementById('form-screen').classList.add('hidden');
+  document.getElementById('history-screen').classList.add('hidden');
+  document.getElementById('myjobs-screen').classList.add('hidden');
+  document.getElementById('balance-screen').classList.add('hidden');
+  const sumEl = document.getElementById('success-summary');
+  if (sumEl && rec) {
+    sumEl.innerHTML = `<div><span>Hasta</span><b>${escHtml(rec.patient)}</b></div>
+      <div><span>İş</span><b>${escHtml(rec.jobType)}</b></div>
+      <div><span>Dişler</span><b>${escHtml(rec.teeth.join(', '))}</b></div>
+      <div><span>Renk</span><b>${escHtml(rec.color)}</b></div>
+      <div><span>Teslim</span><b>${escHtml(fmtDateShort(rec.dateout))}</b></div>
+      <div><span>Dosya</span><b>${rec.files.length} adet</b></div>`;
+  }
   document.getElementById('success-screen').classList.remove('hidden');
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -1593,12 +2130,15 @@ function resetFormForNewJob(skipShowForm) {
   document.getElementById('hp-implant-brand').value = '';
   document.getElementById('hp-color-custom').value = '';
   document.getElementById('hp-dateout').value = '';
-  document.getElementById('hp-dateout').min = new Date().toISOString().slice(0,10);
+  document.getElementById('hp-dateout').min = localDateStr();
+  syncDateChips();
   renderJobTypeSelect();
   selectedColor = '';
   document.querySelectorAll('.color-chip.selected').forEach(el => el.classList.remove('selected'));
   clearTeethSelection();
+  uploadedFiles.forEach(f => { if (f.task && f.uploading) { f.canceled = true; try { f.task.cancel(); } catch(e) {} } });
   uploadedFiles = [];
+  _pendingUploads = 0;
   renderFileList();
   setDesignSource('lab');
   _pendingSubmissionId = null;
@@ -1630,10 +2170,18 @@ let _myJobsRef = null, _myPendingRef2 = null;
 
 function startMyJobsStatusListener() {
   if (_myJobsRef || !currentDoctor) return;
-  _myJobsRef = rtdb.ref(dbRoot + '/jobs');
-  _myJobsRef.on('value', snap => { _allJobsCache = snap.val() || {}; refreshVisibleHistoryStatuses(); });
-  _myPendingRef2 = rtdb.ref(dbRoot + '/pendingJobs');
-  _myPendingRef2.on('value', snap => { _allPendingCache = snap.val() || {}; refreshVisibleHistoryStatuses(); });
+  // Sadece BU hekime ait kayıtlar sorgulanır (orderByChild/equalTo). Önceki
+  // sürüm laboratuvarın TÜM işlerini (diğer hekimlerin hastaları ve fiyatları
+  // dahil) telefona indiriyor, herhangi bir işte yapılan her değişiklikte
+  // hepsini yeniden indiriyordu. Not: tam verim için Firebase kurallarına
+  // jobs/pendingJobs/doctorSubmissions altında ".indexOn": ["drId"] eklenmeli.
+  const drId = currentDoctor.id;
+  _myJobsRef = rtdb.ref(dbRoot + '/jobs').orderByChild('drId').equalTo(drId);
+  _myJobsRef.on('value', snap => { _allJobsCache = snap.val() || {}; refreshVisibleHistoryStatuses(); syncChatThreadListeners(); },
+    err => console.error('İşler okunamadı:', err));
+  _myPendingRef2 = rtdb.ref(dbRoot + '/pendingJobs').orderByChild('drId').equalTo(drId);
+  _myPendingRef2.on('value', snap => { _allPendingCache = snap.val() || {}; refreshVisibleHistoryStatuses(); },
+    err => console.error('Onay bekleyen işler okunamadı:', err));
 }
 function stopMyJobsStatusListener() {
   if (_myJobsRef) { _myJobsRef.off(); _myJobsRef = null; }
@@ -1641,6 +2189,7 @@ function stopMyJobsStatusListener() {
   _allJobsCache = {}; _allPendingCache = {};
 }
 function refreshVisibleHistoryStatuses() {
+  if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance();
   if (document.getElementById('history-screen') && !document.getElementById('history-screen').classList.contains('hidden')) {
     renderHistoryList();
   }
@@ -1658,43 +2207,73 @@ function refreshVisibleHistoryStatuses() {
 //  mesaj id'leri" haritası kullanılır — bu hem daha az kaynak tüketir hem
 //  de senkronizasyon hatalarına kapalıdır.
 // ═══════════════════════════════════════════════════════
-let _chatDataRef = null;
-let _chatSeenMsgIds = {};  // threadId -> Set(msgId)
-let _chatFirstLoad = true; // ilk yüklemede geçmiş mesajlar için bildirim gösterme
+// Her iş sohbeti için SADECE son mesajı dinleyen hafif bir dinleyici açılır
+// (önceki sürüm laboratuvarın TÜM sohbetlerini — diğer hekimlerinkiler dahil —
+// her mesajda baştan indiriyordu). Okunmamış mesaj takibi için her sohbette
+// en son görülen mesaj zamanı bu cihazda saklanır.
+let _chatThreadRefs = {};     // threadId -> ref
+let _chatLastMsg = {};        // threadId -> son mesaj
+let _chatListenStart = 0;
+
+function chatSeenKey() { return currentDoctor ? 'hp_chat_seen_' + currentDoctor.id : null; }
+function getChatSeenMap() {
+  try { return JSON.parse(localStorage.getItem(chatSeenKey()) || '{}'); } catch(e) { return {}; }
+}
+function markChatSeen(threadId) {
+  const key = chatSeenKey(); if (!key) return;
+  const map = getChatSeenMap();
+  const last = _chatLastMsg[threadId];
+  map[threadId] = last && last.timestamp ? last.timestamp : new Date().toISOString();
+  try { localStorage.setItem(key, JSON.stringify(map)); } catch(e) {}
+  updateUnreadBadges();
+}
+function isThreadUnread(threadId) {
+  const last = _chatLastMsg[threadId];
+  if (!last || last.senderRole === 'doctor' || !last.timestamp) return false;
+  const seen = getChatSeenMap()[threadId];
+  return !seen || last.timestamp > seen;
+}
+function unreadChatCount() {
+  return Object.keys(_chatLastMsg).filter(isThreadUnread).length;
+}
+function updateUnreadBadges() {
+  const n = unreadChatCount();
+  const b = document.getElementById('h-myjobs-badge');
+  if (b) { b.textContent = n; b.classList.toggle('hidden', !n); }
+  if (!document.getElementById('myjobs-screen').classList.contains('hidden')) renderMyJobsList();
+}
 
 function startChatDataListener() {
-  if (_chatDataRef || !currentDoctor) return;
-  _chatDataRef = rtdb.ref(dbRoot + '/chats');
-  _chatDataRef.on('value', snap => {
-    const newChats = snap.val() || {};
-    const myJobIds = new Set(
-      Object.values(_allJobsCache).filter(j => j.drId === currentDoctor.id && !j.deleted).map(j => j.id)
-    );
-
-    Object.keys(newChats).forEach(tid => {
-      if (!tid.startsWith('job_')) return; // bu hekime ait iş sohbeti değil
-      const jobId = parseInt(tid.slice(4));
-      if (!myJobIds.has(jobId)) return;     // bu iş bu hekime ait değil
-
-      const msgs = newChats[tid].messages ? Object.values(newChats[tid].messages) : [];
-      const seenSet = _chatSeenMsgIds[tid] || (_chatSeenMsgIds[tid] = new Set());
-      msgs.forEach(m => {
-        if (!seenSet.has(m.id)) {
-          const isChatOpen = _activeJobChatId === tid;
-          if (!_chatFirstLoad && m.senderRole !== 'doctor' && !isChatOpen) {
-            showChatNotification(jobId, m);
-          }
-          seenSet.add(m.id);
-        }
-      });
-    });
-    _chatFirstLoad = false;
+  _chatListenStart = Date.now();
+  syncChatThreadListeners();
+}
+function syncChatThreadListeners() {
+  if (!currentDoctor || !_chatListenStart) return;
+  const wanted = new Set(Object.values(_allJobsCache).filter(j => j && j.drId === currentDoctor.id && !j.deleted && !j.isCarryForward).map(j => 'job_' + j.id));
+  Object.keys(_chatThreadRefs).forEach(tid => {
+    if (!wanted.has(tid)) { _chatThreadRefs[tid].off(); delete _chatThreadRefs[tid]; delete _chatLastMsg[tid]; }
   });
+  wanted.forEach(tid => {
+    if (_chatThreadRefs[tid]) return;
+    const ref = rtdb.ref(`${dbRoot}/chats/${tid}/messages`).orderByKey().limitToLast(1);
+    _chatThreadRefs[tid] = ref;
+    ref.on('child_added', snap => {
+      const m = snap.val();
+      if (!m) return;
+      _chatLastMsg[tid] = m;
+      const isNew = m.timestamp && Date.parse(m.timestamp) > _chatListenStart - 5000;
+      const isChatOpen = _activeJobChatId === tid;
+      if (isChatOpen) markChatSeen(tid);
+      else if (isNew && m.senderRole !== 'doctor' && isThreadUnread(tid)) showChatNotification(parseInt(tid.slice(4)), m);
+      updateUnreadBadges();
+    });
+  });
+  updateUnreadBadges();
 }
 function stopChatDataListener() {
-  if (_chatDataRef) { _chatDataRef.off(); _chatDataRef = null; }
-  _chatSeenMsgIds = {};
-  _chatFirstLoad = true;
+  Object.values(_chatThreadRefs).forEach(r => r.off());
+  _chatThreadRefs = {}; _chatLastMsg = {}; _chatListenStart = 0;
+  const b = document.getElementById('h-myjobs-badge'); if (b) b.classList.add('hidden');
 }
 
 // Sağ altta, elle kapatılana ya da tıklanana kadar KAPANMAYAN yeni mesaj bildirimi
@@ -1707,8 +2286,11 @@ function showChatNotification(jobId, msg) {
   const jobLabel = job ? `${job.patient||'—'} — ${job.type||''}`.trim() : 'İş';
   fireNativeAlert(`Yeni Mesaj — ${chatRoleLabel(msg.senderRole)}`, `${jobLabel}${preview ? ': ' + preview : ''}`, 'chat-' + jobId);
 
+  const tid = 'job_' + jobId;
+  document.querySelectorAll(`.chat-notif[data-tid="${tid}"]`).forEach(n => n.remove()); // aynı iş için tek bildirim
   const div = document.createElement('div');
   div.className = 'chat-notif';
+  div.dataset.tid = tid;
   div.innerHTML = `
     <div class="cnf-icon">${roleIcon}</div>
     <div class="cnf-body">
@@ -1720,7 +2302,7 @@ function showChatNotification(jobId, msg) {
   `;
   div.onclick = () => {
     div.remove();
-    openJobChatModal(jobId, jobLabel, job && job.techName ? 'Bu işin teknisyeni atandı' : '');
+    openJobChatModal(jobId);
   };
   stack.appendChild(div);
   requestAnimationFrame(() => div.classList.add('show'));
@@ -1762,7 +2344,7 @@ function renderMyJobsList() {
   const el = document.getElementById('myjobs-list-container');
   if (!el || !currentDoctor) return;
 
-  const myJobs = Object.values(_allJobsCache).filter(j => j.drId === currentDoctor.id && !j.deleted);
+  const myJobs = Object.values(_allJobsCache).filter(j => j.drId === currentDoctor.id && !j.deleted && !j.isCarryForward);
   const pending = Object.values(_allPendingCache).filter(p => p.drId === currentDoctor.id)
     .sort((a,b) => (b.submittedAt||'').localeCompare(a.submittedAt||''));
   const ongoing = myJobs.filter(j => j.status !== 'Tamamlandı').sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
@@ -1812,10 +2394,12 @@ function renderMyJobsList() {
   let h = `<div class="hist-table-wrap"><table class="hist-table">
     <thead><tr><th>Hasta</th><th>İş</th><th>Teslim</th><th>${colLabel}</th><th></th></tr></thead><tbody>`;
   list.forEach(j => {
-    const overdue = myJobsTab === 'ongoing' && j.dateout && j.dateout < new Date().toISOString().slice(0,10);
+    const overdue = myJobsTab === 'ongoing' && j.dateout && j.dateout < localDateStr();
     let statusCell;
     if (myJobsTab === 'pending') {
-      statusCell = `<span class="hist-row-badge seen">Onay Bekliyor</span>`;
+      statusCell = j.status === 'Reddedildi'
+        ? `<span class="hist-row-badge rejected" title="${escHtml(j.rejectReason||'')}">Reddedildi</span>`
+        : `<span class="hist-row-badge seen">Onay Bekliyor</span>`;
     } else if (myJobsTab === 'ongoing') {
       const info = JOB_STATUS_TR[j.status] || { icon:'' };
       statusCell = `<span class="hist-row-badge seen">${info.icon} ${escHtml(j.status||'—')}</span>`;
@@ -1823,27 +2407,49 @@ function renderMyJobsList() {
       const dt = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
       statusCell = `<span class="hist-row-badge done">${dt}</span>`;
     }
-    const chatTitle = `${(j.patient||'—')} — ${(j.type||'')}`.trim();
-    const chatSub = j.techName ? 'Bu işin teknisyeni atandı' : 'Bu iş hakkında laboratuvarla yazışın';
     const detailId = j.sourceDoctorSubmissionId || null;
+    const unread = showChatCol && isThreadUnread('job_' + j.id);
     h += `<tr>
       <td data-label="Hasta"><strong>${escHtml(j.patient||'—')}</strong></td>
       <td data-label="İş">${escHtml(j.type||'—')}</td>
       <td data-label="Teslim" style="${overdue?'color:var(--danger);font-weight:700':''}">${j.dateout ? fmtDateShort(j.dateout) : '—'}</td>
       <td data-label="${colLabel}">${statusCell}</td>
       <td data-label="" style="white-space:nowrap">
-        ${detailId ? `<button class="btn btn-outline btn-sm" title="Gönderdiğim talebin detayını gör (diş, renk, dosya, not)" onclick="openHistDetail(${detailId})">Detay</button>` : ''}
-        ${showChatCol ? `<button class="btn btn-outline btn-sm" onclick="openJobChatModal(${j.id}, '${escHtml(chatTitle).replace(/'/g,"\\'")}', '${escHtml(chatSub).replace(/'/g,"\\'")}')">Sohbet</button>` : ''}
+        ${detailId ? `<button class="btn btn-outline btn-sm" title="Gönderdiğim talebin detayını gör (diş, renk, dosya, not)" onclick="openHistDetail(${Number(detailId)})">Detay</button>` : ''}
+        ${showChatCol ? `<button class="btn btn-outline btn-sm ${unread ? 'has-unread' : ''}" onclick="openJobChatModal(${Number(j.id)})">${unread ? '● Yeni Mesaj' : 'Sohbet'}</button>` : ''}
       </td>
     </tr>`;
   });
   el.innerHTML = h + '</tbody></table></div>';
 }
 
+const TR_DAYS = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+function setDateIn(days) {
+  const el = document.getElementById('hp-dateout');
+  el.value = addDaysStr(days);
+  syncDateChips();
+  updateSummary();
+}
+function syncDateChips() {
+  const v = document.getElementById('hp-dateout').value;
+  document.querySelectorAll('#hp-date-chips .date-chip').forEach(c => c.classList.toggle('active', v && addDaysStr(+c.dataset.days) === v));
+  const hint = document.getElementById('hp-date-hint');
+  if (!hint) return;
+  if (!v) { hint.textContent = ''; return; }
+  const [y,m,d] = v.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  const diff = Math.round((dt - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 864e5);
+  let txt = `${TR_DAYS[dt.getDay()]}, ${fmtDateShort(v)}`;
+  txt += diff === 0 ? ' · bugün' : diff === 1 ? ' · yarın' : diff > 1 ? ` · ${diff} gün sonra` : ' · geçmiş tarih';
+  if (dt.getDay() === 0) txt += ' — Pazar günü teslim edilemeyebilir';
+  hint.textContent = txt;
+  hint.classList.toggle('warn', diff < 0 || dt.getDay() === 0);
+}
+
 function fmtDateShort(d) {
   if (!d) return '—';
-  const parts = d.split('-');
-  if (parts.length !== 3) return d;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d))) return escHtml(d);
+  const parts = String(d).split('-');
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
@@ -1865,7 +2471,7 @@ function exportMyJobsPdf() {
 
   const rows = list.map(j => {
     let statusText;
-    if (myJobsTab === 'pending') statusText = 'Onay Bekliyor';
+    if (myJobsTab === 'pending') statusText = j.status === 'Reddedildi' ? 'Reddedildi' + (j.rejectReason ? ` (${j.rejectReason})` : '') : 'Onay Bekliyor';
     else if (myJobsTab === 'ongoing') statusText = j.status || '—';
     else statusText = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
     return `<tr>
@@ -1926,8 +2532,13 @@ function computeRealStatus(s) {
     const progressNote = jobs.length > 1 ? ` — ${doneCount}/${jobs.length} tamam` : '';
     return { stage: 'production', label: `Üretimde`, sublabel: `${rep.status}${progressNote}`, cls: 'seen', jobs };
   }
-  if (pendings.length) {
+  const activePend = pendings.filter(p => p.status !== 'Reddedildi');
+  if (activePend.length) {
     return { stage: 'approval', label: 'Onay Bekliyor', cls: 'seen', jobs: [] };
+  }
+  if (pendings.length) {
+    const reason = pendings[0].rejectReason || '';
+    return { stage: 'rejected', label: 'Reddedildi', sublabel: reason ? `Neden: ${reason}` : 'Ayrıntı için laboratuvarla iletişime geçin', cls: 'rejected', jobs: [] };
   }
   return null;
 }
@@ -1941,6 +2552,9 @@ function getSimplifiedStage(s) {
 function buildStageStepper(s) {
   const stage = getSimplifiedStage(s);
   const real = computeRealStatus(s);
+  if (stage === 'rejected') {
+    return `<div class="reject-box"><b>Laboratuvar bu talebi reddetti.</b><div>${escHtml(real.sublabel || '')}</div></div>`;
+  }
   const steps = [
     { key:'approval',   label:'Onay Bekliyor', icon:'' },
     { key:'production',label:'Üretimde',       icon:'' },
@@ -2003,7 +2617,7 @@ let _mySubsRef = null;
 
 function startMySubmissionsListener() {
   if (_mySubsRef || !currentDoctor) return; // zaten dinleniyor
-  _mySubsRef = rtdb.ref(dbRoot + '/doctorSubmissions');
+  _mySubsRef = rtdb.ref(dbRoot + '/doctorSubmissions').orderByChild('drId').equalTo(currentDoctor.id);
   _mySubsRef.on('value', snap => {
     const data = snap.val() || {};
     myAllSubmissions = Object.values(data)
@@ -2022,7 +2636,13 @@ function stopMySubmissionsListener() {
   myAllSubmissions = [];
 }
 
+function setActiveNav(id) {
+  if (id !== 'h-newjob-btn' && _autoSendInterval) cancelAutoSendCountdown();
+  document.querySelectorAll('.h-nav').forEach(b => b.classList.toggle('active', b.id === id));
+}
 function showHistoryScreen() {
+  setActiveNav('h-history-btn');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('success-screen').classList.add('hidden');
   document.getElementById('myjobs-screen').classList.add('hidden');
@@ -2031,6 +2651,8 @@ function showHistoryScreen() {
   window.scrollTo({top:0, behavior:'smooth'});
 }
 function showMyJobsScreen() {
+  setActiveNav('h-myjobs-btn');
+  document.getElementById('balance-screen').classList.add('hidden');
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('success-screen').classList.add('hidden');
   document.getElementById('history-screen').classList.add('hidden');
@@ -2039,10 +2661,192 @@ function showMyJobsScreen() {
   window.scrollTo({top:0, behavior:'smooth'});
 }
 function showFormScreen() {
+  setActiveNav('h-newjob-btn');
+  document.getElementById('balance-screen').classList.add('hidden');
+  document.getElementById('success-screen').classList.add('hidden');
   document.getElementById('history-screen').classList.add('hidden');
   document.getElementById('myjobs-screen').classList.add('hidden');
   document.getElementById('form-screen').classList.remove('hidden');
   window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════════════════════
+//  💳 CARİ HESABIM — Yönetim Sistemi'ndeki hekim cari hesabının aynısı:
+//  güncel (kapatılmamış) dönem = "Tamamlandı" işler (devreden bakiye
+//  satırı dahil) − ödemeler. Görünürlük laboratuvar tarafından açılıp
+//  kapatılır: settings/portalBalanceEnabled (genel) ve
+//  doctors/{id}/portalBalance ('on' | 'off', hekim bazında istisna).
+//  Kapalıyken ödeme/dönem verisi hiç indirilmez.
+// ═══════════════════════════════════════════════════════
+let _balanceGlobal = false;
+let _balanceAllowed = false;
+let _paymentsCache = {}, _closuresCache = {};
+let _payRef = null, _closRef = null;
+let balanceTab = 'jobs';
+const CUR_SYM = { TRY:'₺', USD:'$', EUR:'€' };
+
+// Ayar, giriş yapıldıktan sonra dinlenir (güvenli modda girişsiz okunamaz)
+let _settingsRef = null;
+function startSettingsListener() {
+  if (_settingsRef) return;
+  _settingsRef = rtdb.ref(dbRoot + '/settings/portalBalanceEnabled');
+  _settingsRef.on('value', snap => { _balanceGlobal = snap.val() === true; syncBalanceAccess(); },
+    err => console.warn('Ayar okunamadı:', err && err.code));
+}
+function stopSettingsListener() {
+  if (_settingsRef) { _settingsRef.off(); _settingsRef = null; }
+  _balanceGlobal = false;
+}
+
+function isBalanceAllowed() {
+  if (!currentDoctor) return false;
+  if (currentDoctor.portalBalance === 'on') return true;
+  if (currentDoctor.portalBalance === 'off') return false;
+  return _balanceGlobal;
+}
+function syncBalanceAccess() {
+  const allowed = isBalanceAllowed();
+  const btn = document.getElementById('h-balance-btn');
+  if (btn) btn.classList.toggle('hidden', !allowed);
+  if (allowed === _balanceAllowed && (!allowed || _payRef)) return;
+  _balanceAllowed = allowed;
+  if (allowed) startBalanceListeners();
+  else {
+    stopBalanceListeners();
+    const scr = document.getElementById('balance-screen');
+    if (scr && !scr.classList.contains('hidden')) { showFormScreen(); toast('Cari hesap görünümü laboratuvar tarafından kapatıldı', 'info'); }
+  }
+}
+function startBalanceListeners() {
+  if (_payRef || !currentDoctor) return;
+  const drId = currentDoctor.id;
+  _payRef = rtdb.ref(dbRoot + '/payments').orderByChild('drId').equalTo(drId);
+  _payRef.on('value', snap => { _paymentsCache = snap.val() || {}; if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance(); },
+    err => console.error('Ödemeler okunamadı:', err));
+  _closRef = rtdb.ref(dbRoot + '/statementClosures').orderByChild('drId').equalTo(drId);
+  _closRef.on('value', snap => { _closuresCache = snap.val() || {}; if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance(); },
+    err => console.error('Dönem kapanışları okunamadı:', err));
+}
+function stopBalanceListeners() {
+  if (_payRef) { _payRef.off(); _payRef = null; }
+  if (_closRef) { _closRef.off(); _closRef = null; }
+  _paymentsCache = {}; _closuresCache = {};
+  _balanceAllowed = false;
+  // Görünüm kapatıldığında tutarlar sayfada da kalmasın
+  ['bal-cards','bal-list'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+}
+
+function qtyOfJob(j) { const q = j && j.qty; return (q === undefined || q === null || q === '') ? 1 : (Number(q) || 0); }
+function fmtMoney(n, c) {
+  return (CUR_SYM[c] || '₺') + Number(n || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+function computeBalance() {
+  const drId = currentDoctor ? currentDoctor.id : null;
+  const jobs = Object.values(_allJobsCache).filter(j => j && j.drId === drId && !j.deleted && j.status === 'Tamamlandı' && !j.closureId)
+    .sort((a,b) => (b.isCarryForward ? 1 : 0) - (a.isCarryForward ? 1 : 0) || (b.completedAt || b.dateout || '').localeCompare(a.completedAt || a.dateout || ''));
+  const pays = Object.values(_paymentsCache).filter(p => p && p.drId === drId && !p.closureId)
+    .sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+  const billed = {TRY:0, USD:0, EUR:0}, paid = {TRY:0, USD:0, EUR:0};
+  jobs.forEach(j => { const c = billed[j.currency] !== undefined ? j.currency : 'TRY'; billed[c] += (Number(j.price) || 0) * qtyOfJob(j); });
+  pays.forEach(p => { const c = paid[p.currency] !== undefined ? p.currency : 'TRY'; paid[c] += Number(p.amount) || 0; });
+  const closures = Object.values(_closuresCache).filter(c => c && c.drId === drId).sort((a,b) => (b.closedAt || '').localeCompare(a.closedAt || ''));
+  const inProgress = Object.values(_allJobsCache).filter(j => j && j.drId === drId && !j.deleted && j.status !== 'Tamamlandı').length;
+  return { jobs, pays, billed, paid, closures, inProgress };
+}
+
+function showBalanceScreen() {
+  if (!isBalanceAllowed()) { toast('Cari hesap görünümü kapalı', 'info'); return; }
+  setActiveNav('h-balance-btn');
+  ['form-screen','success-screen','history-screen','myjobs-screen'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById('balance-screen').classList.remove('hidden');
+  renderBalance();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function setBalanceTab(t) {
+  balanceTab = t;
+  ['jobs','pays','closures'].forEach(k => document.getElementById('bal-tab-' + k).classList.toggle('active', k === t));
+  renderBalance();
+}
+function renderBalance() {
+  if (!currentDoctor || !isBalanceAllowed()) return;
+  const b = computeBalance();
+  let curs = ['TRY','USD','EUR'].filter(c => b.billed[c] || b.paid[c]);
+  if (!curs.length) curs = ['TRY'];
+  document.getElementById('bal-cards').innerHTML = curs.map(c => {
+    const rem = b.billed[c] - b.paid[c];
+    const cls = rem > 0.004 ? 'debt' : rem < -0.004 ? 'credit' : 'zero';
+    const lbl = rem > 0.004 ? 'Kalan Borç' : rem < -0.004 ? 'Alacağınız (fazla ödeme)' : 'Bakiye';
+    return `<div class="bal-card">
+      <div class="bal-row"><span>Tamamlanan işler</span><b>${fmtMoney(b.billed[c], c)}</b></div>
+      <div class="bal-row"><span>Ödemeler</span><b>− ${fmtMoney(b.paid[c], c)}</b></div>
+      <div class="bal-total ${cls}"><span>${lbl}${curs.length > 1 ? ' (' + c + ')' : ''}</span><b>${fmtMoney(Math.abs(rem), c)}</b></div>
+    </div>`;
+  }).join('') + (b.inProgress ? `<div class="bal-note">Ayrıca laboratuvarda devam eden <b>${b.inProgress}</b> işiniz var — bunlar tamamlandığında hesaba eklenir.</div>` : '');
+
+  document.getElementById('bal-cnt-jobs').textContent = b.jobs.filter(j => !j.isCarryForward).length;
+  document.getElementById('bal-cnt-pays').textContent = b.pays.length;
+  document.getElementById('bal-cnt-closures').textContent = b.closures.length;
+
+  const el = document.getElementById('bal-list');
+  if (balanceTab === 'jobs') {
+    el.innerHTML = b.jobs.length ? `<div class="hist-table-wrap"><table class="hist-table">
+      <thead><tr><th>Tarih</th><th>Hasta</th><th>İş</th><th>Adet</th><th style="text-align:right">Tutar</th></tr></thead><tbody>
+      ${b.jobs.map(j => {
+        const d = j.isCarryForward ? (j.dateout || '') : (j.completedAt ? localDateStr(new Date(j.completedAt)) : (j.dateout || ''));
+        return `<tr${j.isCarryForward ? ' class="bal-carry"' : ''}>
+          <td data-label="Tarih">${d ? fmtDateShort(d) : '—'}</td>
+          <td data-label="Hasta"><strong>${escHtml(j.patient || '—')}</strong></td>
+          <td data-label="İş">${escHtml(j.type || '—')}</td>
+          <td data-label="Adet">${j.isCarryForward ? '—' : qtyOfJob(j)}</td>
+          <td data-label="Tutar" style="text-align:right;font-weight:700">${fmtMoney((Number(j.price) || 0) * qtyOfJob(j), j.currency || 'TRY')}</td>
+        </tr>`; }).join('')}
+      </tbody></table></div>` : `<div class="empty-state"><h4>Bu dönemde tamamlanmış iş yok</h4></div>`;
+  } else if (balanceTab === 'pays') {
+    el.innerHTML = b.pays.length ? `<div class="hist-table-wrap"><table class="hist-table">
+      <thead><tr><th>Tarih</th><th>Açıklama</th><th style="text-align:right">Tutar</th></tr></thead><tbody>
+      ${b.pays.map(p => `<tr>
+        <td data-label="Tarih">${p.date ? fmtDateShort(p.date) : '—'}</td>
+        <td data-label="Açıklama">${escHtml(p.note || 'Ödeme')}</td>
+        <td data-label="Tutar" style="text-align:right;font-weight:700;color:var(--success)">${fmtMoney(p.amount, p.currency || 'TRY')}</td>
+      </tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty-state"><h4>Bu dönemde kayıtlı ödeme yok</h4></div>`;
+  } else {
+    el.innerHTML = b.closures.length ? `<div class="hist-table-wrap"><table class="hist-table">
+      <thead><tr><th>Kapanış</th><th>İş Sayısı</th><th>İşler</th><th>Ödemeler</th><th>Kapanış Bakiyesi</th></tr></thead><tbody>
+      ${b.closures.map(c => {
+        const fm = o => ['TRY','USD','EUR'].filter(k => o && Math.abs(o[k] || 0) > 0.004).map(k => fmtMoney(o[k], k)).join(' + ') || fmtMoney(0, 'TRY');
+        return `<tr>
+          <td data-label="Kapanış">${c.closedAt ? new Date(c.closedAt).toLocaleDateString('tr-TR') : '—'}</td>
+          <td data-label="İş Sayısı">${(c.jobIds || []).length}</td>
+          <td data-label="İşler">${fm(c.jobTotal)}</td>
+          <td data-label="Ödemeler">${fm(c.paymentTotal)}</td>
+          <td data-label="Kapanış Bakiyesi"><b>${fm(c.balance)}</b></td>
+        </tr>`; }).join('')}
+      </tbody></table></div><p class="section-note" style="margin-top:10px">Kapanış bakiyesi bir sonraki döneme "Devreden Bakiye" olarak aktarılır.</p>` : `<div class="empty-state"><h4>Geçmiş dönem kaydı yok</h4></div>`;
+  }
+}
+
+function printBalance() {
+  if (!currentDoctor || !isBalanceAllowed()) return;
+  const b = computeBalance();
+  let curs = ['TRY','USD','EUR'].filter(c => b.billed[c] || b.paid[c]); if (!curs.length) curs = ['TRY'];
+  const rowsJ = b.jobs.map(j => `<tr><td>${j.isCarryForward ? fmtDateShort(j.dateout||'') : (j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : fmtDateShort(j.dateout||''))}</td><td>${escHtml(j.patient||'—')}</td><td>${escHtml(j.type||'—')}</td><td>${j.isCarryForward ? '—' : qtyOfJob(j)}</td><td class="r">${fmtMoney((Number(j.price)||0)*qtyOfJob(j), j.currency||'TRY')}</td></tr>`).join('');
+  const rowsP = b.pays.map(p => `<tr><td>${p.date ? fmtDateShort(p.date) : '—'}</td><td colspan="3">${escHtml(p.note||'Ödeme')}</td><td class="r">${fmtMoney(p.amount, p.currency||'TRY')}</td></tr>`).join('');
+  const sum = curs.map(c => `<div><span>${c}</span> İşler ${fmtMoney(b.billed[c], c)} − Ödemeler ${fmtMoney(b.paid[c], c)} = <b>${fmtMoney(b.billed[c]-b.paid[c], c)}</b></div>`).join('');
+  const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Cari Hesap — ${escHtml(currentDoctor.name)}</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;font-size:12px;color:#1a2740;padding:24px}
+h1{font-size:17px;margin-bottom:4px}h2{font-size:13px;margin:18px 0 6px}.sub{color:#6b7f99;margin-bottom:14px}
+.sum{background:#f0f4f8;border-radius:8px;padding:10px 12px;line-height:1.8}
+table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dde3ec;padding:6px 8px;text-align:left}th{background:#f7f9fb;font-size:10.5px;text-transform:uppercase}.r{text-align:right}</style></head><body>
+<h1>${escHtml(currentDoctor.name)} — Cari Hesap Özeti</h1>
+<div class="sub">DIGICAD Dental Laboratuvar · ${new Date().toLocaleDateString('tr-TR')} itibarıyla güncel dönem</div>
+<div class="sum">${sum}</div>
+<h2>Tamamlanan İşler (${b.jobs.length})</h2>${b.jobs.length ? `<table><thead><tr><th>Tarih</th><th>Hasta</th><th>İş</th><th>Adet</th><th class="r">Tutar</th></tr></thead><tbody>${rowsJ}</tbody></table>` : '<p>Kayıt yok.</p>'}
+<h2>Ödemeler (${b.pays.length})</h2>${b.pays.length ? `<table><thead><tr><th>Tarih</th><th colspan="3">Açıklama</th><th class="r">Tutar</th></tr></thead><tbody>${rowsP}</tbody></table>` : '<p>Kayıt yok.</p>'}
+<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;
+  const win = window.open('', '_blank');
+  if (!win) { toast('Tarayıcı yeni pencereyi engelledi', 'error'); return; }
+  win.document.open(); win.document.write(html); win.document.close();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2051,11 +2855,15 @@ function showFormScreen() {
 //  teknisyen ve laboratuvar (admin) aynı dizide yazışır.
 // ═══════════════════════════════════════════════════════
 let _jobChatRef = null;
+let _jobChatHandler = null;
 let _jobChatMessages = [];
 let _activeJobChatId = null;
 
 function openJobChatModal(jobId, title, sub) {
   if (!jobId) return;
+  const job = Object.values(_allJobsCache).find(j => j && j.id === jobId);
+  if (!title) title = job ? `${job.patient||'—'} — ${job.type||''}`.trim() : 'İş Sohbeti';
+  if (!sub) sub = job && job.techName ? 'Bu işin teknisyeni atandı — laboratuvar ve teknisyenle yazışın' : 'Bu iş hakkında laboratuvarla yazışın';
   const newThreadId = 'job_' + jobId;
   // Başka bir işin sohbeti zaten açıksa (örn. bir bildirime tıklanarak farklı
   // bir işe geçildiyse), önce o dinleyiciyi kapatıp mesaj listesini sıfırla —
@@ -2070,9 +2878,14 @@ function openJobChatModal(jobId, title, sub) {
   document.getElementById('job-chat-sub').textContent = sub || 'Bu iş hakkında laboratuvar ve teknisyenle doğrudan yazışın';
   document.getElementById('chat-text-input').value = '';
   document.getElementById('job-chat-modal').classList.remove('hidden');
+  // Aynı işe ait açık bildirimleri kapat
+  document.querySelectorAll(`.chat-notif[data-tid="${newThreadId}"]`).forEach(n => n.remove());
   startJobChatListener();
+  markChatSeen(newThreadId);
+  if (window.matchMedia('(min-width: 641px)').matches) setTimeout(() => document.getElementById('chat-text-input').focus(), 100);
 }
 function closeJobChatModal() {
+  if (_activeJobChatId) markChatSeen(_activeJobChatId);
   document.getElementById('job-chat-modal').classList.add('hidden');
   stopJobChatListener();
   _activeJobChatId = null;
@@ -2081,14 +2894,16 @@ function closeJobChatModal() {
 function startJobChatListener() {
   if (_jobChatRef || !_activeJobChatId) return;
   _jobChatRef = rtdb.ref(`${dbRoot}/chats/${_activeJobChatId}/messages`);
-  _jobChatRef.on('value', snap => {
+  _jobChatHandler = _jobChatRef.on('value', snap => {
     const data = snap.val() || {};
     _jobChatMessages = Object.values(data).sort((a,b) => (a.timestamp||'').localeCompare(b.timestamp||''));
     renderChatMessages();
   });
 }
 function stopJobChatListener() {
-  if (_jobChatRef) { _jobChatRef.off(); _jobChatRef = null; }
+  // Sadece bu dinleyiciyi kapat: düz ref üzerinde off() aynı yoldaki
+  // bildirim dinleyicisini (limitToLast) de kapatıyordu.
+  if (_jobChatRef) { _jobChatRef.off('value', _jobChatHandler); _jobChatRef = null; _jobChatHandler = null; }
   _jobChatMessages = [];
 }
 
@@ -2115,8 +2930,8 @@ function renderChatMessages() {
       if (m.fileUrl) {
         const isImg = /\.(png|jpe?g|gif|webp)$/i.test(m.fileName||'');
         fileHtml = isImg
-          ? `<img src="${escHtml(m.fileUrl)}" class="chat-file-img" onclick="window.open('${escHtml(m.fileUrl)}','_blank')">`
-          : `<a href="${escHtml(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">${escHtml(m.fileName||'Dosya')}</a>`;
+          ? `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener"><img src="${safeUrl(m.fileUrl)}" class="chat-file-img" alt="${escHtml(m.fileName||'Görsel')}" loading="lazy"></a>`
+          : `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">${escHtml(m.fileName||'Dosya')}</a>`;
       }
       return `<div class="chat-bubble-row ${mine?'mine':'theirs'}">
         <div class="chat-sender-label">${mine ? 'Siz' : roleIcon + ' ' + chatRoleLabel(m.senderRole)}</div>
@@ -2141,7 +2956,7 @@ function sendChatMessage() {
     id: msgId,
     senderRole: 'doctor',
     senderId: currentDoctor.id,
-    senderName: currentDoctor.name,
+    senderName: currentDoctor.rawName,
     text,
     timestamp: new Date().toISOString()
   };
@@ -2153,6 +2968,8 @@ function sendChatMessage() {
 async function onChatFilePicked(fileListObj) {
   const file = fileListObj[0];
   if (!file || !currentDoctor || !_activeJobChatId) return;
+  const threadId = _activeJobChatId; // yükleme sürerken başka sohbete geçilirse dosya yanlış işe gitmesin
+  if (file.size > MAX_UPLOAD_BYTES) { toast('Dosya çok büyük (en fazla 500 MB)', 'error'); document.getElementById('chat-file-input').value=''; return; }
   const note = document.getElementById('chat-upload-note');
 
   if (!_storageAuthReady) {
@@ -2166,8 +2983,8 @@ async function onChatFilePicked(fileListObj) {
   note.textContent = `"${file.name}" yükleniyor…`;
   note.classList.remove('hidden');
   try {
-    const path = `chatFiles/${WORKSPACE}/${_activeJobChatId}/${Date.now()}_${file.name}`;
-    const ref = storage.ref(path);
+    const path = `chatFiles/${WORKSPACE}/${threadId}/${Date.now()}_${file.name}`;
+    const ref = storage.ref(userStoragePath(path));
     await ref.put(file);
     const url = await ref.getDownloadURL();
     const msgId = Date.now();
@@ -2175,13 +2992,13 @@ async function onChatFilePicked(fileListObj) {
       id: msgId,
       senderRole: 'doctor',
       senderId: currentDoctor.id,
-      senderName: currentDoctor.name,
+      senderName: currentDoctor.rawName,
       text: '',
       fileUrl: url,
       fileName: file.name,
       timestamp: new Date().toISOString()
     };
-    await rtdb.ref(`${dbRoot}/chats/${_activeJobChatId}/messages/${msgId}`).set(msg);
+    await rtdb.ref(`${dbRoot}/chats/${threadId}/messages/${msgId}`).set(msg);
   } catch (err) {
     console.error(err);
     toast('Dosya yüklenemedi: ' + err.message, 'error');
@@ -2228,7 +3045,8 @@ function renderHistoryList() {
 
   let list = myAllSubmissions.slice();
   if (q) list = list.filter(s => (s.patient||'').toLocaleLowerCase('tr-TR').includes(q));
-  if (statusFilter) list = list.filter(s => (s.status || 'Yeni') === statusFilter);
+  if (statusFilter === 'Yeni') list = list.filter(s => !s.status || s.status === 'Yeni');
+  else if (statusFilter) list = list.filter(s => getSimplifiedStage(s) === statusFilter);
   if (dateFrom) list = list.filter(s => s.createdAt && s.createdAt.slice(0,10) >= dateFrom);
   if (dateTo) list = list.filter(s => s.createdAt && s.createdAt.slice(0,10) <= dateTo);
 
@@ -2263,8 +3081,8 @@ function renderHistoryList() {
 }
 
 function openHistDetail(id) {
-  const s = myAllSubmissions.find(x => x.id === id) || (id ? { id } : null);
-  if (!s) return;
+  const s = myAllSubmissions.find(x => x.id === id);
+  if (!s) { toast('Bu talebin ayrıntısı bulunamadı — laboratuvar kaydı kaldırmış olabilir.', 'info'); return; }
   _histDetailId = id;
   renderHistDetailView(s);
   document.getElementById('hist-detail-modal').classList.remove('hidden');
@@ -2278,7 +3096,11 @@ function openHistDetail(id) {
 // geçtiği) andan itibaren bu kilitlenir — artık hekim değişiklik
 // yapamaz.
 function isSubmissionEditableByDoctor(s) {
-  return getSimplifiedStage(s) === 'approval';
+  if (getSimplifiedStage(s) !== 'approval') return false;
+  // "Aktarıldı" ise ancak bağlı bir onay-bekleyen kayıt varken düzenlenebilir
+  // (aksi halde laboratuvar kaydı silmiş ya da veri henüz yüklenmemiş olabilir).
+  if (s.status === 'Aktarıldı') return getLinkedJobsForSubmission(s.id).pendings.some(p => p.status !== 'Reddedildi');
+  return true;
 }
 
 function renderHistDetailView(s) {
@@ -2291,6 +3113,8 @@ function renderHistDetailView(s) {
 
   document.getElementById('hist-detail-body').innerHTML = `
     <div style="margin-bottom:14px">${buildStageStepper(s)}</div>
+    ${s.cancelRequested ? `<div class="reject-box" style="margin-bottom:14px;background:#fffbeb;border-color:#fde68a;color:#92400e"><b>İptal talebiniz laboratuvara iletildi.</b><div>Laboratuvar onaylayınca kayıt kaldırılır. ${s.cancelRequestReason ? 'Sebep: ' + escHtml(s.cancelRequestReason) : ''}</div></div>` : ''}
+    ${!s.cancelRequested && s.cancelRejectedAt ? `<div class="reject-box" style="margin-bottom:14px;background:#f0f9ff;border-color:#bae6fd;color:#075985"><b>İptal talebiniz laboratuvar tarafından reddedildi</b><div>İş devam ediyor. Ayrıntı için sohbetten yazabilirsiniz.</div></div>` : ''}
     ${s.designSource === 'doctor' ? `<div style="margin-bottom:14px;padding:9px 12px;background:#fdf4ff;border:1px solid #f0abfc;border-radius:9px;font-size:11.5px;color:#a21caf">
       🎨 Bu talepte tasarımı siz gönderdiniz — laboratuvar dosyanızı doğrudan üretime alacak.
     </div>` : ''}
@@ -2314,7 +3138,7 @@ function renderHistDetailView(s) {
     <div class="hist-detail-row"><div class="hd-label">${s.designSource === 'doctor' ? 'Tasarım Dosyaları' : 'Tarama Dosyaları'}</div><div class="hd-val">
       ${files.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:${editable?'8px':'0'}">${files.map((f,i) => `
         <div style="display:flex;align-items:center;gap:8px">
-          <a href="${escHtml(f.url)}" target="_blank" rel="noopener" class="hist-file-chip" style="flex:1">${escHtml(f.name)}</a>
+          <a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="hist-file-chip" style="flex:1">${escHtml(f.name)}</a>
           ${editable ? `<button type="button" onclick="removeHistDetailFile(${i})" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:5px 10px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer">🗑️</button>` : ''}
         </div>`).join('')}</div>` : (editable ? '' : '—')}
       ${editable ? `<button type="button" class="btn btn-outline" style="font-size:12px;padding:8px 12px" onclick="document.getElementById('hd-edit-file-input').click()">📤 Dosya Ekle</button>
@@ -2326,9 +3150,15 @@ function renderHistDetailView(s) {
 
   const footer = document.getElementById('hist-detail-footer');
   if (footer) {
-    footer.innerHTML = editable
-      ? `<button type="button" class="btn btn-primary" onclick="saveHistDetailEdits()">💾 Değişiklikleri Kaydet</button><button class="btn btn-outline" onclick="closeHistDetailModal()">Kapat</button>`
-      : `<button class="btn btn-outline" onclick="closeHistDetailModal()">Kapat</button>`;
+    const linked = s.id ? getLinkedJobsForSubmission(s.id).jobs : [];
+    const chatBtn = linked.length ? `<button type="button" class="btn btn-outline" onclick="closeHistDetailModal();openJobChatModal(${Number(linked[0].id)})">Sohbet</button>` : '';
+    const similarBtn = s.patient || s.jobType ? `<button type="button" class="btn btn-outline" onclick="startSimilarOrderById(${Number(s.id)})" title="Bu talebin iş türü, dişleri, rengi ve notlarıyla yeni sipariş başlat">Benzerini Gönder</button>` : '';
+    const stage = s.id && s.patient ? getSimplifiedStage(s) : 'done';
+    const cancelBtn = (stage === 'approval' || stage === 'production') && !s.cancelRequested
+      ? `<button type="button" class="btn btn-outline btn-danger-outline" onclick="requestCancelSubmission(${Number(s.id)})">İptal Talebi</button>` : '';
+    footer.innerHTML = (editable
+      ? `<button type="button" class="btn btn-primary" onclick="saveHistDetailEdits()">Değişiklikleri Kaydet</button>`
+      : '') + chatBtn + similarBtn + cancelBtn + `<button class="btn btn-outline" onclick="closeHistDetailModal()">Kapat</button>`;
   }
 }
 
@@ -2338,13 +3168,50 @@ function renderHistDetailView(s) {
 let _histDetailId = null;
 let _histDetailPendingFiles = null; // null = henüz dokunulmadı, dizi = değişti
 
+// Hekim, laboratuvara iptal talebi gönderir. Kaydı kendisi silmez —
+// laboratuvar yönetim panelindeki "Hekimden Gelenler" listesinde talebi
+// görüp onaylar ya da reddeder (iş üretime girmiş olabilir).
+async function requestCancelSubmission(id) {
+  const s = myAllSubmissions.find(x => x.id === id);
+  if (!s) return;
+  const reason = prompt(`"${s.patient}" için iptal talebi gönderilsin mi?\n\nKısa bir sebep yazın (örn. hasta vazgeçti, yanlış gönderim):`, '');
+  if (reason === null) return;
+  try {
+    await rtdb.ref(`${dbRoot}/doctorSubmissions/${id}`).update({
+      cancelRequested: true,
+      cancelRequestReason: reason.trim() || 'Belirtilmedi',
+      cancelRequestedAt: new Date().toISOString(),
+      cancelRejectedAt: null
+    });
+    toast('İptal talebiniz laboratuvara iletildi', 'success');
+    _histDetailPendingFiles = null;
+    closeHistDetailModal();
+  } catch (err) {
+    toast('Gönderilemedi: ' + err.message, 'error');
+  }
+}
+
+// Düzenleme penceresinde yazılmış ama kaydedilmemiş metinler, dosya
+// eklenip/silinip pencere yeniden çizilirken kaybolmasın
+function currentDetailInputs() {
+  const out = {};
+  const p = document.getElementById('hd-edit-patient'); if (p) out.patient = p.value;
+  const n = document.getElementById('hd-edit-notes'); if (n) out.notes = n.value;
+  return out;
+}
+
+function startSimilarOrderById(id) {
+  const s = myAllSubmissions.find(x => x.id === id);
+  if (s) startSimilarOrder(s);
+}
+
 function removeHistDetailFile(index) {
   const s = myAllSubmissions.find(x => x.id === _histDetailId);
   if (!s) return;
   const current = _histDetailPendingFiles || (Array.isArray(s.files) ? s.files.slice() : []);
   current.splice(index, 1);
   _histDetailPendingFiles = current;
-  const merged = Object.assign({}, s, { files: _histDetailPendingFiles });
+  const merged = Object.assign({}, s, currentDetailInputs(), { files: _histDetailPendingFiles });
   renderHistDetailView(merged);
 }
 
@@ -2354,13 +3221,14 @@ async function onHistDetailFilesPicked(fileListObj) {
   const s = myAllSubmissions.find(x => x.id === _histDetailId);
   if (!s) return;
   const statusEl = document.getElementById('hd-upload-status');
-  if (statusEl) statusEl.textContent = `📤 ${files.length} dosya yükleniyor…`;
+  if (statusEl) statusEl.textContent = `${files.length} dosya yükleniyor…`;
+  if (!(await waitForStorageAuth())) { if (statusEl) statusEl.textContent = 'Dosya yükleme servisine bağlanılamadı'; return; }
 
   const uploaded = [];
   for (const file of files) {
     try {
       const path = `doctorScans/${WORKSPACE}/${_histDetailId}/${Date.now()}_${file.name}`;
-      const ref = storage.ref(path);
+      const ref = storage.ref(userStoragePath(path));
       await ref.put(file);
       const url = await ref.getDownloadURL();
       uploaded.push({ name: file.name, url, size: file.size });
@@ -2372,30 +3240,47 @@ async function onHistDetailFilesPicked(fileListObj) {
 
   const base = _histDetailPendingFiles || (Array.isArray(s.files) ? s.files.slice() : []);
   _histDetailPendingFiles = base.concat(uploaded);
-  const merged = Object.assign({}, s, { files: _histDetailPendingFiles });
+  const merged = Object.assign({}, s, currentDetailInputs(), { files: _histDetailPendingFiles });
   renderHistDetailView(merged);
 }
 
 async function saveHistDetailEdits() {
   const s = myAllSubmissions.find(x => x.id === _histDetailId);
   if (!s) return;
-  if (!isSubmissionEditableByDoctor(s)) { alert('Bu talep artık düzenlenemez — laboratuvar tarafından onaylandı.'); closeHistDetailModal(); return; }
+  if (!isSubmissionEditableByDoctor(s)) { toast('Bu talep artık düzenlenemez — laboratuvar tarafından onaylandı.', 'error'); closeHistDetailModal(); return; }
 
   const patientEl = document.getElementById('hd-edit-patient');
   const notesEl = document.getElementById('hd-edit-notes');
-  const patient = patientEl ? patientEl.value.trim() : s.patient;
+  const patient = patientEl ? patientEl.value.trim().toLocaleUpperCase('tr-TR') : s.patient;
   const notes = notesEl ? notesEl.value.trim() : s.notes;
   const files = _histDetailPendingFiles || (Array.isArray(s.files) ? s.files : []);
 
-  if (!patient) { alert('Hasta adı boş olamaz.'); return; }
+  if (!patient) { toast('Hasta adı boş olamaz.', 'error'); return; }
+  if (!files.length) { toast('En az bir dosya kalmalı.', 'error'); return; }
 
   try {
     await rtdb.ref(`${dbRoot}/doctorSubmissions/${s.id}`).update({ patient, notes, files });
     // Talep zaten bir işe/onay bekleyen kayda aktarılmışsa, o kayda da
     // aynı bilgileri yansıt ki admin panelinde de güncel görünsün.
     const { jobs, pendings } = getLinkedJobsForSubmission(s.id);
+    // Laboratuvarın notu "DİŞLER: …, MATERYAL: …" gibi satırlar da içerir; önceki
+    // sürüm bu notun tamamını hekimin notuyla değiştirip o bilgileri siliyordu.
+    // Artık sadece hekimin eski not kısmı yenisiyle değiştirilir (bulunamazsa eklenir).
+    const oldUp = String(s.notes || '').toLocaleUpperCase('tr-TR').trim();
+    const newUp = String(notes || '').toLocaleUpperCase('tr-TR').trim();
     for (const p of pendings) {
-      await rtdb.ref(`${dbRoot}/pendingJobs/${p.id}`).update({ patient, note: notes, files });
+      if (p.status === 'Reddedildi') continue;
+      let note = String(p.note || '');
+      if (oldUp !== newUp) {
+        if (oldUp && note.includes(oldUp)) note = note.replace(oldUp, newUp);
+        else if (oldUp && note.includes(s.notes)) note = note.replace(s.notes, notes);
+        else if (newUp) note = (note ? note + '\n' : '') + 'HEKİM NOTU (güncellendi): ' + newUp;
+      }
+      const upd = { patient, note, files };
+      // Hekimin hazır tasarım gönderdiği işlerde laboratuvar dosyaları designFiles'a
+      // da kopyalamış olabilir — silinen tasarım üretime gitmesin
+      if (s.designSource === 'doctor' && Array.isArray(p.designFiles)) upd.designFiles = files;
+      await rtdb.ref(`${dbRoot}/pendingJobs/${p.id}`).update(upd);
     }
     // jobs (onaylanmış) varsa zaten isSubmissionEditableByDoctor false
     // döner ve buraya hiç gelinmez — yine de güvenlik amaçlı jobs'a
@@ -2406,17 +3291,156 @@ async function saveHistDetailEdits() {
     toast('✅ Değişiklikler kaydedildi');
     closeHistDetailModal();
   } catch (err) {
-    alert('Kaydedilemedi: ' + err.message);
+    toast('Kaydedilemedi: ' + err.message, 'error');
   }
 }
 function closeHistDetailModal() {
-  document.getElementById('hist-detail-modal').classList.add('hidden');
+  const modal = document.getElementById('hist-detail-modal');
+  if (!modal.classList.contains('hidden') && _histDetailPendingFiles !== null &&
+      !confirm('Dosya değişiklikleri henüz kaydedilmedi. Kaydetmeden kapatılsın mı?')) return;
+  modal.classList.add('hidden');
   _histDetailId = null;
   _histDetailPendingFiles = null;
 }
+// Herhangi bir pencere açıkken yardım (🤖) butonu gizlensin — telefonda
+// sohbetin 📎 butonunun üstüne biniyordu.
+new MutationObserver(() => {
+  document.body.classList.toggle('modal-open', !!document.querySelector('.modal-overlay:not(.hidden)'));
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && _autoSendInterval) cancelAutoSendCountdown();
+});
+
 document.getElementById('hist-detail-modal').addEventListener('click', e => {
   if (e.target.id === 'hist-detail-modal') closeHistDetailModal();
 });
+</script>
+
+<!-- ═══ HAKKINDA / SÜRÜM BİLGİSİ ═══
+     Yeni bir güncelleme yayınlarken APP_INFO.versions dizisinin BAŞINA
+     yeni bir kayıt ekleyin: { v: 'sürüm', d: 'GG.AA.YYYY', t: 'başlık', items: [...] } -->
+<script>
+const APP_INFO = {
+ "name": "Hekim Portalı",
+ "mount": ".header .h-sub",
+ "block": false,
+ "versions": [
+  {
+   "v": "2.2.0",
+   "d": "11.12.2026",
+   "t": "Güvenli giriş",
+   "items": [
+    "Laboratuvar güvenlik kurulumunu yaptıktan sonra giriş, sunucu tarafında doğrulanan hesaplarla (Firebase Authentication) yapılır; şifre veritabanında tutulmaz.",
+    "Her hekim yalnızca kendi kayıtlarını, işlerini, sohbetlerini ve carisini görebilir.",
+    "Gerekirse ilk girişte zorunlu şifre değişikliği ekranı.",
+    "Yüklenen dosyalar hekimin kendi klasörüne kaydedilir."
+   ]
+  },
+  {
+   "v": "2.1.0",
+   "d": "11.12.2026",
+   "t": "Cari Hesabım",
+   "items": [
+    "Yeni “Cari Hesabım” bölümü: güncel dönemdeki tamamlanmış işler, ödemeler, kalan borç ve geçmiş dönem kapanışları.",
+    "Yazdır / PDF dökümü.",
+    "Bölümü laboratuvar Yönetim Sistemi'nden açıp kapatabilir (tümü için ya da hekim bazında)."
+   ]
+  },
+  {
+   "v": "2.0.0",
+   "d": "11.12.2026",
+   "t": "Kapsamlı güncelleme",
+   "items": [
+    "Taslak otomatik kaydı: sayfa yenilense de yarım kalan sipariş geri gelir.",
+    "Teslim tarihi kısayolları (3 gün / 5 gün / 1 hafta / 2 hafta), seçilen günün adı gösterilir.",
+    "“Benzerini Gönder” ile önceki siparişten yeni sipariş, “İptal Talebi” gönderme.",
+    "Okunmamış mesaj rozeti ve “● Yeni Mesaj” uyarıları; reddedilen işler ve sebebi gösterilir.",
+    "Gönderimden sonra eski formun aynı kayıtla tekrar gönderilip önceki talebin üzerine yazılması hatası düzeltildi.",
+    "Otomatik gönderim, form düzenlenince ya da ekran değişince durur.",
+    "Telefonda formun sağ tarafının kesilmesi, gece yarısı tarih kayması ve çeşitli güvenlik (XSS) hataları düzeltildi.",
+    "İnternet bağlantısı kesilince uyarı."
+   ]
+  },
+  {
+   "v": "1.x",
+   "d": "12.08.2026 – 05.09.2026",
+   "t": "Ara güncellemeler",
+   "items": [
+    "İşlerim, sohbet, bildirimler ve durum takibi eklendi (ayrıntılı sürüm notu tutulmamış)."
+   ]
+  },
+  {
+   "v": "1.0.0",
+   "d": "09.08.2026",
+   "t": "İlk sürüm",
+   "items": [
+    "Hekimlerin laboratuvara iş gönderdiği portal yayına alındı."
+   ]
+  }
+ ]
+};
+(function setupAboutPanel() {
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const cur = APP_INFO.versions[0];
+  const css = document.createElement('style');
+  css.textContent = `
+    .about-chip{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:2px 9px;border-radius:20px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle;white-space:nowrap}
+    .about-chip:hover{background:rgba(255,255,255,.18)}
+    .about-chip.block{display:flex;width:100%;justify-content:center;margin:0 0 8px;padding:6px 9px;color:#94a3b8;border-color:rgba(255,255,255,.15)}
+    #about-overlay{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9500;display:none;align-items:center;justify-content:center;padding:18px;font-family:inherit}
+    #about-overlay.open{display:flex}
+    #about-box{background:#fff;color:#1a2740;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #dde3ec;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    #about-box .ab-title{font-size:16px;font-weight:800}
+    #about-box .ab-sub{font-size:12px;color:#6b7f99;margin-top:3px}
+    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#6b7f99;padding:4px 8px;border-radius:8px}
+    #about-box .ab-body{padding:16px 22px 20px;overflow-y:auto}
+    #about-box .ab-cur{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+    #about-box .ab-kv{background:#f0f4f8;border-radius:10px;padding:8px 12px;font-size:12px;color:#6b7f99}
+    #about-box .ab-kv b{display:block;font-size:14px;color:#1a2740}
+    #about-box .ab-ver{border-left:3px solid #dde3ec;padding:2px 0 2px 14px;margin-bottom:16px}
+    #about-box .ab-ver.latest{border-left-color:#1565c0}
+    #about-box .ab-vh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    #about-box .ab-vn{font-weight:800;font-size:14px}
+    #about-box .ab-vt{font-weight:700;font-size:13px}
+    #about-box .ab-vd{font-size:11.5px;color:#6b7f99}
+    #about-box .ab-new{font-size:10px;font-weight:800;background:#1565c0;color:#fff;border-radius:20px;padding:2px 8px}
+    #about-box ul{margin:6px 0 0 18px;font-size:12.8px;line-height:1.6}
+    #about-box .ab-foot{font-size:11px;color:#6b7f99;border-top:1px solid #dde3ec;padding-top:12px;margin-top:4px}`;
+  document.head.appendChild(css);
+  const ov = document.createElement('div');
+  ov.id = 'about-overlay';
+  ov.innerHTML = `<div id="about-box" role="dialog" aria-modal="true" aria-label="Hakkında">
+    <div class="ab-head"><div><div class="ab-title">${esc(APP_INFO.name)} — Hakkında</div><div class="ab-sub">DIGICAD Dental Laboratuvar</div></div>
+      <button class="ab-close" aria-label="Kapat" onclick="closeAbout()">✕</button></div>
+    <div class="ab-body">
+      <div class="ab-cur">
+        <div class="ab-kv">Sürüm<b>v${esc(cur.v)}</b></div>
+        <div class="ab-kv">Güncelleme tarihi<b>${esc(cur.d)}</b></div>
+      </div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:10px">Güncelleme geçmişi</div>
+      ${APP_INFO.versions.map((x, i) => `<div class="ab-ver ${i === 0 ? 'latest' : ''}">
+        <div class="ab-vh"><span class="ab-vn">v${esc(x.v)}</span><span class="ab-vt">${esc(x.t)}</span>${i === 0 ? '<span class="ab-new">GÜNCEL</span>' : ''}</div>
+        <div class="ab-vd">${esc(x.d)}</div>
+        <ul>${(x.items || []).map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('')}
+      <div class="ab-foot">Bir sorun görürseniz laboratuvara bildirirken bu sürüm numarasını (v${esc(cur.v)}) belirtin.</div>
+    </div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) closeAbout(); });
+  document.body.appendChild(ov);
+  window.openAbout = () => ov.classList.add('open');
+  window.closeAbout = () => ov.classList.remove('open');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'about-chip' + (APP_INFO.block ? ' block' : '');
+  btn.title = 'Sürüm bilgisi ve güncelleme geçmişi';
+  btn.innerHTML = `ℹ️ v${esc(cur.v)} · Hakkında`;
+  btn.onclick = e => { e.stopPropagation(); openAbout(); };
+  const mount = document.querySelector(APP_INFO.mount);
+  if (APP_INFO.block && mount) mount.insertBefore(btn, mount.firstChild);
+  else if (mount) mount.appendChild(btn);
+  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#0c1a2e;color:#fff'; document.body.appendChild(btn); }
+})();
 </script>
 </body>
 </html>

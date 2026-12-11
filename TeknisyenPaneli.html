@@ -676,17 +676,34 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const rtdb = firebase.database();
 const fbStorage = firebase.storage();
+
+// Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
+// kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
+function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
 const fbAuth = firebase.auth();
 // Tasarım dosyası yükleyebilmek için (Firebase Storage kuralları gereği)
 // arka planda sessizce anonim oturum açılır.
 let _techStorageAuthReady = false;
-fbAuth.signInAnonymously().catch(err => console.error('Anonim oturum açılamadı (dosya yükleme):', err));
-fbAuth.onAuthStateChanged(user => { _techStorageAuthReady = !!user; });
 const WORKSPACE = 'digicad';
 const dbRoot = 'db/' + WORKSPACE;
-const SESSION_KEY = 'tp_session_v1';
+const SESSION_KEY = 'tp_session_v2';
 
-const escHtml = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const safeUrl = u => { u = String(u || ''); return /^https?:\/\//i.test(u) ? escHtml(u) : '#'; };
+const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+// ═══════════════════════════════════════════════════════
+//  🔐 GÜVENLİK MODU — Yönetim Sistemi'nde "Güvenlik Kurulumu" yapıldıysa
+//  (public/secureMode) teknisyen Firebase Authentication ile giriş yapar;
+//  şifreler veritabanında tutulmaz. Kurulum yoksa eski yöntem çalışır.
+// ═══════════════════════════════════════════════════════
+const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
+function authEmail(kind, id) { return `${kind}${id}.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`; }
+function authPw(pw) { return String(pw) + '#DgC'; }
+function normUser(v) { return String(v || '').trim().normalize('NFC').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/\u0307/g, '').replace(/ı/g, 'i').normalize('NFC'); }
+function loginKey(u) { return normUser(u).replace(/[.#$\[\]\/]/g, '_'); }
+function pwSignature(pw) { let h = 5381; const s = String(pw || ''); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+let SECURE = false;
+let _listsStarted = false;
 
 // ═══════════════════════════════════════════════════════
 //  🔔 SESLİ + GÖRÜNTÜLÜ BİLDİRİM SİSTEMİ (bkz. Hekim Portalı'ndaki
@@ -841,7 +858,7 @@ function today() { return new Date().toISOString().split('T')[0]; }
 function toast(msg, type='success') {
   const el = document.getElementById('toast');
   const icons = {success:'✅', error:'❌', info:'ℹ️'};
-  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${msg}</span>`;
+  el.innerHTML = `<span>${icons[type]||'•'}</span><span>${escHtml(msg)}</span>`;
   el.className = type; el.style.display = 'flex';
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.style.display = 'none', 3500);
@@ -862,18 +879,116 @@ let _doctorsLoaded = false, _techLoaded = false;
 let selectedQColor = '';
 
 // ── Giriş / Oturum ───────────────────────────────────────
-rtdb.ref(dbRoot + '/technicians').on('value', snap => {
-  const data = snap.val() || {};
-  techniciansList = Object.values(data);
-  _techLoaded = true;
-  maybeFinishLoading();
-});
-rtdb.ref(dbRoot + '/doctors').on('value', snap => {
-  const data = snap.val() || {};
-  doctorsList = Object.values(data);
-  _doctorsLoaded = true;
-  maybeFinishLoading();
-});
+function startLists() {
+  if (_listsStarted) return;
+  _listsStarted = true;
+  rtdb.ref(dbRoot + '/technicians').on('value', snap => {
+    const data = snap.val() || {};
+    techniciansList = Object.values(data);
+    _techLoaded = true;
+    if (currentTech) {
+      const fresh = techniciansList.find(x => String(x.id) === String(currentTech.id));
+      // Teknisyen silindiyse ya da (eski yöntemde) şifresi değiştiyse oturumu kapat
+      if (!fresh || (!SECURE && pwSignature(fresh.password) !== currentTech.pwSig)) { forceTechLogout('Oturumunuz laboratuvar tarafından sonlandırıldı.'); return; }
+    }
+    maybeFinishLoading();
+  }, err => { console.error('Teknisyen listesi okunamadı:', err); if (SECURE) forceTechLogout('Erişiminiz kapatıldı.'); });
+  rtdb.ref(dbRoot + '/doctors').on('value', snap => {
+    const data = snap.val() || {};
+    doctorsList = Object.values(data);
+    _doctorsLoaded = true;
+    maybeFinishLoading();
+  }, err => console.error('Hekim listesi okunamadı:', err));
+}
+
+(async function bootstrapTech() {
+  try { SECURE = (await rtdb.ref('public/secureMode').once('value')).val() === true; }
+  catch (e) { SECURE = true; }
+  if (SECURE) {
+    fbAuth.onAuthStateChanged(async user => {
+      _techStorageAuthReady = !!(user && !user.isAnonymous);
+      if (_pwChangeOpen && user && !user.isAnonymous) return;
+      if (!user || user.isAnonymous) {
+        document.getElementById('loading-overlay').style.display = 'none';
+        if (currentTech) forceTechLogout('Oturum sona erdi.'); else showLoginScreen();
+        return;
+      }
+      try {
+        const role = (await rtdb.ref('roles/' + user.uid).once('value')).val();
+        if (!role || role.role !== 'tech' || role.ws !== WORKSPACE) {
+          await fbAuth.signOut();
+          document.getElementById('loading-overlay').style.display = 'none';
+          showLoginScreen(); showLoginError('Bu hesap Teknisyen Paneli için yetkili değil.');
+          return;
+        }
+        if (role.mustChange) {
+          document.getElementById('loading-overlay').style.display = 'none';
+          const ok = await requirePasswordChange(user, 't', role.id);
+          if (!ok) return;
+        }
+        _pendingSecureTechId = role.id;
+        startLists();
+      } catch (e) {
+        document.getElementById('loading-overlay').style.display = 'none';
+        showLoginScreen(); showLoginError('Sunucuya bağlanılamadı.');
+      }
+    });
+  } else {
+    fbAuth.signInAnonymously().catch(err => console.error('Anonim oturum açılamadı (dosya yükleme):', err));
+    fbAuth.onAuthStateChanged(user => { _techStorageAuthReady = !!user; });
+    startLists();
+  }
+})();
+let _pendingSecureTechId = null;
+
+// ── İlk güvenli girişte zorunlu şifre değişikliği ──────────
+let _lastLoginPw = null;
+let _pwChangeOpen = false;
+function requirePasswordChange(user, kind, id) {
+  _pwChangeOpen = true;
+  return new Promise(res => {
+    const resolve = v => { _pwChangeOpen = false; res(v); };
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px';
+    const inp = 'width:100%;padding:12px 14px;border:1.5px solid #dde3ec;border-radius:10px;font-size:16px;font-family:inherit;margin-bottom:10px';
+    wrap.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:22px">
+      <h3 style="font-size:16px;margin-bottom:8px">Yeni şifre belirleyin</h3>
+      <p style="font-size:13px;color:#6b7f99;margin-bottom:14px">Güvenliğiniz için sistem yenilendi. Devam etmeden önce en az 6 karakterlik yeni bir şifre belirleyin.</p>
+      <input type="password" id="pwc-cur" placeholder="Mevcut şifre" style="${inp};${_lastLoginPw ? 'display:none' : ''}">
+      <input type="password" id="pwc-new" placeholder="Yeni şifre" style="${inp}">
+      <input type="password" id="pwc-new2" placeholder="Yeni şifre (tekrar)" style="${inp}">
+      <div id="pwc-err" style="color:#e53935;font-size:12px;font-weight:600;min-height:16px;margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-outline" id="pwc-cancel">Çıkış</button>
+        <button class="btn btn-primary" id="pwc-ok">Kaydet ve Devam Et</button>
+      </div></div>`;
+    document.body.appendChild(wrap);
+    const err = m => { document.getElementById('pwc-err').textContent = m; };
+    document.getElementById('pwc-cancel').onclick = async () => { wrap.remove(); await fbAuth.signOut(); resolve(false); };
+    document.getElementById('pwc-ok').onclick = async () => {
+      const cur = _lastLoginPw || document.getElementById('pwc-cur').value;
+      const nw = document.getElementById('pwc-new').value;
+      if (nw.length < 6) return err('Yeni şifre en az 6 karakter olmalı.');
+      if (nw !== document.getElementById('pwc-new2').value) return err('Yeni şifreler eşleşmiyor.');
+      if (nw === cur) return err('Yeni şifre eskisiyle aynı olamaz.');
+      const btn = document.getElementById('pwc-ok'); btn.disabled = true;
+      try {
+        const cred = await fbAuth.signInWithEmailAndPassword(user.email, authPw(cur));
+        await cred.user.updatePassword(authPw(nw));
+        await rtdb.ref(`secrets/${WORKSPACE}/${kind}/${id}`).update({ password: nw, updatedAt: new Date().toISOString() });
+        await rtdb.ref(`roles/${cred.user.uid}/mustChange`).remove();
+        _lastLoginPw = null;
+        wrap.remove();
+        toast('Şifreniz güncellendi', 'success');
+        resolve(true);
+      } catch (e) {
+        btn.disabled = false;
+        if (e && e.code === 'auth/invalid-credential') { _lastLoginPw = null; document.getElementById('pwc-cur').style.display = ''; err('Mevcut şifre hatalı.'); }
+        else err('Kaydedilemedi: ' + (e.message || e.code));
+      }
+    };
+  });
+}
 
 let _loadingDone = false;
 function maybeFinishLoading() {
@@ -884,16 +999,41 @@ function maybeFinishLoading() {
 }
 
 function restoreSession() {
+  if (SECURE) {
+    const t = techniciansList.find(x => String(x.id) === String(_pendingSecureTechId));
+    if (t) { enterSession(t); return; }
+    showLoginScreen(); showLoginError('Teknisyen kaydınız bulunamadı.');
+    fbAuth.signOut().catch(() => {});
+    return;
+  }
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) {}
-  if (saved && saved.id) {
+  if (saved && saved.id && saved.sig) {
     const t = techniciansList.find(x => String(x.id) === String(saved.id));
-    if (t) { enterSession(t); return; }
+    // Oturum şifre imzasıyla doğrulanır — localStorage'daki numarayı
+    // değiştirerek başka teknisyen gibi girilemez.
+    if (t && saved.sig === pwSignature(t.password)) { enterSession(t); return; }
+  }
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  showLoginScreen();
+}
+function forceTechLogout(msg) {
+  try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  currentTech = null;
+  stopLiveData(); stopJobChatListener(); stopChatDataListener();
+  document.getElementById('job-chat-modal').classList.add('hidden');
+  if (SECURE) {
+    // Güvenli modda tüm dinleyiciler temiz başlasın diye sayfa yenilenir
+    try { if (msg) sessionStorage.setItem('tp_login_msg', msg); } catch(e) {}
+    fbAuth.signOut().finally(() => location.reload());
+    return;
   }
   showLoginScreen();
+  if (msg) showLoginError(msg);
 }
 
 function showLoginScreen() {
+  try { const m = sessionStorage.getItem('tp_login_msg'); if (m) { sessionStorage.removeItem('tp_login_msg'); setTimeout(() => showLoginError(m), 0); } } catch(e) {}
   document.getElementById('login-wrap').classList.remove('hidden');
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('header-session').classList.add('hidden');
@@ -905,28 +1045,44 @@ function showLoginError(msg) {
   el.style.display = 'block';
 }
 
-function techLogin() {
-  if (!_techLoaded) { toast('Bağlantı hazırlanıyor, birazdan tekrar deneyin', 'info'); return; }
-  const u = document.getElementById('login-username').value.trim().toLowerCase();
+async function techLogin() {
+  const u = normUser(document.getElementById('login-username').value);
   const p = document.getElementById('login-password').value;
   document.getElementById('login-error').style.display = 'none';
   if (!u || !p) { showLoginError('Kullanıcı adı ve şifre zorunludur.'); return; }
+  if (SECURE) {
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
+    try {
+      const id = (await rtdb.ref(`${dbRoot}/loginIndex/t/${loginKey(u)}`).once('value')).val();
+      if (id === null || id === undefined) throw { code: 'auth/invalid-credential' };
+      _loadingDone = false;
+      _lastLoginPw = p;
+      await fbAuth.signInWithEmailAndPassword(authEmail('t', id), authPw(p));
+    } catch (err) {
+      const code = err && err.code || '';
+      showLoginError(code === 'auth/too-many-requests' ? 'Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.' : 'Kullanıcı adı veya şifre hatalı.');
+      btn.disabled = false; btn.innerHTML = '🔐 Giriş Yap';
+    }
+    return;
+  }
+  if (!_techLoaded) { toast('Bağlantı hazırlanıyor, birazdan tekrar deneyin', 'info'); return; }
 
-  const t = techniciansList.find(x => (x.username||'').toLowerCase() === u);
+  const t = techniciansList.find(x => normUser(x.username) === u);
   if (!t || (t.password||'') !== p) {
     showLoginError('Kullanıcı adı veya şifre hatalı.');
     return;
   }
   const btn = document.getElementById('login-btn');
   btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ id: t.id, name: t.name })); } catch(e) {}
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ id: t.id, name: t.name, sig: pwSignature(t.password) })); } catch(e) {}
   setTimeout(() => enterSession(t), 150);
 }
 
 let techType = 'ic'; // 'ic' (İç Teknisyen) | 'dis' (Dış Teknisyen)
 
 function enterSession(t) {
-  currentTech = { id: t.id, name: t.name || '', spec: t.spec || '' };
+  currentTech = { id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password) };
   techType = t.type === 'dis' ? 'dis' : 'ic'; // tip tanımlı değilse varsayılan: İç Teknisyen
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
@@ -981,6 +1137,7 @@ function switchTechPage(page) {
 //  laboratuvar (admin) aynı dizide yazışır.
 // ═══════════════════════════════════════════════════════
 let _jobChatRef = null;
+let _jobChatHandler = null;
 let _jobChatMessages = [];
 let _activeJobChatId = null;
 
@@ -1002,14 +1159,14 @@ function closeJobChatModal() {
 function startJobChatListener() {
   if (_jobChatRef || !_activeJobChatId) return;
   _jobChatRef = rtdb.ref(`${dbRoot}/chats/${_activeJobChatId}/messages`);
-  _jobChatRef.on('value', snap => {
+  _jobChatHandler = _jobChatRef.on('value', snap => {
     const data = snap.val() || {};
     _jobChatMessages = Object.values(data).sort((a,b) => (a.timestamp||'').localeCompare(b.timestamp||''));
     renderChatMessages();
   });
 }
 function stopJobChatListener() {
-  if (_jobChatRef) { _jobChatRef.off(); _jobChatRef = null; }
+  if (_jobChatRef) { _jobChatRef.off('value', _jobChatHandler); _jobChatRef = null; _jobChatHandler = null; }
   _jobChatMessages = [];
 }
 
@@ -1027,8 +1184,8 @@ function renderChatMessages() {
       if (m.fileUrl) {
         const isImg = /\.(png|jpe?g|gif|webp)$/i.test(m.fileName||'');
         fileHtml = isImg
-          ? `<img src="${escHtml(m.fileUrl)}" class="chat-file-img" onclick="window.open('${escHtml(m.fileUrl)}','_blank')">`
-          : `<a href="${escHtml(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">📎 ${escHtml(m.fileName||'Dosya')}</a>`;
+          ? `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener"><img src="${safeUrl(m.fileUrl)}" class="chat-file-img"></a>`
+          : `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener" class="chat-file-chip">📎 ${escHtml(m.fileName||'Dosya')}</a>`;
       }
       return `<div class="chat-bubble-row ${mine?'mine':'theirs'}">
         <div class="chat-sender-label">${mine ? 'Siz' : roleIcon + ' ' + chatRoleLabel(m.senderRole)}</div>
@@ -1079,7 +1236,7 @@ async function onChatFilePicked(fileListObj) {
   note.classList.remove('hidden');
   try {
     const path = `chatFiles/${WORKSPACE}/${_activeJobChatId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     await ref.put(file);
     const url = await ref.getDownloadURL();
     const msgId = Date.now();
@@ -1111,6 +1268,7 @@ function techLogout() {
   stopJobChatListener();
   stopChatDataListener();
   document.getElementById('job-chat-modal').classList.add('hidden');
+  if (SECURE) { fbAuth.signOut().finally(() => location.reload()); return; }
   showLoginScreen();
 }
 
@@ -1118,18 +1276,20 @@ function techLogout() {
 let _jobsRef = null, _pendingRef = null;
 function startLiveData() {
   if (_jobsRef) return; // zaten dinleniyor
-  _jobsRef = rtdb.ref(dbRoot + '/jobs');
+  // Sadece bu teknisyene atanmış kayıtlar sorgulanır (kurallar da bunu zorunlu kılar)
+  _jobsRef = rtdb.ref(dbRoot + '/jobs').orderByChild('techId').equalTo(currentTech.id);
   _jobsRef.on('value', snap => {
     const data = snap.val() || {};
     allJobs = Object.values(data).filter(j => j.techId === currentTech.id && !j.deleted);
     renderAll();
-  });
-  _pendingRef = rtdb.ref(dbRoot + '/pendingJobs');
+    syncTechChatThreads();
+  }, err => console.error('İşler okunamadı:', err));
+  _pendingRef = rtdb.ref(dbRoot + '/pendingJobs').orderByChild('techId').equalTo(currentTech.id);
   _pendingRef.on('value', snap => {
     const data = snap.val() || {};
     allPendingJobs = Object.values(data).filter(p => p.techId === currentTech.id);
     renderAll();
-  });
+  }, err => console.error('Onay bekleyenler okunamadı:', err));
 }
 function stopLiveData() {
   if (_jobsRef) { _jobsRef.off(); _jobsRef = null; }
@@ -1148,37 +1308,36 @@ let _chatDataRef = null;
 let _chatSeenMsgIds = {};  // threadId -> Set(msgId)
 let _chatFirstLoad = true; // ilk yüklemede geçmiş mesajlar için bildirim gösterme
 
+// Her atanmış iş için sadece SON mesajı dinleyen hafif dinleyiciler
+// (önceki sürüm laboratuvarın TÜM sohbetlerini indiriyordu; güvenli
+// modda kurallar teknisyene sadece kendi işlerinin sohbetini açar).
+let _techChatRefs = {};
+let _techChatListenStart = 0;
 function startChatDataListener() {
-  if (_chatDataRef || !currentTech) return;
-  _chatDataRef = rtdb.ref(dbRoot + '/chats');
-  _chatDataRef.on('value', snap => {
-    const newChats = snap.val() || {};
-    const myJobIds = new Set(allJobs.map(j => j.id));
-
-    Object.keys(newChats).forEach(tid => {
-      if (!tid.startsWith('job_')) return;
-      const jobId = parseInt(tid.slice(4));
-      if (!myJobIds.has(jobId)) return;
-
-      const msgs = newChats[tid].messages ? Object.values(newChats[tid].messages) : [];
-      const seenSet = _chatSeenMsgIds[tid] || (_chatSeenMsgIds[tid] = new Set());
-      msgs.forEach(m => {
-        if (!seenSet.has(m.id)) {
-          const isChatOpen = _activeJobChatId === tid;
-          if (!_chatFirstLoad && m.senderRole !== 'technician' && !isChatOpen) {
-            showChatNotification(jobId, m);
-          }
-          seenSet.add(m.id);
-        }
-      });
-    });
-    _chatFirstLoad = false;
+  if (!currentTech) return;
+  _techChatListenStart = Date.now();
+  syncTechChatThreads();
+}
+function syncTechChatThreads() {
+  if (!currentTech || !_techChatListenStart) return;
+  const wanted = new Set(allJobs.map(j => 'job_' + j.id));
+  Object.keys(_techChatRefs).forEach(tid => { if (!wanted.has(tid)) { _techChatRefs[tid].off(); delete _techChatRefs[tid]; } });
+  wanted.forEach(tid => {
+    if (_techChatRefs[tid]) return;
+    const ref = rtdb.ref(`${dbRoot}/chats/${tid}/messages`).orderByKey().limitToLast(1);
+    _techChatRefs[tid] = ref;
+    ref.on('child_added', snap => {
+      const m = snap.val();
+      if (!m) return;
+      const isNew = m.timestamp && Date.parse(m.timestamp) > _techChatListenStart - 5000;
+      if (isNew && m.senderRole !== 'technician' && _activeJobChatId !== tid) showChatNotification(parseInt(tid.slice(4)), m);
+    }, err => console.warn('Sohbet dinlenemedi:', tid, err && err.code));
   });
 }
 function stopChatDataListener() {
-  if (_chatDataRef) { _chatDataRef.off(); _chatDataRef = null; }
-  _chatSeenMsgIds = {};
-  _chatFirstLoad = true;
+  Object.values(_techChatRefs).forEach(r => r.off());
+  _techChatRefs = {};
+  _techChatListenStart = 0;
 }
 
 // Gerçek isimler yerine sadece rol etiketi gösterilir (hekim ↔ teknisyen
@@ -1359,7 +1518,7 @@ function renderJobsByStage() {
           <option value="Tasarımda"  ${j.status==='Tasarımda' ?'selected':''}>🎨 Tasarımda</option>
           <option value="Üretimde"   ${j.status==='Üretimde'  ?'selected':''}>🔧 Üretimde</option>
           <option value="Makyajda"   ${j.status==='Makyajda'  ?'selected':''}>💄 Makyajda</option>
-          <option value="Tamamlandı" ${j.status==='Tamamlandı'?'selected':''}>✅ Tamamla</option>
+          <option value="Tamamlama Onayı" ${j.status==='Tamamlama Onayı'?'selected':''}>✅ Bitti → Onaya</option>
         </select>
       </td>` : ''}
     </tr>`;
@@ -1436,10 +1595,13 @@ function renderCompletedJobs() {
 }
 
 function techSetStatus(jobId, status) {
-  const updates = { status };
-  if (status === 'Tamamlandı') updates.completedAt = new Date().toISOString();
+  // "Tamamlandı" hekimin carisine borç yazdığı için son onay yöneticidedir;
+  // teknisyen işi "Tamamlama Onayı"na gönderir.
+  if (status === 'Tamamlandı') status = 'Tamamlama Onayı';
+  const updates = { status, statusUpdatedAt: new Date().toISOString() };
+  if (status === 'Tamamlama Onayı') updates.submittedForApprovalAt = new Date().toISOString();
   rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(updates)
-    .then(() => toast(status === 'Tamamlandı' ? '✅ İş tamamlandı!' : '🔄 Durum güncellendi', 'success'))
+    .then(() => toast(status === 'Tamamlama Onayı' ? '✅ İş bitti olarak yönetici onayına gönderildi' : '🔄 Durum güncellendi', 'success'))
     .catch(e => toast('Hata: ' + e.message, 'error'));
 }
 
@@ -1668,7 +1830,7 @@ function renderFileManager() {
     listEl.innerHTML = files.map((f,i) => `
       <div class="fm-file-row">
         <span class="fm-file-icon">📄</span>
-        <a class="fm-file-name" href="${f.url||'#'}" target="_blank" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
+        <a class="fm-file-name" href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
         <button class="fm-file-del" onclick="deleteJobFile(${_fmJobId}, '${_fmFileType}', ${i})">🗑️ Sil</button>
       </div>`).join('');
   }
@@ -1815,7 +1977,7 @@ async function onDesignFilesPicked(jobId, fileListObj) {
   const uploaded = [];
   await Promise.all(files.map((file, idx) => new Promise(resolve => {
     const path = `techDesigns/${WORKSPACE}/${jobId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(path);
+    const ref = fbStorage.ref(userStoragePath(path));
     const task = ref.put(file);
     task.on('state_changed',
       snap => {
@@ -2138,6 +2300,7 @@ function submitOrderForm() {
       toothColor: f.color,
       techId: null,               // Otomatik atama yok — Dağıtım Merkezi'nden elle atanır
       techName: 'İç Teknisyen Portalı — ' + currentTech.name,
+      submittedByTechId: currentTech.id,
       note: combinedNote,
       orderGroupId: multiLine ? groupId : null,
       orderGroupIndex: multiLine ? idx : null,
@@ -2295,10 +2458,11 @@ function printOrderForm() {
   win.document.close();
 
   if (_lastSubmittedOrderGroupId) {
-    rtdb.ref(`${dbRoot}/orderForms`).orderByChild('orderGroupId').equalTo(_lastSubmittedOrderGroupId).once('value')
+    // Teknisyen sadece kendi gönderdiği formları sorgulayabilir
+    rtdb.ref(`${dbRoot}/orderForms`).orderByChild('submittedByTechId').equalTo(currentTech.id).once('value')
       .then(snap => {
         const data = snap.val() || {};
-        Object.keys(data).forEach(key => {
+        Object.keys(data).filter(key => data[key] && data[key].orderGroupId === _lastSubmittedOrderGroupId).forEach(key => {
           rtdb.ref(`${dbRoot}/orderForms/${key}`).update({ printed: true, printedAt: new Date().toISOString() }).catch(()=>{});
         });
       }).catch(()=>{});
@@ -2332,6 +2496,109 @@ function renderOrderHistory() {
     })
     .catch(() => { el.innerHTML = ''; });
 }
+</script>
+
+<!-- ═══ HAKKINDA / SÜRÜM BİLGİSİ ═══
+     Yeni bir güncelleme yayınlarken APP_INFO.versions dizisinin BAŞINA
+     yeni bir kayıt ekleyin: { v: 'sürüm', d: 'GG.AA.YYYY', t: 'başlık', items: [...] } -->
+<script>
+const APP_INFO = {
+ "name": "Teknisyen Paneli",
+ "mount": ".header .h-sub",
+ "block": false,
+ "versions": [
+  {
+   "v": "2.0.0",
+   "d": "11.12.2026",
+   "t": "Güvenlik ve onay akışı",
+   "items": [
+    "Laboratuvar güvenlik kurulumunu yaptıktan sonra giriş, sunucu tarafında doğrulanan hesaplarla yapılır.",
+    "Teknisyen yalnızca kendisine atanmış işleri ve onların sohbetlerini görür.",
+    "“Tamamla” artık işi “Tamamlama Onayı”na gönderir; son onay yönetimde (hekim carisine borç yazdığı için).",
+    "Oturum, başka bir teknisyenin numarası yazılarak taklit edilemez.",
+    "Sohbet bildirimleri yalnızca kendi işler için hafif dinleyicilerle çalışır."
+   ]
+  },
+  {
+   "v": "1.x",
+   "d": "12.08.2026 – 02.09.2026",
+   "t": "Ara güncellemeler",
+   "items": [
+    "İş kabulü, tasarım yükleme, implant notu ve sohbet eklendi (ayrıntılı sürüm notu tutulmamış)."
+   ]
+  },
+  {
+   "v": "1.0.0",
+   "d": "09.08.2026",
+   "t": "İlk sürüm",
+   "items": [
+    "Teknisyenlerin işlerini takip ettiği panel yayına alındı."
+   ]
+  }
+ ]
+};
+(function setupAboutPanel() {
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const cur = APP_INFO.versions[0];
+  const css = document.createElement('style');
+  css.textContent = `
+    .about-chip{display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:2px 9px;border-radius:20px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle;white-space:nowrap}
+    .about-chip:hover{background:rgba(255,255,255,.18)}
+    .about-chip.block{display:flex;width:100%;justify-content:center;margin:0 0 8px;padding:6px 9px;color:#94a3b8;border-color:rgba(255,255,255,.15)}
+    #about-overlay{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9500;display:none;align-items:center;justify-content:center;padding:18px;font-family:inherit}
+    #about-overlay.open{display:flex}
+    #about-box{background:#fff;color:#1a2740;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #dde3ec;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    #about-box .ab-title{font-size:16px;font-weight:800}
+    #about-box .ab-sub{font-size:12px;color:#6b7f99;margin-top:3px}
+    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#6b7f99;padding:4px 8px;border-radius:8px}
+    #about-box .ab-body{padding:16px 22px 20px;overflow-y:auto}
+    #about-box .ab-cur{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+    #about-box .ab-kv{background:#f0f4f8;border-radius:10px;padding:8px 12px;font-size:12px;color:#6b7f99}
+    #about-box .ab-kv b{display:block;font-size:14px;color:#1a2740}
+    #about-box .ab-ver{border-left:3px solid #dde3ec;padding:2px 0 2px 14px;margin-bottom:16px}
+    #about-box .ab-ver.latest{border-left-color:#1565c0}
+    #about-box .ab-vh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    #about-box .ab-vn{font-weight:800;font-size:14px}
+    #about-box .ab-vt{font-weight:700;font-size:13px}
+    #about-box .ab-vd{font-size:11.5px;color:#6b7f99}
+    #about-box .ab-new{font-size:10px;font-weight:800;background:#1565c0;color:#fff;border-radius:20px;padding:2px 8px}
+    #about-box ul{margin:6px 0 0 18px;font-size:12.8px;line-height:1.6}
+    #about-box .ab-foot{font-size:11px;color:#6b7f99;border-top:1px solid #dde3ec;padding-top:12px;margin-top:4px}`;
+  document.head.appendChild(css);
+  const ov = document.createElement('div');
+  ov.id = 'about-overlay';
+  ov.innerHTML = `<div id="about-box" role="dialog" aria-modal="true" aria-label="Hakkında">
+    <div class="ab-head"><div><div class="ab-title">${esc(APP_INFO.name)} — Hakkında</div><div class="ab-sub">DIGICAD Dental Laboratuvar</div></div>
+      <button class="ab-close" aria-label="Kapat" onclick="closeAbout()">✕</button></div>
+    <div class="ab-body">
+      <div class="ab-cur">
+        <div class="ab-kv">Sürüm<b>v${esc(cur.v)}</b></div>
+        <div class="ab-kv">Güncelleme tarihi<b>${esc(cur.d)}</b></div>
+      </div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:10px">Güncelleme geçmişi</div>
+      ${APP_INFO.versions.map((x, i) => `<div class="ab-ver ${i === 0 ? 'latest' : ''}">
+        <div class="ab-vh"><span class="ab-vn">v${esc(x.v)}</span><span class="ab-vt">${esc(x.t)}</span>${i === 0 ? '<span class="ab-new">GÜNCEL</span>' : ''}</div>
+        <div class="ab-vd">${esc(x.d)}</div>
+        <ul>${(x.items || []).map(it => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('')}
+      <div class="ab-foot">Bir sorun görürseniz laboratuvara bildirirken bu sürüm numarasını (v${esc(cur.v)}) belirtin.</div>
+    </div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) closeAbout(); });
+  document.body.appendChild(ov);
+  window.openAbout = () => ov.classList.add('open');
+  window.closeAbout = () => ov.classList.remove('open');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'about-chip' + (APP_INFO.block ? ' block' : '');
+  btn.title = 'Sürüm bilgisi ve güncelleme geçmişi';
+  btn.innerHTML = `ℹ️ v${esc(cur.v)} · Hakkında`;
+  btn.onclick = e => { e.stopPropagation(); openAbout(); };
+  const mount = document.querySelector(APP_INFO.mount);
+  if (APP_INFO.block && mount) mount.insertBefore(btn, mount.firstChild);
+  else if (mount) mount.appendChild(btn);
+  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#0c1a2e;color:#fff'; document.body.appendChild(btn); }
+})();
 </script>
 </body>
 </html>

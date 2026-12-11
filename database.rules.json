@@ -1,0 +1,295 @@
+{
+  "rules": {
+    ".read": "auth != null && root.child('meta/admins/'+auth.uid).val() === true",
+    ".write": "auth != null && root.child('meta/admins/'+auth.uid).val() === true",
+    "public": {
+      ".read": true,
+      "secureMode": {
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "meta": {
+      "owner": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password'",
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'"
+      },
+      "admins": {
+        "$uid": {
+          ".write": "auth != null && $uid === auth.uid && newData.val() === true && newData.parent().parent().child('owner').val() === auth.uid && auth.token.firebase.sign_in_provider === 'password'"
+        }
+      }
+    },
+    "roles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "mustChange": {
+          ".write": "auth != null && auth.uid === $uid && !newData.exists()"
+        }
+      }
+    },
+    "db": {
+      "$ws": {
+        "loginIndex": {
+          "$kind": {
+            "$key": {
+              ".read": true
+            }
+          }
+        },
+        "settings": {
+          "portalBalanceEnabled": {
+            ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) || (auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
+          },
+          "gipDirectMode": {
+            ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')"
+          }
+        },
+        "doctors": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))",
+          "$drId": {
+            ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('roles/'+auth.uid+'/id').val() === $drId"
+          }
+        },
+        "technicians": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
+        },
+        "jobs": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())",
+          "$jid": {
+            ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')",
+            ".read": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())",
+            "statusUpdatedAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "statusUpdatedBy": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "submittedForApprovalAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "acceptedByTech": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "acceptedAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "acceptedByTechName": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "designFiles": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "designFilesUpdatedAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "implantParts": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 2000)"
+            },
+            "files": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "status": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()",
+              ".validate": "!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || (newData.isString() && newData.val() !== 'Tamamlandı')"
+            }
+          },
+          ".indexOn": [
+            "drId"
+          ]
+        },
+        "pendingJobs": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())",
+          "$pid": {
+            ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && ((!data.exists() && (newData.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() || newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('status').val() === 'Onay Bekliyor') || (!newData.exists() && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val() && data.child('status').val() === 'Reddedildi')))",
+            ".read": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())",
+            "patient": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)"
+            },
+            "note": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 10000)"
+            },
+            "files": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()"
+            },
+            "designFiles": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() !== 'Reddedildi' && data.parent().exists()"
+            }
+          },
+          ".indexOn": [
+            "drId"
+          ]
+        },
+        "doctorSubmissions": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())",
+          "$sid": {
+            ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && newData.child('status').val() === 'Yeni')",
+            "patient": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)",
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')"
+            },
+            "notes": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 5000)",
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')"
+            },
+            "implantBrand": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)"
+            },
+            "color": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 100)"
+            },
+            "jobType": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)"
+            },
+            "cancelRequestReason": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 1000)",
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')"
+            },
+            ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()",
+            "files": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')",
+              "$i": {
+                ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['name','url'])",
+                "name": {
+                  ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
+                },
+                "url": {
+                  ".validate": "newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000"
+                },
+                "size": {
+                  ".validate": "newData.isNumber()"
+                },
+                "$other": {
+                  ".validate": "!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
+                }
+              }
+            },
+            "cancelRequested": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')",
+              ".validate": "!newData.exists() || newData.isBoolean()"
+            },
+            "cancelRequestedAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+            },
+            "cancelRejectedAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && (data.parent().child('status').val() === 'Yeni' || data.parent().child('status').val() === 'İncelendi' || data.parent().child('status').val() === 'Aktarıldı')",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+            },
+            "$other": {
+              ".validate": "!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
+            },
+            "id": {
+              ".validate": "newData.isNumber()"
+            },
+            "drId": {},
+            "doctorName": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 120)"
+            },
+            "teeth": {
+              "$i": {
+                ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isNumber() && newData.val() >= 11 && newData.val() <= 48"
+              }
+            },
+            "jaw": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 20)"
+            },
+            "dateout": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 10)"
+            },
+            "designSource": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 10)"
+            },
+            "status": {},
+            "createdAt": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+            },
+            "source": {
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+            }
+          },
+          ".indexOn": [
+            "drId"
+          ]
+        },
+        "payments": {
+          ".read": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))",
+          ".indexOn": [
+            "drId"
+          ]
+        },
+        "statementClosures": {
+          ".read": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) && (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() === 'on' || (root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/portalBalance').val() !== 'off' && root.child('db/'+$ws+'/settings/portalBalanceEnabled').val() === true))",
+          ".indexOn": [
+            "drId"
+          ]
+        },
+        "orderForms": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'submittedByTechId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())",
+          "$oid": {
+            ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && !data.exists() && newData.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val())",
+            "printed": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            "printedAt": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()"
+            },
+            ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('submittedByTechId').val() === root.child('roles/'+auth.uid+'/num').val()"
+          },
+          ".indexOn": [
+            "submittedByTechId",
+            "orderGroupId"
+          ]
+        },
+        "chats": {
+          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')",
+          "$tid": {
+            ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val())",
+            ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')",
+            "messages": {
+              "$mid": {
+                ".write": "!data.exists() && ((((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/drId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'doctor') || (((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && root.child('db/'+$ws+'/jobs/'+$tid.replace('job_','')+'/techId').val() === root.child('roles/'+auth.uid+'/num').val()) && newData.child('senderRole').val() === 'technician'))",
+                "text": {
+                  ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 5000)"
+                },
+                ".validate": "newData.hasChildren(['senderRole'])",
+                "id": {},
+                "senderRole": {},
+                "senderId": {},
+                "senderName": {
+                  ".validate": "(!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/doctors/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val()) && (!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists())) || newData.val() === root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/name').val())"
+                },
+                "fileUrl": {
+                  ".validate": "!newData.exists() || (newData.isString() && newData.val().beginsWith('https://') && newData.val().length <= 2000)"
+                },
+                "fileName": {
+                  ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 300)"
+                },
+                "timestamp": {},
+                "$other": {
+                  ".validate": "!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) && !((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "secrets": {
+      "$ws": {
+        "$kind": {
+          "$id": {
+            "password": {
+              ".write": "auth != null && data.parent().child('uid').val() === auth.uid && newData.isString() && newData.val().length >= 6 && newData.val().length <= 128"
+            },
+            "updatedAt": {
+              ".write": "auth != null && data.parent().child('uid').val() === auth.uid"
+            }
+          }
+        }
+      }
+    }
+  }
+}

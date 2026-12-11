@@ -1,0 +1,25 @@
+rules_version = '2';
+// DIGICAD — Firebase Storage kuralları
+//  • Herkes yalnızca kendi klasörüne (u/<uid>/...) yükleyebilir, oradakileri
+//    okuyabilir/silebilir. Başkasının klasörünü listeleyemez/silemez.
+//  • Yönetici ve personel hesapları tüm dosyaları okuyup silebilir.
+//  • Anonim oturumlar hiçbir şey yapamaz. Tek dosya en fazla 500 MB.
+//  (Dosyalar uygulamalarda "indirme bağlantısı" ile açılır; bu bağlantılar
+//   kurallardan bağımsız çalışır ve tahmin edilemez.)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function privileged() {
+      return signedIn() && request.auth.token.email in __PRIVILEGED_EMAILS__;
+    }
+    match /u/{uid}/{allPaths=**} {
+      allow read, delete: if signedIn() && (request.auth.uid == uid || privileged());
+      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.size < 500 * 1024 * 1024;
+    }
+    match /{allPaths=**} {
+      allow read, delete: if privileged();
+    }
+  }
+}
