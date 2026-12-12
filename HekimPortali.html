@@ -220,6 +220,20 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
 .modal-overlay{position:fixed;inset:0;background:rgba(10,20,35,.55);display:flex;align-items:center;justify-content:center;
   z-index:2500;padding:20px}
 .modal-overlay.hidden{display:none !important}
+/* ⭐ Değerlendirme / yeniden yapım */
+.fb-stars{display:flex;gap:6px;margin:4px 0 14px}
+.fb-star{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-size:22px;line-height:1;cursor:pointer;color:#c9ced1;transition:transform .12s}
+.fb-star.on{color:#C8963E;border-color:#C8963E;background:#FBF4E8}
+.fb-star:hover{transform:translateY(-1px)}
+.fb-star:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.fb-remake-toggle{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;cursor:pointer;margin-top:6px}
+.fb-remake-toggle.on{border-color:#C4506A;background:#FBEFF2}
+.fb-reasons{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.fb-reason{padding:7px 12px;border-radius:999px;border:1.5px solid var(--border);background:#fff;font-size:12.5px;cursor:pointer;font-family:inherit}
+.fb-reason.on{border-color:#C4506A;background:#C4506A;color:#fff}
+.fb-mini{font-size:11px;margin-top:4px;color:var(--text-soft)}
+.fb-mini .st{color:#C8963E;letter-spacing:1px}
+.fb-remake-badge{display:inline-block;margin-top:4px;font-size:10.5px;font-weight:700;color:#C4506A}
 .modal-box{background:#fff;border-radius:16px;width:100%;max-width:560px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .chat-modal-box{max-width:620px;max-height:82vh;overflow:hidden;display:flex;flex-direction:column}
 .modal-header{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
@@ -883,6 +897,20 @@ body{background:var(--bg)}
     <div class="modal-body" id="hist-detail-body"></div>
     <div class="modal-footer" id="hist-detail-footer">
       <button class="btn btn-outline" onclick="closeHistDetailModal()">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="fb-title">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="fb-title">İşi değerlendir</h3>
+      <button class="modal-close" onclick="closeFeedbackModal()" aria-label="Kapat">✕</button>
+    </div>
+    <div class="modal-body" id="feedback-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeFeedbackModal()">Vazgeç</button>
+      <button class="btn btn-primary" id="fb-submit" onclick="submitFeedback()">Gönder</button>
     </div>
   </div>
 </div>
@@ -2437,6 +2465,111 @@ function setMyJobsTab(tab) {
   renderMyJobsList();
 }
 
+// ═══════════════════════════════════════════════════════
+//  ⭐ TESLİM SONRASI DEĞERLENDİRME + 🔁 YENİDEN YAPIM TALEBİ
+//  Hekim tamamlanan işe 1–5 puan verir (jobs/{id}/doctorFeedback).
+//  "Yeniden yapım" seçilirse nedeniyle birlikte, ilk işe bağlı
+//  (remakeOf) yeni bir talep doctorSubmissions'a düşer; laboratuvar
+//  onu normal talep gibi işler, Kalite Raporu bu kayıtları sayar.
+// ═══════════════════════════════════════════════════════
+const REMAKE_REASONS = [
+  ['color', 'Renk uyumsuz'], ['contact', 'Kontakt sorunu'], ['occlusion', 'Kapanış (oklüzyon)'],
+  ['margin', 'Kenar uyumu'], ['fracture', 'Kırık / çatlak'], ['fit', 'Oturmuyor'], ['other', 'Diğer']
+];
+let _fbJobId = null, _fbRating = 0, _fbRemake = false, _fbReason = '';
+function fbStarsText(n) { n = Math.max(0, Math.min(5, Number(n) || 0)); return '★'.repeat(n) + '☆'.repeat(5 - n); }
+function feedbackCellHtml(j) {
+  const fb = j.doctorFeedback;
+  let h = '';
+  if (fb && fb.rating) h += `<div class="fb-mini"><span class="st" aria-label="${Number(fb.rating)} / 5">${fbStarsText(fb.rating)}</span></div>`;
+  if (fb && fb.remake) h += `<div class="fb-remake-badge">🔁 Yeniden yapım istendi</div>`;
+  return h;
+}
+function openFeedbackModal(jobId) {
+  const j = _allJobsCache[jobId] || Object.values(_allJobsCache).find(x => Number(x.id) === Number(jobId));
+  if (!j || j.status !== 'Tamamlandı') return;
+  _fbJobId = j.id;
+  const fb = j.doctorFeedback || {};
+  _fbRating = Number(fb.rating) || 0; _fbRemake = false; _fbReason = '';
+  renderFeedbackBody(j, fb.note || '');
+  document.getElementById('feedback-modal').classList.remove('hidden');
+}
+function closeFeedbackModal() { document.getElementById('feedback-modal').classList.add('hidden'); _fbJobId = null; }
+function renderFeedbackBody(j, noteVal) {
+  const fb = j.doctorFeedback || {};
+  const already = !!fb.remake;
+  const def = addDaysStr(5);
+  document.getElementById('fb-title').textContent = 'İşi değerlendir';
+  document.getElementById('feedback-body').innerHTML = `
+    <div style="font-size:13px;margin-bottom:12px"><b>${escHtml(j.patient||'—')}</b> · ${escHtml(j.type||'')}</div>
+    <div style="font-size:12.5px;font-weight:700">Uyum ve genel memnuniyet</div>
+    <div class="fb-stars" role="radiogroup" aria-label="Puan">
+      ${[1,2,3,4,5].map(n => `<button type="button" class="fb-star ${n <= _fbRating ? 'on' : ''}" role="radio" aria-checked="${n === _fbRating}" aria-label="${n} puan" onclick="setFeedbackRating(${n})">★</button>`).join('')}
+    </div>
+    <label for="fb-note" style="font-size:12.5px;font-weight:700">Not (isteğe bağlı)</label>
+    <textarea id="fb-note" class="inp" rows="2" maxlength="500" style="width:100%;margin:6px 0 12px" placeholder="Örn: Renk çok iyi tuttu, kontaklar hafif sıkıydı">${escHtml(noteVal)}</textarea>
+    ${already
+      ? `<div class="fb-remake-toggle on" style="cursor:default"><div>🔁 <b>Yeniden yapım talebiniz iletildi</b><div style="font-size:11.5px;color:var(--text-soft);margin-top:2px">${escHtml(remakeReasonLabel(fb.remakeReason))}${fb.remakeAt ? ' · ' + new Date(fb.remakeAt).toLocaleDateString('tr-TR') : ''}</div></div></div>`
+      : `<div class="fb-remake-toggle ${_fbRemake ? 'on' : ''}" role="checkbox" tabindex="0" aria-checked="${_fbRemake}" onclick="toggleFeedbackRemake()" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();toggleFeedbackRemake()}">
+          <div style="font-size:18px">${_fbRemake ? '☑' : '☐'}</div>
+          <div><b>Sorun var, yeniden yapılmasını istiyorum</b><div style="font-size:11.5px;color:var(--text-soft);margin-top:2px">Talep bu işe bağlı olarak laboratuvara iletilir.</div></div>
+        </div>
+        <div id="fb-remake-fields" style="${_fbRemake ? '' : 'display:none'}">
+          <div style="font-size:12.5px;font-weight:700;margin-top:12px">Neden?</div>
+          <div class="fb-reasons">${REMAKE_REASONS.map(([k, l]) => `<button type="button" class="fb-reason ${_fbReason === k ? 'on' : ''}" onclick="setFeedbackReason('${k}')">${l}</button>`).join('')}</div>
+          <label for="fb-dateout" style="font-size:12.5px;font-weight:700">Yeni teslim tarihi</label>
+          <input type="date" id="fb-dateout" class="inp" min="${localDateStr()}" value="${def}" style="display:block;margin-top:6px">
+          <div style="font-size:11.5px;color:var(--text-soft);margin-top:8px">Yeni tarama gerekiyorsa dosyayı bu işin sohbetinden iletebilirsiniz.</div>
+        </div>`}
+  `;
+}
+function _fbKeepNote() { const n = document.getElementById('fb-note'); return n ? n.value : ''; }
+function _fbJob() { return _allJobsCache[_fbJobId] || Object.values(_allJobsCache).find(x => Number(x.id) === Number(_fbJobId)); }
+function setFeedbackRating(n) { _fbRating = n; const j = _fbJob(); if (j) { const d = document.getElementById('fb-dateout')?.value; renderFeedbackBody(j, _fbKeepNote()); if (d && document.getElementById('fb-dateout')) document.getElementById('fb-dateout').value = d; } }
+function toggleFeedbackRemake() { _fbRemake = !_fbRemake; const j = _fbJob(); if (j) renderFeedbackBody(j, _fbKeepNote()); }
+function setFeedbackReason(k) { _fbReason = k; const d = document.getElementById('fb-dateout')?.value; const j = _fbJob(); if (j) { renderFeedbackBody(j, _fbKeepNote()); if (d) document.getElementById('fb-dateout').value = d; } }
+function remakeReasonLabel(k) { const r = REMAKE_REASONS.find(x => x[0] === k); return r ? r[1] : (k || ''); }
+async function submitFeedback() {
+  const j = _fbJob();
+  if (!j || !currentDoctor) return;
+  if (!_fbRating) { toast('Lütfen 1–5 arası bir puan seçin', 'error'); return; }
+  const note = _fbKeepNote().trim().slice(0, 500);
+  const prev = j.doctorFeedback || {};
+  const now = new Date().toISOString();
+  const fb = { rating: _fbRating, at: now };
+  if (note) fb.note = note;
+  if (prev.remake) { fb.remake = true; fb.remakeReason = prev.remakeReason || 'other'; if (prev.remakeAt) fb.remakeAt = prev.remakeAt; if (prev.remakeSubId) fb.remakeSubId = prev.remakeSubId; }
+  let sub = null;
+  if (_fbRemake && !prev.remake) {
+    if (!_fbReason) { toast('Yeniden yapım nedenini seçin', 'error'); return; }
+    const dateout = document.getElementById('fb-dateout')?.value || '';
+    if (!dateout || dateout < localDateStr()) { toast('Geçerli bir teslim tarihi seçin', 'error'); return; }
+    const src = (typeof myAllSubmissions !== 'undefined' && j.sourceDoctorSubmissionId) ? myAllSubmissions.find(x => x.id === j.sourceDoctorSubmissionId) : null;
+    sub = {
+      id: Date.now(), drId: currentDoctor.id, doctorName: currentDoctor.name,
+      patient: String(j.patient || '').slice(0, 200), jobType: String(j.type || '').slice(0, 200),
+      notes: (`🔁 YENİDEN YAPIM — ${remakeReasonLabel(_fbReason)}` + (note ? `\n${note}` : '')).slice(0, 5000),
+      dateout, designSource: 'lab', status: 'Yeni', createdAt: now, source: 'hekim-portal',
+      remakeOf: Number(j.id), remakeReason: _fbReason
+    };
+    const color = j.toothColor || (src && src.color); if (color) sub.color = String(color).slice(0, 100);
+    if (src && Array.isArray(src.teeth) && src.teeth.length) { sub.teeth = src.teeth.filter(t => t >= 11 && t <= 48); if (src.jaw) sub.jaw = src.jaw; }
+    if (j.implantBrand || (src && src.implantBrand)) sub.implantBrand = String(j.implantBrand || src.implantBrand).slice(0, 200);
+    fb.remake = true; fb.remakeReason = _fbReason; fb.remakeAt = now; fb.remakeSubId = sub.id;
+  }
+  const btn = document.getElementById('fb-submit'); btn.disabled = true;
+  try {
+    if (sub) await rtdb.ref(`${dbRoot}/doctorSubmissions/${sub.id}`).set(sub);
+    await rtdb.ref(`${dbRoot}/jobs/${j.id}/doctorFeedback`).set(fb);
+    j.doctorFeedback = fb;
+    closeFeedbackModal();
+    renderMyJobsList();
+    toast(sub ? 'Yeniden yapım talebiniz laboratuvara iletildi' : 'Değerlendirmeniz için teşekkürler', 'success');
+  } catch (e) {
+    toast('Gönderilemedi: ' + e.message, 'error');
+  } finally { btn.disabled = false; }
+}
+
 function renderMyJobsList() {
   const el = document.getElementById('myjobs-list-container');
   if (!el || !currentDoctor) return;
@@ -2503,7 +2636,7 @@ function renderMyJobsList() {
       const dt = j.completedAt ? new Date(j.completedAt).toLocaleDateString('tr-TR') : '—';
       statusCell = `<span class="hist-row-badge done">${dt}</span>` + (j.deliveredAt
         ? `<div style="font-size:10.5px;color:var(--success);font-weight:700;margin-top:3px">Teslim edildi ${new Date(j.deliveredAt).toLocaleDateString('tr-TR')}</div>`
-        : `<div style="font-size:10.5px;color:var(--text-soft);margin-top:3px">Teslim bekleniyor</div>`);
+        : `<div style="font-size:10.5px;color:var(--text-soft);margin-top:3px">Teslim bekleniyor</div>`) + feedbackCellHtml(j);
     }
     const detailId = j.sourceDoctorSubmissionId || null;
     const unread = showChatCol && isThreadUnread('job_' + j.id);
@@ -2515,6 +2648,7 @@ function renderMyJobsList() {
       <td data-label="" style="white-space:nowrap">
         ${detailId ? `<button class="btn btn-outline btn-sm" title="Gönderdiğim talebin detayını gör (diş, renk, dosya, not)" onclick="openHistDetail(${Number(detailId)})">Detay</button>` : ''}
         ${showChatCol ? `<button class="btn btn-outline btn-sm ${unread ? 'has-unread' : ''}" onclick="openJobChatModal(${Number(j.id)})">${unread ? '● Yeni Mesaj' : 'Sohbet'}</button>` : ''}
+        ${myJobsTab === 'done' ? `<button class="btn btn-outline btn-sm" title="Uyumu puanlayın; sorun varsa yeniden yapım isteyin" onclick="openFeedbackModal(${Number(j.id)})">${j.doctorFeedback ? 'Değerlendirmem' : '⭐ Değerlendir'}</button>` : ''}
       </td>
     </tr>`;
   });
@@ -3431,6 +3565,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.5.0", "d": "12.12.2026", "t": "Değerlendirme ve tek tuşla yeniden yapım", "items": ["Tamamlanan işlerde \"⭐ Değerlendir\": uyumu 1–5 yıldızla puanlayıp not bırakabilirsiniz.", "Sorun varsa \"Yeniden yapılmasını istiyorum\" seçeneği: neden (renk, kontakt, kapanış, kenar uyumu, kırık, oturmuyor, diğer) ve yeni teslim tarihi seçilir; talep ilk işe bağlı olarak laboratuvara iletilir.", "Listede verdiğiniz puan ve yeniden yapım durumu görünür."]},
   {"v": "2.4.1", "d": "12.12.2026", "t": "Yardım asistanı yönetimden açılıp kapatılır", "items": ["Köşedeki 🤖 yardım butonu artık laboratuvarın kontrolünde: yönetici Yönetim Sistemi → Ayarlar'dan açtığında görünür, kapattığında gizlenir.", "Varsayılan olarak gizli; ayar değişince açık sayfaya anında yansır."]},
   {"v": "2.4.0", "d": "12.12.2026", "t": "Yeni görsel kimlik", "items": ["Laboratuvarın kendi malzemelerinden esinlenen yeni renkler: porselen beyazı zemin, koyu petrol başlıklar, freze yeşili butonlar ve diş eti pembesi vurgular.", "Başlığın altında VITA renk skalasını andıran şerit.", "Yeni yazı tipi (Onest); etiketler büyük harf yerine normal yazımla, daha kolay okunur.", "Daha sakin gölgeler, belirgin klavye odağı ve azaltılmış hareket tercihine uyum."]},
   {

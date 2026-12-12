@@ -108,6 +108,34 @@
             "designStatus": {
               ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()",
               ".validate": "!(root.child('roles/'+auth.uid+'/role').val() === 'tech') || newData.val() === 'submitted'"
+            },
+            "doctorFeedback": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('drId').val() === root.child('roles/'+auth.uid+'/num').val() && data.parent().child('status').val() === 'Tamamlandı'",
+              ".validate": "newData.hasChildren(['rating','at'])",
+              "rating": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+              },
+              "note": {
+                ".validate": "newData.isString() && newData.val().length <= 500"
+              },
+              "at": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "remake": {
+                ".validate": "newData.isBoolean()"
+              },
+              "remakeReason": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "remakeAt": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "remakeSubId": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": "false"
+              }
             }
           },
           ".indexOn": [
@@ -226,6 +254,12 @@
             },
             "source": {
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+            },
+            "remakeOf": {
+              ".validate": "newData.isNumber()"
+            },
+            "remakeReason": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
             }
           },
           ".indexOn": [
