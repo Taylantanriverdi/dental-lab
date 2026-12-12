@@ -13,10 +13,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg:#f0f4f8; --surface:#fff; --sidebar:#0c1a2e; --border:#dde3ec;
-  --text:#1a2740; --text-soft:#6b7f99; --primary:#1565c0; --primary-light:#e8f0fe;
-  --accent:#00b4d8; --success:#00897b; --warning:#f59e0b; --danger:#e53935;
-  --radius:14px; --shadow:0 2px 16px rgba(21,101,192,.08); --shadow-lg:0 8px 32px rgba(21,101,192,.15);
+  --bg:#EEF1EF; --surface:#fff; --sidebar:#172A2E; --border:#D5DEDB;
+  --text:#1C2B2D; --text-soft:#5E6F70; --primary:#0E6B6B; --primary-light:#E1EFEC;
+  --accent:#C4506A; --success:#2E7D5B; --warning:#C8963E; --danger:#B83A32;
+  --radius:14px; --shadow:0 2px 16px rgba(14,107,107,.08); --shadow-lg:0 8px 32px rgba(14,107,107,.15);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
@@ -29,7 +29,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .brand{display:flex;align-items:center;gap:14px;padding:22px 20px 20px;border-bottom:1px solid rgba(255,255,255,.07)}
 .brand-logo{width:42px;height:42px;background:linear-gradient(135deg,var(--accent),var(--primary));
   border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;
-  flex-shrink:0;box-shadow:0 4px 12px rgba(0,180,216,.35)}
+  flex-shrink:0;box-shadow:0 4px 12px rgba(196,80,106,.35)}
 .brand-name{font-weight:700;font-size:15px;line-height:1.2}
 .brand-sub{font-size:10px;color:#64748b;font-weight:400;letter-spacing:1px;text-transform:uppercase}
 .nav-section{padding:14px 12px 5px;font-size:9px;font-weight:700;letter-spacing:1.5px;color:#475569;text-transform:uppercase}
@@ -37,7 +37,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .nav-item{padding:10px 14px;margin-bottom:3px;border-radius:10px;cursor:pointer;display:flex;
   align-items:center;gap:12px;color:#94a3b8;transition:all .18s;font-size:13px;font-weight:500}
 .nav-item:hover{background:rgba(255,255,255,.07);color:#e2e8f0}
-.nav-item.active{background:linear-gradient(90deg,var(--primary),#1976d2);color:#fff;box-shadow:0 4px 12px rgba(21,101,192,.3)}
+.nav-item.active{background:linear-gradient(90deg,var(--primary),#13807F);color:#fff;box-shadow:0 4px 12px rgba(14,107,107,.3)}
 .nav-icon{font-size:16px;width:20px;text-align:center}
 .nav-badge{margin-left:auto;background:var(--danger);color:#fff;font-size:10px;font-weight:700;
   padding:2px 7px;border-radius:20px;min-width:20px;text-align:center}
@@ -76,7 +76,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 
 /* TABLE */
 table{width:100%;border-collapse:collapse}
-th{text-align:left;padding:11px 14px;background:#f7f9fc;color:var(--text-soft);
+th{text-align:left;padding:11px 14px;background:#F3F7F5;color:var(--text-soft);
   font-size:10px;text-transform:uppercase;letter-spacing:.8px;font-weight:700;
   border-bottom:2px solid var(--border);white-space:nowrap}
 td{padding:13px 14px;border-bottom:1px solid #edf2f7;font-size:13px;vertical-align:middle}
@@ -109,7 +109,7 @@ select.inp{cursor:pointer}
 .btn{padding:9px 18px;border-radius:9px;border:none;font-weight:600;cursor:pointer;font-size:12px;
   transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:inherit}
 .btn:active{transform:scale(.97)}
-.btn-primary{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(21,101,192,.25)}
+.btn-primary{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(14,107,107,.25)}
 .btn-primary:hover{background:#1251a3}
 .btn-outline{background:#fff;border:1.5px solid var(--border);color:var(--text)}
 .btn-outline:hover{border-color:var(--primary);color:var(--primary)}
@@ -149,7 +149,7 @@ select.inp{cursor:pointer}
   display:flex;justify-content:flex-end;gap:10px;flex-shrink:0}
 
 /* QUICK FORM */
-.quick-form{background:linear-gradient(135deg,#e8f0fe,#f0f9ff);border:2px dashed #93c5fd;
+.quick-form{background:linear-gradient(135deg,#E1EFEC,#f0f9ff);border:2px dashed #93c5fd;
   border-radius:14px;padding:22px;margin-bottom:20px;display:none}
 .quick-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 
@@ -186,7 +186,7 @@ select.inp{cursor:pointer}
   box-shadow:0 20px 60px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.1);color:#fff}
 .lock-dots{display:flex;gap:8px;justify-content:center;margin:20px 0 10px}
 .lock-dot{width:14px;height:14px;border-radius:50%;border:2px solid #475569;background:transparent;transition:all .15s}
-.lock-dot.filled{background:var(--accent);border-color:var(--accent);box-shadow:0 0 8px rgba(0,180,216,.5)}
+.lock-dot.filled{background:var(--accent);border-color:var(--accent);box-shadow:0 0 8px rgba(196,80,106,.5)}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 auto;width:fit-content}
 .num-btn{width:60px;height:60px;border-radius:50%;border:1.5px solid rgba(255,255,255,.15);
   background:rgba(255,255,255,.07);color:#fff;font-size:18px;font-weight:600;
@@ -199,7 +199,7 @@ select.inp{cursor:pointer}
 .dr-card{padding:12px 16px;border:1.5px solid var(--border);border-radius:10px;
   margin-bottom:8px;cursor:pointer;background:#fff;transition:all .15s;
   display:flex;align-items:center;justify-content:space-between}
-.dr-card:hover{border-color:var(--primary);box-shadow:0 2px 10px rgba(21,101,192,.1)}
+.dr-card:hover{border-color:var(--primary);box-shadow:0 2px 10px rgba(14,107,107,.1)}
 .dr-card.selected{border-color:var(--primary);background:var(--primary-light)}
 
 /* TOAST */
@@ -226,12 +226,12 @@ select.inp{cursor:pointer}
 .cn-detail{font-size:13px;color:var(--text);line-height:1.45}
 .cn-close{background:none;border:none;color:var(--text-soft);cursor:pointer;font-size:14px;padding:3px 6px;
   flex-shrink:0;border-radius:7px;transition:background .15s}
-.cn-close:hover{background:#f0f4f8;color:var(--text)}
+.cn-close:hover{background:#EEF1EF;color:var(--text)}
 
 /* 🤖 YARDIM ASİSTANI */
 #ai-helper-btn{position:fixed;bottom:24px;right:24px;width:54px;height:54px;border-radius:50%;
   background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;border:none;font-size:24px;
-  cursor:pointer;box-shadow:0 8px 24px rgba(21,101,192,.4);z-index:5000;transition:transform .15s}
+  cursor:pointer;box-shadow:0 8px 24px rgba(14,107,107,.4);z-index:5000;transition:transform .15s}
 #ai-helper-btn:hover{transform:scale(1.08)}
 .chat-modal-box{max-width:560px;display:flex;flex-direction:column;max-height:82vh}
 .chat-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -251,7 +251,7 @@ select.inp{cursor:pointer}
 .chat-header-title{font-size:15px;font-weight:700;color:var(--text)}
 .chat-header-sub{font-size:11.5px;color:var(--text-soft);margin-top:2px}
 .modal-close{background:none;border:none;font-size:18px;cursor:pointer;color:var(--text-soft);padding:4px 8px;border-radius:8px;flex-shrink:0}
-.modal-close:hover{background:#f0f4f8;color:var(--text)}
+.modal-close:hover{background:#EEF1EF;color:var(--text)}
 .ai-msg-row{display:flex;flex-direction:column;max-width:80%}
 .ai-msg-row.user{align-self:flex-end;align-items:flex-end}
 .ai-msg-row.bot{align-self:flex-start;align-items:flex-start}
@@ -279,14 +279,14 @@ select.inp{cursor:pointer}
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .cnf-close{background:none;border:none;color:var(--text-soft);cursor:pointer;font-size:14px;padding:3px 6px;
   flex-shrink:0;border-radius:7px;transition:background .15s}
-.cnf-close:hover{background:#f0f4f8;color:var(--text)}
+.cnf-close:hover{background:#EEF1EF;color:var(--text)}
 
 /* MESAJLAR (admin) */
 .chat-admin-layout{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:stretch;height:calc(100vh - 170px);min-height:520px;max-height:800px}
 .chat-thread-list-card{height:100%;overflow-y:auto;display:flex;flex-direction:column}
 .chat-thread-item{display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:10px;cursor:pointer;
   transition:background .15s;margin-bottom:2px}
-.chat-thread-item:hover{background:#f0f4f8}
+.chat-thread-item:hover{background:#EEF1EF}
 .chat-thread-item.active{background:var(--primary-light)}
 .chat-thread-avatar{width:38px;height:38px;border-radius:50%;background:var(--sidebar);color:#fff;display:flex;
   align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
@@ -307,7 +307,7 @@ select.inp{cursor:pointer}
 .chat-conv-wrap{display:flex;flex-direction:column;height:100%}
 .chat-conv-header{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:14px;flex-shrink:0;
   display:flex;align-items:center;justify-content:space-between;gap:12px}
-.chat-messages{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px;background:#f7f9fc}
+.chat-messages{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px;background:#F3F7F5}
 .chat-bubble-row{display:flex;flex-direction:column;max-width:65%}
 .chat-bubble-row.mine{align-self:flex-end;align-items:flex-end}
 .chat-bubble-row.theirs{align-self:flex-start;align-items:flex-start}
@@ -318,13 +318,13 @@ select.inp{cursor:pointer}
   border-radius:6px;opacity:0;transition:opacity .15s,background .15s,color .15s}
 .chat-bubble-row:hover .chat-msg-del{opacity:1}
 .chat-msg-del:hover{background:#fef2f2;color:var(--danger)}
-.chat-bubble{padding:10px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;word-break:break-word;box-shadow:0 1px 3px rgba(16,32,60,.08)}
+.chat-bubble{padding:10px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;word-break:break-word;box-shadow:0 1px 3px rgba(23,42,46,.08)}
 .chat-bubble-row.mine .chat-bubble{background:var(--primary);color:#fff;border-bottom-right-radius:5px}
 .chat-bubble-row.theirs .chat-bubble{background:#fff;color:var(--text);border-bottom-left-radius:5px;border:1px solid var(--border)}
 .chat-file-chip{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;text-decoration:none;
   font-size:12.5px;font-weight:600;margin-top:2px}
 .chat-bubble-row.mine .chat-file-chip{background:rgba(255,255,255,.18);color:#fff}
-.chat-bubble-row.theirs .chat-file-chip{background:#f0f4f8;color:var(--text);border:1px solid var(--border)}
+.chat-bubble-row.theirs .chat-file-chip{background:#EEF1EF;color:var(--text);border:1px solid var(--border)}
 .chat-file-img{max-width:220px;border-radius:12px;display:block;margin-top:4px;cursor:pointer}
 .chat-timestamp{font-size:10px;color:var(--text-soft);margin-top:4px;padding:0 4px}
 .chat-input-row{display:flex;align-items:center;gap:8px;padding:14px 18px;border-top:1px solid var(--border);flex-shrink:0;background:#fff}
@@ -486,7 +486,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .color-picker-wrap{display:flex;flex-wrap:wrap;gap:5px;padding:8px;background:#f8fafc;border-radius:10px;border:1.5px solid var(--border)}
 .color-btn{width:40px;height:40px;border-radius:8px;border:2px solid transparent;cursor:pointer;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .color-btn:hover{transform:scale(1.12);border-color:var(--primary)}
-.color-btn.selected{border-color:var(--primary);box-shadow:0 0 0 3px rgba(21,101,192,.2);transform:scale(1.12)}
+.color-btn.selected{border-color:var(--primary);box-shadow:0 0 0 3px rgba(14,107,107,.2);transform:scale(1.12)}
 .color-btn.none-btn{background:#e2e8f0;color:var(--text-soft);text-shadow:none}
 .color-group-lbl{width:100%;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text-soft);padding:2px 4px 0}
 .sel-color-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:#fff;border:1.5px solid var(--border);font-size:12px;font-weight:700}
@@ -528,9 +528,9 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .of-uppercase::placeholder{text-transform:none;color:#aab2bd;font-weight:500}
 .tooth-chart{display:grid;grid-template-columns:1fr 1fr;gap:0;font-family:Arial,sans-serif;user-select:none}
 .tooth-chart .tc-quad{padding:4px 6px}
-.tooth-chart .tc-quad.tl{border-right:1.5px solid #1a2740;border-bottom:1.5px solid #1a2740}
-.tooth-chart .tc-quad.tr{border-bottom:1.5px solid #1a2740}
-.tooth-chart .tc-quad.bl{border-right:1.5px solid #1a2740}
+.tooth-chart .tc-quad.tl{border-right:1.5px solid #1C2B2D;border-bottom:1.5px solid #1C2B2D}
+.tooth-chart .tc-quad.tr{border-bottom:1.5px solid #1C2B2D}
+.tooth-chart .tc-quad.bl{border-right:1.5px solid #1C2B2D}
 .tooth-chart .tc-quad.br{}
 .tooth-row{display:flex;justify-content:center;gap:1px}
 .tooth-row.tooth-numbers{font-size:8px;color:#5a6b7a;font-weight:700;margin-bottom:1px}
@@ -539,14 +539,14 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .tooth-btn{width:18px;height:22px;border:1px solid #c5cdd6;background:#fff;cursor:pointer;border-radius:2px;
   display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;color:#5a6b7a;
   transition:all .12s;padding:0}
-.tooth-btn:hover{border-color:#1a2740;background:#f5f7f9}
-.tooth-btn.selected{background:#1a2740;color:#fff;border-color:#1a2740}
+.tooth-btn:hover{border-color:#1C2B2D;background:#f5f7f9}
+.tooth-btn.selected{background:#1C2B2D;color:#fff;border-color:#1C2B2D}
 .tc-quad.tl .tooth-row.teeth, .tc-quad.tr .tooth-row.teeth{align-items:flex-end}
 .tc-quad.bl .tooth-row.teeth, .tc-quad.br .tooth-row.teeth{align-items:flex-start}
 
 /* Materyal radio listesi */
 .mat-row{display:flex;align-items:center;gap:7px;cursor:pointer;padding:1px 0}
-.mat-row input[type="radio"]{width:14px;height:14px;accent-color:#1a2740;cursor:pointer;margin:0}
+.mat-row input[type="radio"]{width:14px;height:14px;accent-color:#1C2B2D;cursor:pointer;margin:0}
 .mat-row span{font-size:11.5px;font-weight:600;letter-spacing:.3px}
 
 /* DISPATCH */
@@ -554,14 +554,14 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .d-col-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;border-radius:13px 13px 0 0}
 .d-col-body{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
 .d-card{background:#fff;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;transition:all .15s}
-.d-card:hover{border-color:var(--primary);box-shadow:0 2px 10px rgba(21,101,192,.1);transform:translateY(-1px)}
+.d-card:hover{border-color:var(--primary);box-shadow:0 2px 10px rgba(14,107,107,.1);transform:translateY(-1px)}
 .d-card.urgent{border-left:4px solid var(--danger)}
 .d-card.soon{border-left:4px solid var(--warning)}
 .d-card.mail-src{border-left:4px solid var(--accent)}
 .d-card.ok{border-left:4px solid var(--border)}
 .d-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700}
 .tech-lane{background:#fff;border:1.5px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px}
-.tech-lane-hdr{padding:12px 16px;background:linear-gradient(90deg,var(--primary),#1976d2);color:#fff;display:flex;align-items:center;justify-content:space-between}
+.tech-lane-hdr{padding:12px 16px;background:linear-gradient(90deg,var(--primary),#13807F);color:#fff;display:flex;align-items:center;justify-content:space-between}
 .tech-lane-body{padding:8px;display:flex;flex-direction:column;gap:6px;min-height:60px}
 .ab{padding:4px 9px;font-size:10px;border-radius:6px;border:none;font-weight:700;cursor:pointer;transition:all .15s}
 .ab-assign{background:var(--primary-light);color:var(--primary)}.ab-assign:hover{background:var(--primary);color:#fff}
@@ -572,7 +572,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .tech-card{padding:14px 16px;border:1.5px solid var(--border);border-radius:10px;
   margin-bottom:8px;background:#fff;transition:all .15s;
   display:flex;align-items:center;justify-content:space-between;gap:10px}
-.tech-card:hover{border-color:var(--primary);box-shadow:0 2px 10px rgba(21,101,192,.1)}
+.tech-card:hover{border-color:var(--primary);box-shadow:0 2px 10px rgba(14,107,107,.1)}
 .tech-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));
   display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0}
 .tech-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:20px}
@@ -596,7 +596,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .tech-stat-sub{font-size:11px;color:var(--text-soft);margin-top:2px}
 
 .badge-spec{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;
-  background:linear-gradient(90deg,#e8f0fe,#f0f9ff);color:var(--primary);border:1px solid #bfdbfe;white-space:nowrap}
+  background:linear-gradient(90deg,#E1EFEC,#f0f9ff);color:var(--primary);border:1px solid #bfdbfe;white-space:nowrap}
 .badge-spec.spec-Protez   {background:linear-gradient(90deg,#fce7f3,#fdf2f8);color:#be185d;border-color:#fbcfe8}
 .badge-spec.spec-Kronlar  {background:linear-gradient(90deg,#fef3c7,#fffbeb);color:#a16207;border-color:#fde68a}
 .badge-spec.spec-Implant  {background:linear-gradient(90deg,#dcfce7,#f0fdf4);color:#15803d;border-color:#bbf7d0}
@@ -607,27 +607,27 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .tech-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer;
   transition:all .2s;display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;overflow:hidden}
 .tech-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(180deg,var(--primary),var(--accent));transition:width .2s}
-.tech-card:hover{border-color:var(--primary);box-shadow:0 4px 14px rgba(21,101,192,.12);transform:translateX(2px)}
+.tech-card:hover{border-color:var(--primary);box-shadow:0 4px 14px rgba(14,107,107,.12);transform:translateX(2px)}
 .tech-card:hover::before{width:3px}
-.tech-card.selected{border-color:var(--primary);background:linear-gradient(90deg,rgba(21,101,192,.06),transparent)}
+.tech-card.selected{border-color:var(--primary);background:linear-gradient(90deg,rgba(14,107,107,.06),transparent)}
 .tech-card.selected::before{width:3px}
 .tech-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));
   display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0;
-  box-shadow:0 2px 6px rgba(21,101,192,.25)}
+  box-shadow:0 2px 6px rgba(14,107,107,.25)}
 .tech-avatar.lg{width:56px;height:56px;font-size:18px}
 
 .tech-perf-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;
   border:1px solid var(--border);background:#fff;margin-bottom:8px;cursor:pointer;transition:all .15s}
-.tech-perf-row:hover{border-color:var(--primary);box-shadow:0 2px 8px rgba(21,101,192,.1)}
+.tech-perf-row:hover{border-color:var(--primary);box-shadow:0 2px 8px rgba(14,107,107,.1)}
 .perf-bar-wrap{flex:1;background:#f1f5f9;border-radius:99px;height:8px;overflow:hidden;min-width:60px}
 .perf-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .4s}
-.perf-bar.gold{background:linear-gradient(90deg,#fbbf24,#f59e0b)}
+.perf-bar.gold{background:linear-gradient(90deg,#fbbf24,#C8963E)}
 .perf-bar.silver{background:linear-gradient(90deg,#94a3b8,#64748b)}
 .perf-bar.bronze{background:linear-gradient(90deg,#c2410c,#9a3412)}
 
 .tech-rank{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;
   font-size:11px;font-weight:800;background:#f1f5f9;color:var(--text-soft)}
-.tech-rank.gold  {background:linear-gradient(135deg,#fde68a,#f59e0b);color:#78350f;box-shadow:0 2px 4px rgba(245,158,11,.3)}
+.tech-rank.gold  {background:linear-gradient(135deg,#fde68a,#C8963E);color:#78350f;box-shadow:0 2px 4px rgba(245,158,11,.3)}
 .tech-rank.silver{background:linear-gradient(135deg,#e2e8f0,#94a3b8);color:#1e293b;box-shadow:0 2px 4px rgba(100,116,139,.3)}
 .tech-rank.bronze{background:linear-gradient(135deg,#fed7aa,#c2410c);color:#431407;box-shadow:0 2px 4px rgba(194,65,12,.3)}
 
@@ -649,6 +649,50 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 
 .tech-sort-head{cursor:pointer;user-select:none;transition:background .15s}
 .tech-sort-head:hover{background:#f1f5f9}
+</style>
+
+<!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
+     Porselen beyazı zemin, artikülatör petrolü başlıklar, freze yeşili eylemler,
+     diş eti pembesi vurgu ve başlık altında VITA renk skalası şeridi. -->
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="digicad-theme">
+:root{
+  --bg:#EEF1EF; --surface:#FFFFFF; --sidebar:#172A2E; --border:#D5DEDB;
+  --text:#1C2B2D; --text-soft:#5E6F70; --primary:#0E6B6B; --primary-light:#E1EFEC;
+  --accent:#C4506A; --success:#2E7D5B; --warning:#C8963E; --danger:#B83A32;
+  --gum:#C4506A; --gum-soft:#F6E4E8; --steel:#172A2E;
+  --shade-strip:linear-gradient(90deg,#F3EBDA 0 11%,#EEDFC2 11% 22%,#E7D1A6 22% 33%,#DDBF86 33% 44%,#D1AC6B 44% 55%,#C9B9A0 55% 66%,#B8AC98 66% 77%,#A89F92 77% 88%,#C4506A 88% 100%);
+  --radius:12px; --shadow:0 1px 2px rgba(23,42,46,.06),0 6px 18px rgba(23,42,46,.06); --shadow-lg:0 14px 40px rgba(23,42,46,.16);
+}
+html,body,button,input,select,textarea{font-family:'Onest','Sora',system-ui,sans-serif}
+body{background:var(--bg)}
+/* Başlık / kenar çubuğu altındaki renk skalası şeridi — tek imza öğe */
+.header{position:relative;background:var(--steel) !important}
+.header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--shade-strip)}
+.sidebar{background:var(--steel) !important}
+.sidebar::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--shade-strip);z-index:2}
+/* Logo karesi: diş eti pembesi, düz renk */
+.h-logo,.login-logo,.lock-logo,.brand-logo,#brand-logo{background:var(--gum) !important;box-shadow:none !important;border-radius:14px}
+/* Etiketler: büyük harf yerine normal yazım */
+.f-label,.si-label,.hd-label,.dr-label,.tc-quad-label,.stat-label,.form-label,label.f-label,.hist-table thead th,.list-table thead th,.tbl thead th,.data-table thead th,.section-title,.nav-section,.brand-sub,.h-sub,.lbl,.step-optional-tag,.hist-badge,.hist-row-badge,.badge{text-transform:none !important;letter-spacing:.01em !important}
+.f-label,.hist-table thead th,.list-table thead th{font-size:12px !important;font-weight:600 !important}
+/* Eylemler: düz freze yeşili, gradyan yok */
+.btn-primary{background:var(--primary) !important;box-shadow:none !important}
+.btn-primary:hover:not(:disabled){background:#0B5A5A !important;filter:none !important}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary)}
+/* Kartlar: daha sakin gölge, ince kenarlık */
+.card,.step-card,.modal-box,.login-card,.lock-card{box-shadow:var(--shadow)}
+.card,.step-card{border:1px solid var(--border)}
+/* Seçili diş ve renk çipleri */
+.tooth-btn.selected{background:var(--primary) !important;border-color:var(--primary) !important;box-shadow:0 0 0 3px rgba(14,107,107,.18) !important}
+.color-chip.selected{background:var(--steel) !important;border-color:var(--steel) !important}
+/* Aktif menü öğesi: sol kenarda diş eti çizgisi */
+.nav-item.active{background:rgba(255,255,255,.08) !important;box-shadow:inset 3px 0 0 var(--gum) !important;color:#fff !important}
+.h-nav.active{background:#fff !important;color:var(--steel) !important}
+/* Klavye odağı her zaman görünür */
+:focus-visible{outline:2px solid var(--gum);outline-offset:2px}
+.inp:focus,.of-input:focus,input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
 <body>
@@ -747,7 +791,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 </div>
 
 <!-- Workspace Seçim Ekranı -->
-<div id="ws-screen" style="position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#0c1a2e,#1e293b);z-index:4800;display:none;align-items:center;justify-content:center;padding:20px;flex-direction:column;gap:30px">
+<div id="ws-screen" style="position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#172A2E,#1e293b);z-index:4800;display:none;align-items:center;justify-content:center;padding:20px;flex-direction:column;gap:30px">
   <div style="text-align:center;color:#fff">
     <div style="font-size:48px;margin-bottom:10px">🦷</div>
     <h1 style="font-size:26px;font-weight:700;margin-bottom:6px">Sistem Seçimi</h1>
@@ -756,16 +800,16 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
   <div style="display:flex;gap:20px;flex-wrap:wrap;justify-content:center;max-width:760px">
     <div class="ws-card" onclick="selectWorkspace('digicad')" style="background:#fff;padding:36px 28px;border-radius:22px;width:320px;cursor:pointer;transition:all .25s;border:3px solid transparent;box-shadow:0 10px 40px rgba(0,0,0,.2)">
       <div style="font-size:54px;text-align:center;margin-bottom:12px">🦷</div>
-      <h3 style="text-align:center;font-size:18px;font-weight:800;color:#1565c0;margin-bottom:6px">DIGICAD</h3>
-      <p style="text-align:center;font-size:13px;color:#1a2740;font-weight:600;margin-bottom:14px">Dental Laboratuvar</p>
-      <p style="text-align:center;font-size:11px;color:#6b7f99;line-height:1.5">Hekim, hasta ve iş kayıtları<br>Teknisyen yönetimi<br>Mail entegrasyonu & raporlar</p>
-      <p style="text-align:center;font-size:10px;color:#1565c0;margin-top:10px;font-weight:600">☁️ Bulut senkron (Firebase)</p>
+      <h3 style="text-align:center;font-size:18px;font-weight:800;color:#0E6B6B;margin-bottom:6px">DIGICAD</h3>
+      <p style="text-align:center;font-size:13px;color:#1C2B2D;font-weight:600;margin-bottom:14px">Dental Laboratuvar</p>
+      <p style="text-align:center;font-size:11px;color:#5E6F70;line-height:1.5">Hekim, hasta ve iş kayıtları<br>Teknisyen yönetimi<br>Mail entegrasyonu & raporlar</p>
+      <p style="text-align:center;font-size:10px;color:#0E6B6B;margin-top:10px;font-weight:600">☁️ Bulut senkron (Firebase)</p>
     </div>
     <div class="ws-card" onclick="selectWorkspace('primer')" style="background:#fff;padding:36px 28px;border-radius:22px;width:320px;cursor:pointer;transition:all .25s;border:3px solid transparent;box-shadow:0 10px 40px rgba(0,0,0,.2)">
       <div style="font-size:54px;text-align:center;margin-bottom:12px">🛠️</div>
       <h3 style="text-align:center;font-size:18px;font-weight:800;color:#7c3aed;margin-bottom:6px">PRİMER TEKNOLOJİ</h3>
-      <p style="text-align:center;font-size:13px;color:#1a2740;font-weight:600;margin-bottom:14px">Sarf Malzeme & Servis</p>
-      <p style="text-align:center;font-size:11px;color:#6b7f99;line-height:1.5">Bağımsız çalışan sistem<br>Tüm menüler kullanılabilir<br>Ödeme tahsilat takibi</p>
+      <p style="text-align:center;font-size:13px;color:#1C2B2D;font-weight:600;margin-bottom:14px">Sarf Malzeme & Servis</p>
+      <p style="text-align:center;font-size:11px;color:#5E6F70;line-height:1.5">Bağımsız çalışan sistem<br>Tüm menüler kullanılabilir<br>Ödeme tahsilat takibi</p>
       <p style="text-align:center;font-size:10px;color:#7c3aed;margin-top:10px;font-weight:600">💾 Yerel depolama (offline)</p>
     </div>
   </div>
@@ -774,7 +818,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 
 <style>
 .ws-card:hover { transform:translateY(-6px); box-shadow:0 20px 50px rgba(0,0,0,.3) !important }
-.ws-card:nth-child(1):hover { border-color:#1565c0 !important }
+.ws-card:nth-child(1):hover { border-color:#0E6B6B !important }
 .ws-card:nth-child(2):hover { border-color:#7c3aed !important }
 </style>
 
@@ -881,7 +925,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
       <div class="btn-group">
         <button class="btn btn-success btn-sm" onclick="openPaymentModal(detailDrId)" title="Bu hekim için yeni ödeme tahsilatı kaydet" style="background:#16a34a;border-color:#16a34a">💳 Tahsilat</button>
         <button class="btn btn-success btn-sm" onclick="openInvoiceModal(detailDrId)" title="Hekime aylık alacak bildirimi gönder">📤 Alacak Bildirimi</button>
-        <button class="btn btn-warning btn-sm" onclick="openStatementCloseModal(detailDrId)" title="Eski işleri arşivle, aynı hastadan iki kez ücret istemeyi önlemek için yeni dönem sıfırdan başlasın (hiçbir kayıt silinmez)" style="background:#f59e0b;border-color:#f59e0b;color:#fff">📋 Yeni Dönem Başlat</button>
+        <button class="btn btn-warning btn-sm" onclick="openStatementCloseModal(detailDrId)" title="Eski işleri arşivle, aynı hastadan iki kez ücret istemeyi önlemek için yeni dönem sıfırdan başlasın (hiçbir kayıt silinmez)" style="background:#C8963E;border-color:#C8963E;color:#fff">📋 Yeni Dönem Başlat</button>
         <button class="btn btn-danger btn-sm" onclick="exportDoctorPDF(detailDrId)">📄 PDF</button>
         <button class="btn btn-outline btn-sm" onclick="closeDetailModal()">✕ Kapat</button>
       </div>
@@ -896,7 +940,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
       <!-- Tarih aralığında yapılan işler — borç/tahsilat/hakediş bilgisi İÇERMEZ,
            sadece seçilen tarihler arasında hangi hastaya kaç adet hangi işin
            yapıldığını ve o aralığın toplam tutarını gösterir. -->
-      <div class="card" style="margin:14px 0;padding:14px 16px;background:#f7f9fc;border:1px solid var(--border)">
+      <div class="card" style="margin:14px 0;padding:14px 16px;background:#F3F7F5;border:1px solid var(--border)">
         <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px">📅 Teslim Tarihi Aralığında Yapılan İşler</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
           <div>
@@ -942,7 +986,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
         Ana ekrandaki (İşler / Ödemeler sekmeleri) liste, bu andan sonra <b>yeni gelen işler için sıfırdan başlar</b> —
         böylece aynı hastadan aynı iş için ekstre keserken yanlışlıkla ikinci kez ücret istemezsiniz.
       </p>
-      <div id="sc-summary" style="background:#f7f9fc;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;line-height:1.8"></div>
+      <div id="sc-summary" style="background:#F3F7F5;border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;line-height:1.8"></div>
       <div class="form-group" style="margin-bottom:16px">
         <label>Kapanış / Devir Tarihi</label>
         <input type="date" id="sc-close-date" class="inp inp-w100">
@@ -958,7 +1002,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeStatementCloseModal()">İptal</button>
-      <button class="btn btn-warning" id="sc-confirm-btn" onclick="confirmCloseStatement()" style="background:#f59e0b;border-color:#f59e0b;color:#fff">📋 Yeni Dönem Başlat</button>
+      <button class="btn btn-warning" id="sc-confirm-btn" onclick="confirmCloseStatement()" style="background:#C8963E;border-color:#C8963E;color:#fff">📋 Yeni Dönem Başlat</button>
     </div>
   </div>
 </div>
@@ -1067,7 +1111,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
       <div class="nav-section">Yönetim</div>
       <div class="nav-list">
         <div class="nav-item" onclick="showPage('mail',this)"><span class="nav-icon">📧</span>Mail Kutusu<span class="nav-badge" id="badge-mail" style="display:none;background:var(--primary)">0</span></div>
-        <div class="nav-item" style="color:#f59e0b" onclick="showPage('archive',this)"><span class="nav-icon">💰</span>Kasa / Arşiv</div>
+        <div class="nav-item" style="color:#C8963E" onclick="showPage('archive',this)"><span class="nav-icon">💰</span>Kasa / Arşiv</div>
         <div class="nav-item" style="color:#ef4444" onclick="showPage('expenses',this)"><span class="nav-icon">💸</span>Giderler</div>
         <div class="nav-item" style="color:#10b981" onclick="showPage('monthly',this)"><span class="nav-icon">📊</span>Aylık Rapor</div>
         <div class="nav-item" onclick="showPage('trash',this)"><span class="nav-icon">🗑️</span>Silinenler<span class="nav-badge" id="badge-trash" style="display:none">0</span></div>
@@ -1124,7 +1168,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
       </div>
 
       <!-- Tamamlama Onayı Uyarı Bandı (sadece bekleyen iş varsa görünür) -->
-      <div id="completion-approval-banner" style="display:none;background:linear-gradient(90deg,#fef3c7 0%,#fde68a 100%);border:1.5px solid #f59e0b;border-radius:12px;padding:14px 18px;margin-bottom:18px;box-shadow:0 2px 12px rgba(245,158,11,.15)">
+      <div id="completion-approval-banner" style="display:none;background:linear-gradient(90deg,#fef3c7 0%,#fde68a 100%);border:1.5px solid #C8963E;border-radius:12px;padding:14px 18px;margin-bottom:18px;box-shadow:0 2px 12px rgba(245,158,11,.15)">
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
           <div style="font-size:32px">📨</div>
           <div style="flex:1;min-width:200px">
@@ -1151,7 +1195,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
           <div class="stat-value mono" id="stat-exp-month" style="font-size:20px;line-height:1.2;color:var(--danger)">₺0</div>
           <div class="stat-sub" id="stat-exp-month-label">—</div>
         </div>
-        <div class="stat-box" style="border-top:3px solid #6b7f99">
+        <div class="stat-box" style="border-top:3px solid #5E6F70">
           <div class="stat-label">Toplam Gider</div>
           <div class="stat-value mono" id="stat-exp-total" style="font-size:20px;line-height:1.2;color:var(--text)">₺0</div>
           <div class="stat-sub">Tüm zamanlar</div>
@@ -1887,7 +1931,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
           </div>
         </div>
 
-        <div class="card" style="border-color:#f59e0b">
+        <div class="card" style="border-color:#C8963E">
           <div class="card-title">🚀 Gelen İş Paneli — Direkt Mod</div>
           <p style="font-size:12px;color:var(--text-soft);margin-bottom:14px">
             <b>Kapalıyken (varsayılan):</b> Gelen İş Paneli'nden gönderilen işler önce sizin "Onay Bekleyen" listenize düşer, siz onaylayınca "Devam Eden İşler"e geçer. Ayrıca panelde "🗑️ Sil" butonu kilitlidir.<br><br>
@@ -2214,7 +2258,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
             📧 Eksik alanları doldurun, ardından kaydedin. Hekim ve hasta otomatik dolduruldu.
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-            <div class="form-group" style="margin:0"><label>Hekim</label><input type="text" id="mj-dr" class="inp inp-w100" readonly style="background:#f7f9fc"></div>
+            <div class="form-group" style="margin:0"><label>Hekim</label><input type="text" id="mj-dr" class="inp inp-w100" readonly style="background:#F3F7F5"></div>
             <div class="form-group" style="margin:0"><label>Hasta Adı</label><input type="text" id="mj-patient" class="inp inp-w100" placeholder="Ad Soyad"></div>
             <div class="form-group" style="margin:0"><label>İş Türü</label><input type="text" id="mj-type" class="inp inp-w100" placeholder="Kron, Protez..."></div>
             <div class="form-group" style="margin:0"><label>Teknisyen</label><select id="mj-tech" class="inp inp-w100"><option value="">Atanmamış</option></select></div>
@@ -2374,10 +2418,10 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
         <div id="order-form-area" style="padding:18px 22px;background:#fff">
 
           <!-- ÜST BAŞLIK: Logo + Diş Şeması -->
-          <div style="display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1a2740;margin-bottom:14px">
+          <div style="display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:14px">
             <div style="text-align:center">
-              <div style="font-size:34px;font-weight:900;color:#1a2740;letter-spacing:1.5px;line-height:1">DC</div>
-              <div style="font-size:10px;font-weight:700;color:#1a2740;margin-top:3px;letter-spacing:.5px">DIGICAD DENTAL STUDIO</div>
+              <div style="font-size:34px;font-weight:900;color:#1C2B2D;letter-spacing:1.5px;line-height:1">DC</div>
+              <div style="font-size:10px;font-weight:700;color:#1C2B2D;margin-top:3px;letter-spacing:.5px">DIGICAD DENTAL STUDIO</div>
               <div style="font-size:8.5px;color:#5a6b7a;margin-top:5px;line-height:1.45">
                 Oğuzlar Mh. 1379 Sk. 13/12<br>
                 Balgat / Çankaya / Ankara<br>
@@ -2386,67 +2430,67 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
             </div>
             <div>
               <div id="of-tooth-chart"></div>
-              <h3 style="text-align:center;margin-top:8px;font-size:13px;letter-spacing:2.5px;color:#1a2740;font-weight:700">SİPARİŞ TAKİP FORMU</h3>
+              <h3 style="text-align:center;margin-top:8px;font-size:13px;letter-spacing:2.5px;color:#1C2B2D;font-weight:700">SİPARİŞ TAKİP FORMU</h3>
             </div>
           </div>
 
           <!-- 2 SÜTUN: KLİNİK/HEKİM + HASTA -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #1a2740;margin-bottom:10px">
-            <div style="padding:8px 10px;border-right:1.5px solid #1a2740">
-              <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:3px">KLİNİK / HEKİM</label>
-              <select id="of-doctor-sel" onchange="onOrderDoctorChange()" style="width:100%;border:none;font-size:14px;font-weight:700;outline:none;font-family:inherit;color:#1a2740;background:transparent;padding:2px 0;text-transform:uppercase">
+          <div style="display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #1C2B2D;margin-bottom:10px">
+            <div style="padding:8px 10px;border-right:1.5px solid #1C2B2D">
+              <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:3px">KLİNİK / HEKİM</label>
+              <select id="of-doctor-sel" onchange="onOrderDoctorChange()" style="width:100%;border:none;font-size:14px;font-weight:700;outline:none;font-family:inherit;color:#1C2B2D;background:transparent;padding:2px 0;text-transform:uppercase">
                 <option value="">— HEKİM SEÇİN —</option>
               </select>
             </div>
             <div style="padding:8px 10px">
-              <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:3px">HASTA ADI - SOYADI</label>
-              <input type="text" id="of-patient" class="of-uppercase" style="width:100%;border:none;font-size:14px;font-weight:700;outline:none;font-family:inherit;color:#1a2740;background:transparent;padding:2px 0;text-transform:uppercase">
+              <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:3px">HASTA ADI - SOYADI</label>
+              <input type="text" id="of-patient" class="of-uppercase" style="width:100%;border:none;font-size:14px;font-weight:700;outline:none;font-family:inherit;color:#1C2B2D;background:transparent;padding:2px 0;text-transform:uppercase">
             </div>
           </div>
 
           <!-- İŞ TÜRÜ / KALEMLERİ (HEKIME ÖZEL FİYAT LİSTESİ) — birden fazla satır desteklenir -->
-          <div style="border:1.5px solid #1a2740;padding:8px 10px;margin-bottom:10px">
-            <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:6px">İŞ TÜRÜ / KALEMLERİ</label>
+          <div style="border:1.5px solid #1C2B2D;padding:8px 10px;margin-bottom:10px">
+            <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:6px">İŞ TÜRÜ / KALEMLERİ</label>
             <div id="of-jobtype-lines"></div>
-            <button type="button" class="btn-add-jt-line" onclick="addOrderJobTypeLine()" style="margin-top:6px;padding:6px 12px;border-radius:7px;border:1.5px dashed #c7d2e0;background:#fafcfe;color:#1565c0;font-family:inherit;font-weight:700;font-size:11px;cursor:pointer">+ Kalem Ekle</button>
+            <button type="button" class="btn-add-jt-line" onclick="addOrderJobTypeLine()" style="margin-top:6px;padding:6px 12px;border-radius:7px;border:1.5px dashed #c7d2e0;background:#F7FAF9;color:#0E6B6B;font-family:inherit;font-weight:700;font-size:11px;cursor:pointer">+ Kalem Ekle</button>
             <p style="font-size:10px;color:#8093ab;margin-top:6px;line-height:1.4">Aynı sipariş için birden fazla iş türü gerekiyorsa (örn. titanyum bar + üzeri zirkonyum) ek satır açın — her satır ayrı bir iş olarak onaya gönderilir.</p>
           </div>
 
           <!-- 2 SÜTUN: RENK/ÜYE/TESLİM + MATERYAL -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #1a2740;margin-bottom:10px">
-            <div style="padding:10px 12px;border-right:1.5px solid #1a2740;display:flex;flex-direction:column;gap:10px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #1C2B2D;margin-bottom:10px">
+            <div style="padding:10px 12px;border-right:1.5px solid #1C2B2D;display:flex;flex-direction:column;gap:10px">
               <div>
-                <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:4px">RENK</label>
-                <input type="text" id="of-color" class="of-uppercase" placeholder="A2 / A3.5 / BL1" style="width:100%;border:none;border-bottom:1px dotted #1a2740;font-size:16px;font-weight:700;text-align:center;outline:none;font-family:inherit;color:#1a2740;background:transparent;padding:3px 0;text-transform:uppercase">
+                <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:4px">RENK</label>
+                <input type="text" id="of-color" class="of-uppercase" placeholder="A2 / A3.5 / BL1" style="width:100%;border:none;border-bottom:1px dotted #1C2B2D;font-size:16px;font-weight:700;text-align:center;outline:none;font-family:inherit;color:#1C2B2D;background:transparent;padding:3px 0;text-transform:uppercase">
               </div>
               <div>
-                <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:4px">ÜYE SAYISI</label>
-                <input type="number" id="of-qty" min="1" placeholder="—" style="width:100%;border:none;border-bottom:1px dotted #1a2740;font-size:16px;font-weight:700;text-align:center;outline:none;font-family:inherit;color:#1a2740;background:transparent;padding:3px 0">
+                <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:4px">ÜYE SAYISI</label>
+                <input type="number" id="of-qty" min="1" placeholder="—" style="width:100%;border:none;border-bottom:1px dotted #1C2B2D;font-size:16px;font-weight:700;text-align:center;outline:none;font-family:inherit;color:#1C2B2D;background:transparent;padding:3px 0">
               </div>
               <div>
-                <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:4px">TESLİM TARİHİ</label>
-                <input type="date" id="of-dateout" style="width:100%;border:none;border-bottom:1px dotted #1a2740;font-size:12px;font-weight:600;text-align:center;outline:none;font-family:inherit;color:#1a2740;background:transparent;padding:3px 0">
+                <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:4px">TESLİM TARİHİ</label>
+                <input type="date" id="of-dateout" style="width:100%;border:none;border-bottom:1px dotted #1C2B2D;font-size:12px;font-weight:600;text-align:center;outline:none;font-family:inherit;color:#1C2B2D;background:transparent;padding:3px 0">
               </div>
             </div>
             <div style="padding:10px 12px">
-              <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:6px">MATERYAL</label>
-              <div id="of-material-list" style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#1a2740">
+              <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:6px">MATERYAL</label>
+              <div id="of-material-list" style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#1C2B2D">
                 <!-- JS ile dolacak -->
               </div>
             </div>
           </div>
 
           <!-- NOTLAR -->
-          <div style="border:1.5px solid #1a2740;padding:8px 10px">
-            <label style="display:block;font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.8px;margin-bottom:4px">NOTLAR</label>
-            <textarea id="of-notes" rows="3" class="of-uppercase" style="width:100%;border:none;outline:none;font-family:inherit;font-size:12px;font-weight:600;resize:vertical;color:#1a2740;background:transparent;text-transform:uppercase;line-height:1.5"></textarea>
+          <div style="border:1.5px solid #1C2B2D;padding:8px 10px">
+            <label style="display:block;font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.8px;margin-bottom:4px">NOTLAR</label>
+            <textarea id="of-notes" rows="3" class="of-uppercase" style="width:100%;border:none;outline:none;font-family:inherit;font-size:12px;font-weight:600;resize:vertical;color:#1C2B2D;background:transparent;text-transform:uppercase;line-height:1.5"></textarea>
           </div>
 
           <!-- SEÇİLEN DİŞLER (ALT BİLGİ) -->
           <div style="margin-top:10px">
             <div style="padding:7px 10px;background:#f5f7f9;border-radius:5px;font-size:11px">
               <span style="color:#5a6b7a;font-weight:600">Seçilen Dişler:</span>
-              <span id="of-selected-teeth" style="font-weight:700;color:#1a2740;margin-left:5px">—</span>
+              <span id="of-selected-teeth" style="font-weight:700;color:#1C2B2D;margin-left:5px">—</span>
             </div>
             <!-- Fiyat ve para birimi gizli — JS tarafından otomatik dolar, ekranda görünmez -->
             <input type="hidden" id="of-price" value="0">
@@ -2617,7 +2661,7 @@ const WS_CONFIG = {
     name: 'DIGICAD Dental',
     sub:  'Lab Yönetim Sistemi',
     icon: '🦷',
-    color: '#1565c0',
+    color: '#0E6B6B',
     title: 'DIGICAD Dental Laboratuvar'
   },
   primer: {
@@ -5209,7 +5253,7 @@ function renderEditFilesList() {
   if (!_editJobFiles.length) { el.innerHTML = ''; return; }
   el.innerHTML = _editJobFiles.map((f, i) => {
     const icon = f.error ? '⚠️' : (f.uploading ? '⏳' : '📄');
-    return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#f7f9fb;border-radius:8px;border:1px solid var(--border)">
+    return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#F4F7F6;border-radius:8px;border:1px solid var(--border)">
       <span>${icon}</span>
       <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
       ${f.uploading ? `<span style="font-size:10px;color:var(--text-soft)">${f.progress||0}%</span>` : ''}
@@ -5233,7 +5277,7 @@ function renderEditDesignFilesList(j) {
   if (!files.length) { group.style.display = 'none'; el.innerHTML = ''; return; }
   group.style.display = 'block';
   el.innerHTML = files.map(f => `
-    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#f7f9fb;border-radius:8px;border:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#F4F7F6;border-radius:8px;border:1px solid var(--border)">
       <span>🎨</span>
       <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
       ${f.uploadedBy ? `<span style="font-size:10px;color:var(--text-soft)">${escHtml(f.uploadedBy)}</span>` : ''}
@@ -5407,7 +5451,7 @@ async function downloadAllJobDesignFiles(jobId) {
 (function bindEditDropzone() {
   const dz = document.getElementById('edit-dropzone');
   if (!dz) return;
-  ['dragenter','dragover'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.style.borderColor = 'var(--primary)'; dz.style.background = 'var(--primary-light,#e8f0fe)'; }));
+  ['dragenter','dragover'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.style.borderColor = 'var(--primary)'; dz.style.background = 'var(--primary-light,#E1EFEC)'; }));
   ['dragleave','drop'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.style.borderColor = ''; dz.style.background = ''; }));
   dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) onEditFilesPicked(e.dataTransfer.files); });
 })();
@@ -6066,7 +6110,7 @@ function openMailJobModal(mail, dr, parsedInfo) {
   // Hekim alanı
   const drField = document.getElementById('mj-dr');
   if (dr.id) {
-    drField.outerHTML = `<input type="text" id="mj-dr" class="inp inp-w100" value="${escHtml(dr.name)}" readonly style="background:#f7f9fc">`;
+    drField.outerHTML = `<input type="text" id="mj-dr" class="inp inp-w100" value="${escHtml(dr.name)}" readonly style="background:#F3F7F5">`;
   } else {
     const opts = drArr().map(d=>`<option value="${d.id}">${escHtml(d.name)}</option>`).join('');
     drField.outerHTML = `<select id="mj-dr" class="inp inp-w100"><option value="">— Hekim Seç —</option>${opts}</select>`;
@@ -7130,7 +7174,7 @@ function openPaymentModal(prefillDrId) {
   const drSel = document.getElementById('pay-dr-id');
   if (prefillDrId) {
     drSel.value = prefillDrId;
-    drSel.style.background = '#f7f9fc';
+    drSel.style.background = '#F3F7F5';
     drSel.title = 'Hekim cari hesap detayından geldiği için sabittir';
   } else {
     drSel.style.background = '';
@@ -8259,7 +8303,7 @@ function dCard(j, assigned) {
       ${showAcceptance ? `<div style="font-size:9.5px;font-weight:700;margin-top:4px;color:${j.acceptedByTech ? '#047857' : '#b45309'}">
         ${j.acceptedByTech ? `✅ Teknisyen kabul etti${j.acceptedAt ? ' · ' + new Date(j.acceptedAt).toLocaleDateString('tr-TR') : ''}` : '⏳ Teknisyen henüz kabul etmedi'}
       </div>` : ''}
-      ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#e8f0fe);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>` : ''}
+      ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#E1EFEC);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>` : ''}
       ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>` : ''}
     </div>`;
   }
@@ -8282,7 +8326,7 @@ function dCard(j, assigned) {
     ${j.techId ? `<div style="font-size:10px;color:var(--text-soft);margin-top:4px">🔧 ${escHtml(j.techName||'—')}</div>` : ''}
     ${designStateChips(j)}
     ${j.mailRef ? '<div style="font-size:9px;color:var(--accent);margin-top:4px">📧 Mailden geldi</div>' : ''}
-    ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#e8f0fe);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>` : ''}
+    ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#E1EFEC);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>` : ''}
       ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>` : ''}
   </div>`;
 }
@@ -8862,7 +8906,7 @@ function generatePassword() {
 function showIssuedPasswords(list) {
   const rows = list.map(x => `<tr><td>${x.kind === 'd' ? 'Hekim' : 'Teknisyen'}</td><td>${escHtml(x.name)}</td><td><b>${escHtml(x.username)}</b></td><td style="font-family:monospace;font-size:14px"><b>${escHtml(x.password)}</b></td></tr>`).join('');
   const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Yeni giriş bilgileri</title>
-<style>body{font-family:Arial,sans-serif;padding:24px;color:#1a2740}h1{font-size:17px}p{font-size:12px;color:#6b7f99}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #dde3ec;padding:8px;text-align:left;font-size:13px}th{background:#f7f9fb;font-size:11px;text-transform:uppercase}</style></head><body>
+<style>body{font-family:Arial,sans-serif;padding:24px;color:#1C2B2D}h1{font-size:17px}p{font-size:12px;color:#5E6F70}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #D5DEDB;padding:8px;text-align:left;font-size:13px}th{background:#F4F7F6;font-size:11px;text-transform:uppercase}</style></head><body>
 <h1>DIGICAD — Yeni giriş bilgileri (${new Date().toLocaleDateString('tr-TR')})</h1>
 <p>Bu sayfayı yazdırın ya da bilgileri kişilere tek tek iletin, sonra kapatın. Şifreleri daha sonra Hekimler / Teknisyenler sayfasından da görebilirsiniz. Kullanıcı adları değişmedi.</p>
 <table><thead><tr><th>Tür</th><th>Ad</th><th>Kullanıcı adı</th><th>Yeni şifre</th></tr></thead><tbody>${rows}</tbody></table>
@@ -8992,10 +9036,10 @@ firebase.database().ref('.info/connected').on('value', snap => {
   if (!el) return;
   if (snap.val()) {
     el.innerHTML = '🟢 Firebase bağlı';
-    el.style.color = '#00897b';
+    el.style.color = '#2E7D5B';
   } else {
     el.innerHTML = '🔴 Çevrimdışı';
-    el.style.color = '#e53935';
+    el.style.color = '#B83A32';
   }
 });
 
@@ -9269,11 +9313,11 @@ function _buildOrderJobTypeLineEl() {
   div.className = 'of-jt-line';
   div.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px';
   const typeField = _orderJobTypePrices.length
-    ? `<select class="of-jt-type" onchange="onOrderJobTypeLineChange(this)" style="flex:1;min-width:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;outline:none;font-family:inherit;color:#1a2740;background:#fff;padding:6px 8px;text-transform:uppercase">${_jtLineOptionsHTML()}</select>`
-    : `<input type="text" class="of-jt-type" placeholder="İş türü yazın..." oninput="onOrderJobTypeLineChange(this)" style="flex:1;min-width:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;outline:none;font-family:inherit;color:#1a2740;background:#fff;padding:6px 8px;text-transform:uppercase">`;
+    ? `<select class="of-jt-type" onchange="onOrderJobTypeLineChange(this)" style="flex:1;min-width:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;outline:none;font-family:inherit;color:#1C2B2D;background:#fff;padding:6px 8px;text-transform:uppercase">${_jtLineOptionsHTML()}</select>`
+    : `<input type="text" class="of-jt-type" placeholder="İş türü yazın..." oninput="onOrderJobTypeLineChange(this)" style="flex:1;min-width:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;outline:none;font-family:inherit;color:#1C2B2D;background:#fff;padding:6px 8px;text-transform:uppercase">`;
   div.innerHTML = `${typeField}
-    <input type="number" class="of-jt-qty" min="1" value="${_orderSelectedTeeth.size || 1}" title="Adet" style="width:64px;flex-shrink:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;text-align:center;outline:none;font-family:inherit;color:#1a2740;background:#fff;padding:6px 4px">
-    <button type="button" class="of-jt-remove" onclick="removeOrderJobTypeLine(this)" title="Bu kalemi kaldır" style="width:28px;height:28px;flex-shrink:0;border-radius:6px;border:1px solid #dbe3ee;background:#fff;color:#e53935;font-weight:700;cursor:pointer">✕</button>`;
+    <input type="number" class="of-jt-qty" min="1" value="${_orderSelectedTeeth.size || 1}" title="Adet" style="width:64px;flex-shrink:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;text-align:center;outline:none;font-family:inherit;color:#1C2B2D;background:#fff;padding:6px 4px">
+    <button type="button" class="of-jt-remove" onclick="removeOrderJobTypeLine(this)" title="Bu kalemi kaldır" style="width:28px;height:28px;flex-shrink:0;border-radius:6px;border:1px solid #dbe3ee;background:#fff;color:#B83A32;font-weight:700;cursor:pointer">✕</button>`;
   return div;
 }
 function renderOrderJobTypeLines() {
@@ -9665,14 +9709,14 @@ function printOrderForm(formId) {
   const teethSet = new Set(f.teeth);
   const drawTeethRow = (nums) => nums.map(n => {
     const sel = teethSet.has(n);
-    return `<td style="width:30px;text-align:center;padding:2px;border:1px solid #ccc;background:${sel?'#1a2740':'#fff'};color:${sel?'#fff':'#1a2740'};font-weight:${sel?'700':'500'};font-size:11px">${n}</td>`;
+    return `<td style="width:30px;text-align:center;padding:2px;border:1px solid #ccc;background:${sel?'#1C2B2D':'#fff'};color:${sel?'#fff':'#1C2B2D'};font-weight:${sel?'700':'500'};font-size:11px">${n}</td>`;
   }).join('');
   const drawNumRow = (nums) => nums.map(n => `<td style="width:30px;text-align:center;padding:1px;font-size:8px;color:#888">${n}</td>`).join('');
 
   const matList = ORDER_MATERIALS.map(m => {
     const checked = f.material === m;
     return `<div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px">
-      <span style="display:inline-block;width:14px;height:14px;border:1.5px solid #1a2740;text-align:center;line-height:12px;font-size:12px">${checked?'✓':''}</span>
+      <span style="display:inline-block;width:14px;height:14px;border:1.5px solid #1C2B2D;text-align:center;line-height:12px;font-size:12px">${checked?'✓':''}</span>
       ${escHtml(m)}
     </div>`;
   }).join('');
@@ -9696,24 +9740,24 @@ function printOrderForm(formId) {
   const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Sipariş Takip Formu</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:Arial,sans-serif;color:#1a2740;padding:20px;font-size:12px}
-  .head{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;border-bottom:2px solid #1a2740;padding-bottom:14px;margin-bottom:14px}
+  body{font-family:Arial,sans-serif;color:#1C2B2D;padding:20px;font-size:12px}
+  .head{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;border-bottom:2px solid #1C2B2D;padding-bottom:14px;margin-bottom:14px}
   .logo-wrap{text-align:center}
   .logo{font-size:42px;font-weight:900;letter-spacing:2px;line-height:1}
   .name{font-size:12px;font-weight:700;margin-top:4px}
   .addr{font-size:9px;color:#5a6b7a;margin-top:4px;line-height:1.4}
   .form-title{text-align:center;font-size:18px;font-weight:700;letter-spacing:3px;margin-top:8px}
-  .row{display:grid;border:1.5px solid #1a2740;margin-bottom:10px}
+  .row{display:grid;border:1.5px solid #1C2B2D;margin-bottom:10px}
   .row-2{grid-template-columns:1fr 1fr}
-  .cell{padding:10px 12px;border-right:1.5px solid #1a2740}
+  .cell{padding:10px 12px;border-right:1.5px solid #1C2B2D}
   .cell:last-child{border-right:none}
   .lbl{font-size:10px;font-weight:700;letter-spacing:.8px;margin-bottom:6px}
   .val{font-size:18px;font-weight:700;min-height:28px;border-bottom:1px dotted #ccc;padding:4px 0}
   .val-big{font-size:22px;text-align:center;padding:8px 0;border-bottom:1px dotted #ccc}
-  .notes{border:1.5px solid #1a2740;padding:10px 12px;min-height:130px;margin-top:10px}
+  .notes{border:1.5px solid #1C2B2D;padding:10px 12px;min-height:130px;margin-top:10px}
   .notes .val-text{white-space:pre-wrap;font-size:13px;font-weight:500;line-height:1.6;margin-top:6px}
   .tooth-table{margin:0 auto;border-collapse:collapse}
-  .quad-divider{border:none;height:1.5px;background:#1a2740;margin:0}
+  .quad-divider{border:none;height:1.5px;background:#1C2B2D;margin:0}
   @media print { body { padding:14px } }
 </style></head>
 <body>
@@ -9730,9 +9774,9 @@ function printOrderForm(formId) {
     <div>
       <table class="tooth-table">
         <tr>${drawNumRow(FDI_QUADRANTS.ur)}<td style="width:4px"></td>${drawNumRow(FDI_QUADRANTS.ul)}</tr>
-        <tr>${drawTeethRow(FDI_QUADRANTS.ur)}<td style="width:4px;border-left:2px solid #1a2740"></td>${drawTeethRow(FDI_QUADRANTS.ul)}</tr>
+        <tr>${drawTeethRow(FDI_QUADRANTS.ur)}<td style="width:4px;border-left:2px solid #1C2B2D"></td>${drawTeethRow(FDI_QUADRANTS.ul)}</tr>
         <tr><td colspan="${FDI_QUADRANTS.ur.length*2+1}"><hr class="quad-divider"></td></tr>
-        <tr>${drawTeethRow(FDI_QUADRANTS.br)}<td style="width:4px;border-left:2px solid #1a2740"></td>${drawTeethRow(FDI_QUADRANTS.bl)}</tr>
+        <tr>${drawTeethRow(FDI_QUADRANTS.br)}<td style="width:4px;border-left:2px solid #1C2B2D"></td>${drawTeethRow(FDI_QUADRANTS.bl)}</tr>
         <tr>${drawNumRow(FDI_QUADRANTS.br)}<td style="width:4px"></td>${drawNumRow(FDI_QUADRANTS.bl)}</tr>
       </table>
       <div class="form-title">SİPARİŞ TAKİP FORMU</div>
@@ -10022,13 +10066,13 @@ function renderDoctorSubmissions() {
     const category = getDoctorSubmissionCategory(s);
     const isNew = !s.status || s.status === 'Yeni';
     const statusBadge = s.cancelRequested
-      ? `<span class="badge" style="background:#f59e0b;color:#fff" title="Sebep: ${escHtml(s.cancelRequestReason||'')}">🚫 İptal Talebi</span>`
+      ? `<span class="badge" style="background:#C8963E;color:#fff" title="Sebep: ${escHtml(s.cancelRequestReason||'')}">🚫 İptal Talebi</span>`
       : isNew
       ? `<span class="badge" style="background:var(--accent);color:#fff">🆕 Yeni</span>`
       : category === 'done'
         ? `<span class="badge" style="background:var(--success);color:#fff">✅ Tamamlandı</span>`
         : s.status === 'Aktarıldı'
-          ? `<span class="badge" style="background:#f59e0b;color:#fff">📤 Aktarıldı — Üretimde</span>`
+          ? `<span class="badge" style="background:#C8963E;color:#fff">📤 Aktarıldı — Üretimde</span>`
           : `<span class="badge" style="background:var(--text-soft);color:#fff">👁️ İncelendi</span>`;
     const dateStr = s.createdAt ? new Date(s.createdAt).toLocaleString('tr-TR') : '—';
     const teeth = Array.isArray(s.teeth) ? s.teeth.slice().sort((a,b)=>a-b) : [];
@@ -10576,7 +10620,7 @@ function renderIncomingApprovalList() {
     const actions = p.status === 'Reddedildi'
       ? `<button class="btn btn-sm btn-outline" style="width:100%" onclick="adminDeletePending(${p.id})">🗑️ Sil</button>`
       : `<div class="pending-actions-grid">
-          <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openPendingEditModal(${p.id})" style="color:#1565c0;border-color:rgba(21,101,192,.3)">✏️</button>
+          <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openPendingEditModal(${p.id})" style="color:#0E6B6B;border-color:rgba(14,107,107,.3)">✏️</button>
           <button class="btn btn-sm btn-success" onclick="approvePendingJob(${p.id})">✅ Onayla</button>
           <button class="btn btn-sm btn-danger" onclick="rejectPendingJob(${p.id})">❌ Reddet</button>
         </div>`;
@@ -10656,7 +10700,7 @@ function renderCompletionApprovalList(list) {
       <td>${colorChip}</td>
       <td style="font-size:11px;color:var(--text-soft)">${submittedAt}</td>
       <td><div class="btn-group">
-        <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openJobEditModal(${j.id})" style="color:#1565c0;border-color:rgba(21,101,192,.3)">✏️</button>
+        <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openJobEditModal(${j.id})" style="color:#0E6B6B;border-color:rgba(14,107,107,.3)">✏️</button>
         <button class="btn btn-sm btn-success" onclick="approveCompletion(${j.id})">✅ Onayla</button>
         <button class="btn btn-sm btn-outline" onclick="rejectCompletion(${j.id})">↩ Reddet</button>
       </div></td>
@@ -10684,9 +10728,9 @@ function openPendingEditModal(id) {
   if (titleEl)   titleEl.innerHTML = '✏️ Onay Bekleyen İşi Düzenle';
   if (warningEl) {
     warningEl.style.display = 'block';
-    warningEl.style.background = 'rgba(21,101,192,.08)';
-    warningEl.style.borderColor = 'rgba(21,101,192,.3)';
-    warningEl.style.color = '#1565c0';
+    warningEl.style.background = 'rgba(14,107,107,.08)';
+    warningEl.style.borderColor = 'rgba(14,107,107,.3)';
+    warningEl.style.color = '#0E6B6B';
     warningEl.innerHTML = 'ℹ️ <strong>Onay öncesi düzenleme.</strong> Eksik veya yanlış bilgileri tamamlayıp güncelle butonuna basın. Onay sonrası iş ana listeye bu bilgilerle eklenecektir.';
   }
   if (saveBtn) {
@@ -11424,23 +11468,23 @@ function buildSalesFormHTML(s, opts = {}) {
 
   const styles = `
     * { box-sizing:border-box; margin:0; padding:0 }
-    body { font-family: Arial, 'Helvetica Neue', sans-serif; padding:28px; color:#1a2740; font-size:12px; background:#fff }
+    body { font-family: Arial, 'Helvetica Neue', sans-serif; padding:28px; color:#1C2B2D; font-size:12px; background:#fff }
     .form-header { display:flex; justify-content:space-between; align-items:flex-start;
       border-bottom:3px solid #8b5cf6; padding-bottom:14px; margin-bottom:22px }
     .company-info h1 { font-size:22px; color:#8b5cf6; margin-bottom:4px }
-    .company-info p { font-size:11px; color:#6b7f99 }
+    .company-info p { font-size:11px; color:#5E6F70 }
     .form-meta { text-align:right }
-    .form-meta .form-no { font-size:16px; font-weight:800; color:#1565c0; font-family:'Courier New',monospace }
-    .form-meta .form-label { font-size:10px; color:#6b7f99; text-transform:uppercase; letter-spacing:1px; margin-bottom:3px }
-    .form-meta .form-date { font-size:12px; color:#1a2740; margin-top:4px; font-weight:600 }
+    .form-meta .form-no { font-size:16px; font-weight:800; color:#0E6B6B; font-family:'Courier New',monospace }
+    .form-meta .form-label { font-size:10px; color:#5E6F70; text-transform:uppercase; letter-spacing:1px; margin-bottom:3px }
+    .form-meta .form-date { font-size:12px; color:#1C2B2D; margin-top:4px; font-weight:600 }
     .badge { padding:3px 10px; border-radius:20px; font-size:10px; font-weight:700; display:inline-block; margin-top:4px }
-    .section-box { border:1.5px solid #dde3ec; border-radius:10px; padding:14px 18px; margin-bottom:14px; background:#fafbfc }
+    .section-box { border:1.5px solid #D5DEDB; border-radius:10px; padding:14px 18px; margin-bottom:14px; background:#fafbfc }
     .section-title { font-size:12px; font-weight:700; color:#8b5cf6; margin-bottom:8px;
       text-transform:uppercase; letter-spacing:.5px }
     .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px 20px; font-size:12px }
     .info-row { display:flex; gap:8px }
-    .info-row .lbl { color:#6b7f99; font-weight:600; min-width:70px }
-    .info-row .val { color:#1a2740; font-weight:700 }
+    .info-row .lbl { color:#5E6F70; font-weight:600; min-width:70px }
+    .info-row .val { color:#1C2B2D; font-weight:700 }
     table { width:100%; border-collapse:collapse; margin-top:6px; font-size:11px }
     th { background:#f3e8ff; color:#7c3aed; padding:8px 10px; text-align:left;
          border-bottom:2px solid #ddd6fe; font-size:10px; text-transform:uppercase; letter-spacing:.5px }
@@ -11455,9 +11499,9 @@ function buildSalesFormHTML(s, opts = {}) {
     .note-box .note-title { font-weight:700; margin-bottom:4px; color:#854d0e }
     .signature-area { margin-top:36px; display:flex; justify-content:space-between; gap:40px }
     .sign-box { flex:1; text-align:center; padding-top:4px }
-    .sign-line { border-top:1px dashed #1a2740; padding-top:8px; font-size:11px; color:#6b7f99 }
-    .footer-info { margin-top:30px; padding-top:12px; border-top:1px solid #dde3ec;
-      font-size:10px; color:#6b7f99; text-align:center; line-height:1.6 }
+    .sign-line { border-top:1px dashed #1C2B2D; padding-top:8px; font-size:11px; color:#5E6F70 }
+    .footer-info { margin-top:30px; padding-top:12px; border-top:1px solid #D5DEDB;
+      font-size:10px; color:#5E6F70; text-align:center; line-height:1.6 }
     @media print {
       body { padding:14px }
       .form-header, .section-box, table tr { page-break-inside:avoid }
@@ -12020,7 +12064,7 @@ function renderMonthlyAllTable(year, currency, data, totalIncome, totalExpense, 
     </tr>`;
   });
 
-  h += `<tr style="background:#f7f9fc;font-weight:700">
+  h += `<tr style="background:#F3F7F5;font-weight:700">
     <td>YILLIK TOPLAM</td>
     <td class="mono" style="text-align:right;color:var(--success)">${fmtMoney(totalLab, currency)}</td>
     <td class="mono" style="text-align:right;color:#7c3aed">${fmtMoney(totalSales, currency)}</td>
@@ -12052,7 +12096,7 @@ function renderMonthlySingleSummary(year, month, currency, mData) {
       <td class="mono" style="text-align:right;color:#1d4ed8">${fmtMoney(mData.serviceExp, currency)}</td></tr>
     <tr><td><strong>💸 Toplam Gider</strong></td>
       <td class="mono" style="text-align:right;color:var(--danger);font-weight:700">${fmtMoney(mData.totalExp, currency)}</td></tr>
-    <tr style="background:#f7f9fc;font-size:15px">
+    <tr style="background:#F3F7F5;font-size:15px">
       <td><strong>NET KÂR / ZARAR</strong></td>
       <td class="mono" style="text-align:right;color:${netColor};font-weight:800;font-size:16px">${fmtMoney(mData.net, currency)}</td></tr>
   </tbody></table>`;
@@ -12339,28 +12383,28 @@ function exportMonthlyPDF() {
 <html lang="tr"><head><meta charset="UTF-8"><title>${escHtml(title)}</title>
 <style>
   * { box-sizing:border-box; margin:0; padding:0 }
-  body { font-family: Arial, sans-serif; padding: 24px; color:#1a2740; font-size:12px }
-  header { border-bottom:2px solid #1565c0; padding-bottom:14px; margin-bottom:20px }
-  header h1 { font-size:20px; color:#1565c0; margin-bottom:4px }
-  header p { font-size:11px; color:#6b7f99 }
-  h3 { font-size:14px; margin:20px 0 10px; color:#1565c0; border-bottom:1px solid #dde3ec; padding-bottom:4px }
+  body { font-family: Arial, sans-serif; padding: 24px; color:#1C2B2D; font-size:12px }
+  header { border-bottom:2px solid #0E6B6B; padding-bottom:14px; margin-bottom:20px }
+  header h1 { font-size:20px; color:#0E6B6B; margin-bottom:4px }
+  header p { font-size:11px; color:#5E6F70 }
+  h3 { font-size:14px; margin:20px 0 10px; color:#0E6B6B; border-bottom:1px solid #D5DEDB; padding-bottom:4px }
   table { width:100%; border-collapse:collapse; margin-bottom:10px; font-size:11px }
-  th { background:#f7f9fc; color:#6b7f99; padding:8px 10px; text-align:left;
-       border-bottom:2px solid #dde3ec; font-size:10px; text-transform:uppercase; letter-spacing:.5px }
+  th { background:#F3F7F5; color:#5E6F70; padding:8px 10px; text-align:left;
+       border-bottom:2px solid #D5DEDB; font-size:10px; text-transform:uppercase; letter-spacing:.5px }
   td { padding:7px 10px; border-bottom:1px solid #edf2f7 }
   td.r, th.r { text-align:right }
   tr.faint td { opacity:0.45 }
-  tr.total-row td { background:#f7f9fc; border-top:2px solid #1565c0; padding:10px }
-  .green { color:#00897b }
-  .red { color:#e53935 }
+  tr.total-row td { background:#F3F7F5; border-top:2px solid #0E6B6B; padding:10px }
+  .green { color:#2E7D5B }
+  .red { color:#B83A32 }
   .orange { color:#c2410c }
   .blue { color:#1d4ed8 }
   .summary-grid { display:flex; gap:12px; margin-bottom:16px }
-  .sum-box { flex:1; padding:14px 16px; border:1.5px solid #dde3ec; border-radius:10px; background:#fafbfc }
-  .sum-lbl { font-size:10px; color:#6b7f99; font-weight:700; text-transform:uppercase; letter-spacing:.5px }
+  .sum-box { flex:1; padding:14px 16px; border:1.5px solid #D5DEDB; border-radius:10px; background:#fafbfc }
+  .sum-lbl { font-size:10px; color:#5E6F70; font-weight:700; text-transform:uppercase; letter-spacing:.5px }
   .sum-val { font-size:18px; font-weight:800; margin-top:4px }
-  .empty { color:#6b7f99; font-style:italic; padding:10px 0 }
-  footer { margin-top:30px; padding-top:12px; border-top:1px solid #dde3ec; font-size:10px; color:#6b7f99; text-align:center }
+  .empty { color:#5E6F70; font-style:italic; padding:10px 0 }
+  footer { margin-top:30px; padding-top:12px; border-top:1px solid #D5DEDB; font-size:10px; color:#5E6F70; text-align:center }
   @media print {
     body { padding:10px }
     header { page-break-after:avoid }
@@ -14030,6 +14074,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.4.0", "d": "12.12.2026", "t": "Yeni görsel kimlik", "items": ["Laboratuvarın kendi malzemelerinden esinlenen yeni renkler: porselen beyazı zemin, koyu petrol başlıklar, freze yeşili butonlar ve diş eti pembesi vurgular.", "Başlığın altında VITA renk skalasını andıran şerit.", "Yeni yazı tipi (Onest); etiketler büyük harf yerine normal yazımla, daha kolay okunur.", "Daha sakin gölgeler, belirgin klavye odağı ve azaltılmış hareket tercihine uyum."]},
   {
    "v": "2.3.0",
    "d": "12.12.2026",
@@ -14103,24 +14148,24 @@ const APP_INFO = {
     .about-chip.block{display:flex;width:100%;justify-content:center;margin:0 0 8px;padding:6px 9px;color:#94a3b8;border-color:rgba(255,255,255,.15)}
     #about-overlay{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9500;display:none;align-items:center;justify-content:center;padding:18px;font-family:inherit}
     #about-overlay.open{display:flex}
-    #about-box{background:#fff;color:#1a2740;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #dde3ec;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    #about-box{background:#fff;color:#1C2B2D;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #D5DEDB;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     #about-box .ab-title{font-size:16px;font-weight:800}
-    #about-box .ab-sub{font-size:12px;color:#6b7f99;margin-top:3px}
-    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#6b7f99;padding:4px 8px;border-radius:8px}
+    #about-box .ab-sub{font-size:12px;color:#5E6F70;margin-top:3px}
+    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#5E6F70;padding:4px 8px;border-radius:8px}
     #about-box .ab-body{padding:16px 22px 20px;overflow-y:auto}
     #about-box .ab-cur{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-    #about-box .ab-kv{background:#f0f4f8;border-radius:10px;padding:8px 12px;font-size:12px;color:#6b7f99}
-    #about-box .ab-kv b{display:block;font-size:14px;color:#1a2740}
-    #about-box .ab-ver{border-left:3px solid #dde3ec;padding:2px 0 2px 14px;margin-bottom:16px}
-    #about-box .ab-ver.latest{border-left-color:#1565c0}
+    #about-box .ab-kv{background:#EEF1EF;border-radius:10px;padding:8px 12px;font-size:12px;color:#5E6F70}
+    #about-box .ab-kv b{display:block;font-size:14px;color:#1C2B2D}
+    #about-box .ab-ver{border-left:3px solid #D5DEDB;padding:2px 0 2px 14px;margin-bottom:16px}
+    #about-box .ab-ver.latest{border-left-color:#0E6B6B}
     #about-box .ab-vh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
     #about-box .ab-vn{font-weight:800;font-size:14px}
     #about-box .ab-vt{font-weight:700;font-size:13px}
-    #about-box .ab-vd{font-size:11.5px;color:#6b7f99}
-    #about-box .ab-new{font-size:10px;font-weight:800;background:#1565c0;color:#fff;border-radius:20px;padding:2px 8px}
+    #about-box .ab-vd{font-size:11.5px;color:#5E6F70}
+    #about-box .ab-new{font-size:10px;font-weight:800;background:#0E6B6B;color:#fff;border-radius:20px;padding:2px 8px}
     #about-box ul{margin:6px 0 0 18px;font-size:12.8px;line-height:1.6}
-    #about-box .ab-foot{font-size:11px;color:#6b7f99;border-top:1px solid #dde3ec;padding-top:12px;margin-top:4px}`;
+    #about-box .ab-foot{font-size:11px;color:#5E6F70;border-top:1px solid #D5DEDB;padding-top:12px;margin-top:4px}`;
   document.head.appendChild(css);
   const ov = document.createElement('div');
   ov.id = 'about-overlay';
@@ -14153,7 +14198,7 @@ const APP_INFO = {
   const mount = document.querySelector(APP_INFO.mount);
   if (APP_INFO.block && mount) mount.insertBefore(btn, mount.firstChild);
   else if (mount) mount.appendChild(btn);
-  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#0c1a2e;color:#fff'; document.body.appendChild(btn); }
+  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#172A2E;color:#fff'; document.body.appendChild(btn); }
 })();
 </script>
 </body>

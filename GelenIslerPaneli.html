@@ -13,22 +13,22 @@
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg:#f0f4f8; --surface:#fff; --sidebar:#0c1a2e; --border:#dde3ec;
-  --text:#1a2740; --text-soft:#6b7f99; --primary:#1565c0; --primary-light:#e8f0fe;
-  --accent:#00b4d8; --success:#00897b; --warning:#f59e0b; --danger:#e53935;
-  --radius:14px; --shadow:0 2px 16px rgba(21,101,192,.08); --shadow-lg:0 8px 32px rgba(21,101,192,.15);
+  --bg:#EEF1EF; --surface:#fff; --sidebar:#172A2E; --border:#D5DEDB;
+  --text:#1C2B2D; --text-soft:#5E6F70; --primary:#0E6B6B; --primary-light:#E1EFEC;
+  --accent:#C4506A; --success:#2E7D5B; --warning:#C8963E; --danger:#B83A32;
+  --radius:14px; --shadow:0 2px 16px rgba(14,107,107,.08); --shadow-lg:0 8px 32px rgba(14,107,107,.15);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
 
 /* HEADER */
-.header{background:linear-gradient(135deg,var(--sidebar),#16324f);color:#fff;padding:18px 24px;
+.header{background:linear-gradient(135deg,var(--sidebar),#1F3B40);color:#fff;padding:18px 24px;
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 2px 12px rgba(0,0,0,.15)}
 .h-left{display:flex;align-items:center;gap:14px}
 .h-logo{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),var(--primary));border-radius:12px;
-  display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;flex-shrink:0;box-shadow:0 4px 12px rgba(0,180,216,.35)}
+  display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;flex-shrink:0;box-shadow:0 4px 12px rgba(196,80,106,.35)}
 .h-title{font-weight:700;font-size:16px;line-height:1.25}
-.h-sub{font-size:11px;color:#93a5c2;font-weight:400;letter-spacing:.5px;margin-top:2px}
+.h-sub{font-size:11px;color:#9DB3B0;font-weight:400;letter-spacing:.5px;margin-top:2px}
 .h-right{display:flex;align-items:center;gap:10px}
 .conn-dot{width:9px;height:9px;border-radius:50%;background:var(--warning);display:inline-block;margin-right:6px;transition:background .2s}
 .conn-dot.online{background:#22c55e}
@@ -51,7 +51,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .tab-btn{padding:9px 16px;border-radius:8px;border:none;background:transparent;font-family:inherit;font-weight:700;
   font-size:12.5px;color:var(--text-soft);cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .tab-btn:hover{color:var(--text)}
-.tab-btn.active{background:var(--primary);color:#fff;box-shadow:0 3px 10px rgba(21,101,192,.3)}
+.tab-btn.active{background:var(--primary);color:#fff;box-shadow:0 3px 10px rgba(14,107,107,.3)}
 .tab-count{background:rgba(255,255,255,.25);border-radius:20px;padding:1px 7px;font-size:10.5px}
 .tab-btn:not(.active) .tab-count{background:var(--primary-light);color:var(--primary)}
 
@@ -77,11 +77,11 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .list-table-wrap{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
 .list-table{width:100%;border-collapse:collapse;table-layout:fixed}
 .list-table thead th{text-align:left;font-size:9.5px;font-weight:700;color:var(--text-soft);text-transform:uppercase;
-  letter-spacing:.3px;padding:12px 8px;border-bottom:2px solid #f0f4f8;background:#fafbfc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.list-table tbody td{padding:10px 8px;border-bottom:1px solid #f0f4f8;font-size:12px;color:var(--text);vertical-align:middle;
+  letter-spacing:.3px;padding:12px 8px;border-bottom:2px solid #EEF1EF;background:#fafbfc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-table tbody td{padding:10px 8px;border-bottom:1px solid #EEF1EF;font-size:12px;color:var(--text);vertical-align:middle;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list-table tbody tr.row-item{cursor:pointer;transition:background .1s}
-.list-table tbody tr.row-item:hover{background:#f7f9fc}
+.list-table tbody tr.row-item:hover{background:#F3F7F5}
 .list-table tbody tr.row-item:last-child td{border-bottom:none}
 .cell-patient{font-weight:700}
 .cell-doctor{color:var(--primary);font-weight:600}
@@ -91,7 +91,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .list-table td.cell-actions{white-space:normal;overflow:visible}
 .cell-actions-inner{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-start}
 .cell-actions-inner .btn{white-space:nowrap;padding:5px 8px;font-size:10px;text-align:center;justify-content:center;flex:0 0 auto}
-.cell-actions-inner .btn:disabled{opacity:.35;cursor:not-allowed;background:#f0f4f8 !important;
+.cell-actions-inner .btn:disabled{opacity:.35;cursor:not-allowed;background:#EEF1EF !important;
   color:var(--text-soft) !important;border-color:var(--border) !important;box-shadow:none !important}
 
 /* Sütun genişlikleri — tabloyu ekrana tam oturtmak için (table-layout:fixed) */
@@ -137,7 +137,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .dispatch-body{flex:1;min-width:0}
 .dispatch-patient{font-size:14px;font-weight:700;color:var(--text)}
 .dispatch-meta{font-size:11.5px;color:var(--text-soft);margin-top:2px}
-.dispatch-date{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:#f0f4f8;
+.dispatch-date{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:#EEF1EF;
   color:var(--text-soft);white-space:nowrap;flex-shrink:0}
 .dispatch-date.overdue{background:#fef2f2;color:#dc2626}
 .dispatch-assign-btn{background:var(--accent);color:#fff;border:none;border-radius:9px;padding:9px 14px;
@@ -146,14 +146,14 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 
 .tp-tech-row{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:11px;cursor:pointer;
   margin-bottom:6px;border:1.5px solid var(--border)}
-.tp-tech-row:hover{background:#f7f9fb;border-color:var(--accent)}
+.tp-tech-row:hover{background:#F4F7F6;border-color:var(--accent)}
 .tp-tech-avatar{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;
   display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0}
 .tp-tech-name{font-size:13.5px;font-weight:700}
 .tp-tech-meta{font-size:11px;color:var(--text-soft);margin-top:2px}
 
 .sc-date{font-size:10.5px;color:var(--text-soft);white-space:nowrap}
-.sc-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid #f0f4f8}
+.sc-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid #EEF1EF}
 .sc-files{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
 .file-chip{font-size:10.5px;padding:3px 9px;border-radius:20px;background:var(--primary-light);color:var(--primary);
   font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
@@ -172,47 +172,47 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 
 /* SİPARİŞ TAKİP FORMU (ekran görünümü — admin paneliyle aynı tasarım) */
 .of-sheet{border:0;padding:0}
-.of-head{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1a2740;margin-bottom:14px}
+.of-head{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:14px}
 .of-logo-wrap{text-align:center}
-.of-logo{font-size:32px;font-weight:900;color:#1a2740;letter-spacing:1.5px;line-height:1}
-.of-name{font-size:9.5px;font-weight:700;color:#1a2740;margin-top:3px;letter-spacing:.5px}
+.of-logo{font-size:32px;font-weight:900;color:#1C2B2D;letter-spacing:1.5px;line-height:1}
+.of-name{font-size:9.5px;font-weight:700;color:#1C2B2D;margin-top:3px;letter-spacing:.5px}
 .of-addr{font-size:8px;color:#5a6b7a;margin-top:4px;line-height:1.4}
-.of-title{text-align:center;margin-top:6px;font-size:12px;letter-spacing:2px;color:#1a2740;font-weight:700}
+.of-title{text-align:center;margin-top:6px;font-size:12px;letter-spacing:2px;color:#1C2B2D;font-weight:700}
 .of-tooth-mini{display:grid;grid-template-columns:1fr 1fr;gap:6px 4px;font-family:'JetBrains Mono',monospace}
 .of-tooth-row{display:flex;gap:2px;justify-content:center}
 .of-tooth-cell{width:18px;height:18px;border-radius:4px;font-size:8.5px;display:flex;align-items:center;justify-content:center;font-weight:700}
-.of-tooth-cell.sel{background:#1a2740;color:#fff}
-.of-tooth-cell.off{background:#f0f4f8;color:#9aa8bd}
-.of-row{display:grid;border:1.5px solid #1a2740;margin-bottom:10px}
+.of-tooth-cell.sel{background:#1C2B2D;color:#fff}
+.of-tooth-cell.off{background:#EEF1EF;color:#9aa8bd}
+.of-row{display:grid;border:1.5px solid #1C2B2D;margin-bottom:10px}
 .of-row-2{grid-template-columns:1fr 1fr}
-.of-cell{padding:8px 10px;border-right:1.5px solid #1a2740}
+.of-cell{padding:8px 10px;border-right:1.5px solid #1C2B2D}
 .of-cell:last-child{border-right:none}
-.of-lbl{font-size:9.5px;font-weight:700;color:#1a2740;letter-spacing:.6px;margin-bottom:4px}
-.of-input{width:100%;border:none;outline:none;font-family:inherit;font-weight:700;color:#1a2740;background:transparent;padding:2px 0}
+.of-lbl{font-size:9.5px;font-weight:700;color:#1C2B2D;letter-spacing:.6px;margin-bottom:4px}
+.of-input{width:100%;border:none;outline:none;font-family:inherit;font-weight:700;color:#1C2B2D;background:transparent;padding:2px 0}
 .of-input.big{font-size:16px;text-align:center}
 .mat-list{display:flex;flex-direction:column;gap:5px}
-.mat-row{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#1a2740;cursor:pointer}
-.of-notes-box{border:1.5px solid #1a2740;padding:8px 10px}
+.mat-row{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#1C2B2D;cursor:pointer}
+.of-notes-box{border:1.5px solid #1C2B2D;padding:8px 10px}
 .of-notes-box textarea{width:100%;border:none;outline:none;font-family:inherit;font-size:12px;font-weight:600;
-  resize:vertical;color:#1a2740;background:transparent;line-height:1.5;min-height:70px}
+  resize:vertical;color:#1C2B2D;background:transparent;line-height:1.5;min-height:70px}
 .of-teeth-summary{margin-top:10px;padding:7px 10px;background:#f5f7f9;border-radius:5px;font-size:11px}
 .modal-header{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border)}
 .modal-header h3{font-size:16px}
 .modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-soft);padding:4px 8px;border-radius:8px}
-.modal-close:hover{background:#f0f4f8}
+.modal-close:hover{background:#EEF1EF}
 .modal-body{padding:20px 24px}
 .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 
 /* 🤖 YARDIM ASİSTANI */
 #ai-helper-btn{position:fixed;bottom:24px;right:24px;width:54px;height:54px;border-radius:50%;
   background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;border:none;font-size:24px;
-  cursor:pointer;box-shadow:0 8px 24px rgba(21,101,192,.4);z-index:5000;transition:transform .15s}
+  cursor:pointer;box-shadow:0 8px 24px rgba(14,107,107,.4);z-index:5000;transition:transform .15s}
 #ai-helper-btn:hover{transform:scale(1.08)}
 .chat-modal-box{max-width:520px;display:flex;flex-direction:column;max-height:80vh}
 .chat-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px}
 .chat-header-title{font-size:15px;font-weight:700;color:var(--text)}
 .chat-header-sub{font-size:11.5px;color:var(--text-soft);margin-top:2px}
-.chat-messages{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;background:#f7f9fc;min-height:260px}
+.chat-messages{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;background:#F3F7F5;min-height:260px}
 .chat-input-row{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:#fff}
 .chat-text-input{flex:1;padding:10px 14px;border-radius:20px;border:1.5px solid var(--border);font-family:inherit;font-size:13px;outline:none}
 .chat-text-input:focus{border-color:var(--primary)}
@@ -237,13 +237,13 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .upw-file-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
 .upw-file-name{font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .upw-file-pct{font-size:10.5px;color:var(--text-soft);font-weight:700;flex-shrink:0}
-.upw-bar-track{height:6px;background:#f0f4f8;border-radius:4px;overflow:hidden}
+.upw-bar-track{height:6px;background:#EEF1EF;border-radius:4px;overflow:hidden}
 .upw-bar-fill{height:100%;background:var(--primary);border-radius:4px;transition:width .2s ease-out}
-.upw-bar-fill.done{background:var(--success,#00897b)}
-.upw-bar-fill.error{background:var(--danger,#e53935)}
-.upw-file-err{font-size:10px;color:var(--danger,#e53935);margin-top:3px}
+.upw-bar-fill.done{background:var(--success,#2E7D5B)}
+.upw-bar-fill.error{background:var(--danger,#B83A32)}
+.upw-file-err{font-size:10px;color:var(--danger,#B83A32);margin-top:3px}
 .chat-empty .icon{font-size:32px;margin-bottom:8px}
-.chat-upload-note{padding:8px 18px;font-size:11.5px;color:var(--text-soft);background:#f7f9fc;
+.chat-upload-note{padding:8px 18px;font-size:11.5px;color:var(--text-soft);background:#F3F7F5;
   border-top:1px solid var(--border)}
 
 .ai-msg-row{display:flex;flex-direction:column;max-width:80%}
@@ -257,7 +257,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
   padding:6px 12px;font-size:11.5px;font-weight:600;cursor:pointer;transition:background .15s}
 .ai-suggest-chip:hover{background:#d5e5fc}
 
-.detail-row{display:flex;padding:10px 0;border-bottom:1px solid #f0f4f8;gap:14px}
+.detail-row{display:flex;padding:10px 0;border-bottom:1px solid #EEF1EF;gap:14px}
 .detail-row .dr-label{width:130px;flex-shrink:0;font-size:11px;font-weight:700;color:var(--text-soft);text-transform:uppercase;letter-spacing:.4px;padding-top:2px}
 .detail-row .dr-val{flex:1;font-size:13.5px;color:var(--text);line-height:1.5}
 .tooth-tags{display:flex;flex-wrap:wrap;gap:5px}
@@ -269,12 +269,12 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 .inp{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:9px;font-family:inherit;font-size:13.5px;
   color:var(--text);background:#fff;outline:none}
 .inp:focus{border-color:var(--primary)}
-.inp[readonly]{background:#f7f9fb;color:var(--text-soft)}
+.inp[readonly]{background:#F4F7F6;color:var(--text-soft)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:520px){.grid2{grid-template-columns:1fr}}
 
 /* MİNİ DİŞ ŞEMASI (salt okunur önizleme) */
-.mini-tooth-chart{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f7f9fb;border:1.5px solid var(--border);
+.mini-tooth-chart{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#F4F7F6;border:1.5px solid var(--border);
   border-radius:10px;padding:10px 8px;margin-top:6px}
 .mini-tc-quad{display:flex;flex-direction:column;gap:3px}
 .mini-tc-label{font-size:8.5px;font-weight:700;color:var(--text-soft);text-align:center;letter-spacing:.5px}
@@ -290,7 +290,7 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 
 .btn{padding:10px 18px;border-radius:9px;border:none;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;
   transition:all .15s;display:inline-flex;align-items:center;gap:7px}
-.btn-primary{background:linear-gradient(90deg,var(--primary),#1976d2);color:#fff;box-shadow:0 3px 10px rgba(21,101,192,.3)}
+.btn-primary{background:linear-gradient(90deg,var(--primary),#13807F);color:#fff;box-shadow:0 3px 10px rgba(14,107,107,.3)}
 .btn-primary:hover{filter:brightness(1.06)}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed}
 .btn-outline{background:#fff;border:1.5px solid var(--border);color:var(--text)}
@@ -305,14 +305,14 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
   box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:3000;max-width:90vw}
 #toast.success{background:#0f5132}
 #toast.error{background:#7a1f1f}
-#toast.info{background:#1a2740}
+#toast.info{background:#1C2B2D}
 
 /* LOCK SCREEN */
-#lock-screen{position:fixed;inset:0;background:linear-gradient(135deg,var(--sidebar),#16324f);z-index:5000;
+#lock-screen{position:fixed;inset:0;background:linear-gradient(135deg,var(--sidebar),#1F3B40);z-index:5000;
   display:flex;align-items:center;justify-content:center}
 .lock-card{background:#fff;border-radius:20px;padding:36px 32px;width:320px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .lock-logo{width:56px;height:56px;background:linear-gradient(135deg,var(--accent),var(--primary));border-radius:16px;
-  display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;margin:0 auto 16px;box-shadow:0 6px 18px rgba(0,180,216,.35)}
+  display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;margin:0 auto 16px;box-shadow:0 6px 18px rgba(196,80,106,.35)}
 .lock-title{font-size:16px;font-weight:700;margin-bottom:4px}
 .lock-sub{font-size:12px;color:var(--text-soft);margin-bottom:20px}
 .dots{display:flex;gap:12px;justify-content:center;margin-bottom:20px}
@@ -401,6 +401,50 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 .due-cell.overdue{color:var(--danger);font-weight:800}.due-cell.today{color:#b45309;font-weight:800}
 .mini-note{font-size:10.5px;color:var(--text-soft);margin-top:3px;font-weight:600}
 .mini-warn{font-size:10.5px;color:var(--danger);margin-top:3px;font-weight:700}
+</style>
+
+<!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
+     Porselen beyazı zemin, artikülatör petrolü başlıklar, freze yeşili eylemler,
+     diş eti pembesi vurgu ve başlık altında VITA renk skalası şeridi. -->
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="digicad-theme">
+:root{
+  --bg:#EEF1EF; --surface:#FFFFFF; --sidebar:#172A2E; --border:#D5DEDB;
+  --text:#1C2B2D; --text-soft:#5E6F70; --primary:#0E6B6B; --primary-light:#E1EFEC;
+  --accent:#C4506A; --success:#2E7D5B; --warning:#C8963E; --danger:#B83A32;
+  --gum:#C4506A; --gum-soft:#F6E4E8; --steel:#172A2E;
+  --shade-strip:linear-gradient(90deg,#F3EBDA 0 11%,#EEDFC2 11% 22%,#E7D1A6 22% 33%,#DDBF86 33% 44%,#D1AC6B 44% 55%,#C9B9A0 55% 66%,#B8AC98 66% 77%,#A89F92 77% 88%,#C4506A 88% 100%);
+  --radius:12px; --shadow:0 1px 2px rgba(23,42,46,.06),0 6px 18px rgba(23,42,46,.06); --shadow-lg:0 14px 40px rgba(23,42,46,.16);
+}
+html,body,button,input,select,textarea{font-family:'Onest','Sora',system-ui,sans-serif}
+body{background:var(--bg)}
+/* Başlık / kenar çubuğu altındaki renk skalası şeridi — tek imza öğe */
+.header{position:relative;background:var(--steel) !important}
+.header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--shade-strip)}
+.sidebar{background:var(--steel) !important}
+.sidebar::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--shade-strip);z-index:2}
+/* Logo karesi: diş eti pembesi, düz renk */
+.h-logo,.login-logo,.lock-logo,.brand-logo,#brand-logo{background:var(--gum) !important;box-shadow:none !important;border-radius:14px}
+/* Etiketler: büyük harf yerine normal yazım */
+.f-label,.si-label,.hd-label,.dr-label,.tc-quad-label,.stat-label,.form-label,label.f-label,.hist-table thead th,.list-table thead th,.tbl thead th,.data-table thead th,.section-title,.nav-section,.brand-sub,.h-sub,.lbl,.step-optional-tag,.hist-badge,.hist-row-badge,.badge{text-transform:none !important;letter-spacing:.01em !important}
+.f-label,.hist-table thead th,.list-table thead th{font-size:12px !important;font-weight:600 !important}
+/* Eylemler: düz freze yeşili, gradyan yok */
+.btn-primary{background:var(--primary) !important;box-shadow:none !important}
+.btn-primary:hover:not(:disabled){background:#0B5A5A !important;filter:none !important}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary)}
+/* Kartlar: daha sakin gölge, ince kenarlık */
+.card,.step-card,.modal-box,.login-card,.lock-card{box-shadow:var(--shadow)}
+.card,.step-card{border:1px solid var(--border)}
+/* Seçili diş ve renk çipleri */
+.tooth-btn.selected{background:var(--primary) !important;border-color:var(--primary) !important;box-shadow:0 0 0 3px rgba(14,107,107,.18) !important}
+.color-chip.selected{background:var(--steel) !important;border-color:var(--steel) !important}
+/* Aktif menü öğesi: sol kenarda diş eti çizgisi */
+.nav-item.active{background:rgba(255,255,255,.08) !important;box-shadow:inset 3px 0 0 var(--gum) !important;color:#fff !important}
+.h-nav.active{background:#fff !important;color:var(--steel) !important}
+/* Klavye odağı her zaman görünür */
+:focus-visible{outline:2px solid var(--gum);outline-offset:2px}
+.inp:focus,.of-input:focus,input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
 <body>
@@ -558,7 +602,7 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 
 <!-- 📤 DOSYA YÜKLEME İLERLEME PANELİ -->
 <div id="upload-progress-widget" class="hidden" style="position:fixed;bottom:24px;right:24px;background:#fff;
-  border-radius:14px;box-shadow:0 10px 34px rgba(16,32,60,.18);padding:14px 16px;min-width:270px;
+  border-radius:14px;box-shadow:0 10px 34px rgba(23,42,46,.18);padding:14px 16px;min-width:270px;
   max-width:340px;z-index:9999;border:1.5px solid var(--border)">
   <div style="font-size:12.5px;font-weight:700;margin-bottom:10px;color:var(--text)" id="upw-title">📤 Dosyalar yükleniyor…</div>
   <div id="upw-list"></div>
@@ -1674,7 +1718,7 @@ function _processingRowHtml(j) {
       <td data-label="Tasarım">${_processingFileCell(j, 'design')}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
         ${!j._pending && j.designStatus === 'submitted' ? `<button type="button" class="btn btn-success btn-sm" title="Tasarımı onayla ve işi üretime al" onclick="approveDesign(${Number(j.id)})">✅ Onayla → Üretime</button>
-        <button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#f59e0b" title="Teknisyenden tasarım revizyonu iste" onclick="requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#C8963E" title="Teknisyenden tasarım revizyonu iste" onclick="requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button>` : ''}
         <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id})">💬 Mesaj</button>
         <button type="button" class="btn btn-outline btn-sm" title="${tech ? 'Teknisyeni değiştir' : 'Teknisyene ata'}" onclick="openTechPickModal(${j.id})">🔀 Teknisyen Ata</button>
         <button type="button" class="btn btn-danger btn-sm" title="${!gipDirectMode ? 'Silme özelliği admin tarafından kapatıldı' : (!j.sourceDoctorSubmissionId ? 'Bağlı bir talep bulunamadı' : 'Sil (şifre gerektirir)')}" ${canDelete ? '' : 'disabled'} onclick="deleteProcessingSubmissionWithPassword(${j.sourceDoctorSubmissionId})">🗑️ Sil</button>
@@ -2557,7 +2601,7 @@ function openOrderFormEditor(id) {
         <div class="of-cell" style="border-right:none">
           <div class="of-lbl">İŞ TÜRÜ / KALEMLERİ ${prices.length ? '(hekimin fiyat listesinden)' : ''}</div>
           <div id="of2-jobtype-lines"></div>
-          <button type="button" onclick="addOf2JobTypeLine()" style="margin-top:6px;padding:6px 12px;border-radius:7px;border:1.5px dashed #c7d2e0;background:#fafcfe;color:#1565c0;font-family:inherit;font-weight:700;font-size:11px;cursor:pointer">+ Kalem Ekle</button>
+          <button type="button" onclick="addOf2JobTypeLine()" style="margin-top:6px;padding:6px 12px;border-radius:7px;border:1.5px dashed #c7d2e0;background:#F7FAF9;color:#0E6B6B;font-family:inherit;font-weight:700;font-size:11px;cursor:pointer">+ Kalem Ekle</button>
           <p style="font-size:10px;color:#8093ab;margin-top:6px;line-height:1.4">Aynı sipariş için birden fazla iş türü gerekiyorsa (örn. titanyum bar + üzeri zirkonyum) ek satır açın — her satır ayrı bir iş olarak onaya gönderilir.</p>
         </div>
       </div>
@@ -2599,7 +2643,7 @@ function openOrderFormEditor(id) {
         ℹ️ Bu form Hekim Portalı'ndan gelen bilgilerle önceden dolduruldu. Gerekirse düzenleyip <b>Yazdır</b> ya da <b>Onaya Gönder</b> butonunu kullanabilirsiniz — onaya gönderildiğinde bu iş, ana yönetim panelindeki "Onay Bekleyen" listesine ve "Sipariş Formu" geçmişine otomatik eklenir.
       </div>
 
-      <div style="margin-top:12px;padding:12px 14px;background:#f7f9fb;border:1.5px solid var(--border);border-radius:10px">
+      <div style="margin-top:12px;padding:12px 14px;background:#F4F7F6;border:1.5px solid var(--border);border-radius:10px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:${(s.files && s.files.length) ? '8px' : '0'}">
           <span style="font-size:12.5px;font-weight:700;color:var(--text)">📎 Tarama Dosyaları ${s.files && s.files.length ? `(${s.files.length})` : ''}</span>
           <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('of2-scan-upload').click()">📤 Dosya Yükle</button>
@@ -2656,7 +2700,7 @@ function _appendOf2JobTypeLine(typeVal, qtyVal) {
     : `<input class="of2-jt-type of-input" style="font-size:13px;border:1px solid #dbe3ee;border-radius:6px;padding:6px 8px" placeholder="Kron, Köprü, Zirkonya..." oninput="onOf2JobTypeLineChange(this)">`;
   div.innerHTML = `${typeField}
     <input type="number" class="of2-jt-qty" min="1" value="${qtyVal||1}" title="Adet" style="width:64px;flex-shrink:0;border:1px solid #dbe3ee;border-radius:6px;font-size:12.5px;font-weight:700;text-align:center;padding:6px 4px">
-    <button type="button" onclick="removeOf2JobTypeLine(this)" title="Bu kalemi kaldır" style="width:28px;height:28px;flex-shrink:0;border-radius:6px;border:1px solid #dbe3ee;background:#fff;color:#e53935;font-weight:700;cursor:pointer">✕</button>`;
+    <button type="button" onclick="removeOf2JobTypeLine(this)" title="Bu kalemi kaldır" style="width:28px;height:28px;flex-shrink:0;border-radius:6px;border:1px solid #dbe3ee;background:#fff;color:#B83A32;font-weight:700;cursor:pointer">✕</button>`;
   container.appendChild(div);
 
   const typeEl = div.querySelector('.of2-jt-type');
@@ -2770,13 +2814,13 @@ function printOrderFormFromSubmission(id) {
   const teethSet = new Set(f.teeth);
   const drawTeethRow = nums => nums.map(n => {
     const sel = teethSet.has(n);
-    return `<td style="width:30px;text-align:center;padding:2px;border:1px solid #ccc;background:${sel?'#1a2740':'#fff'};color:${sel?'#fff':'#1a2740'};font-weight:${sel?'700':'500'};font-size:11px">${n}</td>`;
+    return `<td style="width:30px;text-align:center;padding:2px;border:1px solid #ccc;background:${sel?'#1C2B2D':'#fff'};color:${sel?'#fff':'#1C2B2D'};font-weight:${sel?'700':'500'};font-size:11px">${n}</td>`;
   }).join('');
   const drawNumRow = nums => nums.map(n => `<td style="width:30px;text-align:center;padding:1px;font-size:8px;color:#888">${n}</td>`).join('');
   const matList = ORDER_MATERIALS.map(m => {
     const checked = f.material === m;
     return `<div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px">
-      <span style="display:inline-block;width:14px;height:14px;border:1.5px solid #1a2740;text-align:center;line-height:12px;font-size:12px">${checked?'✓':''}</span>
+      <span style="display:inline-block;width:14px;height:14px;border:1.5px solid #1C2B2D;text-align:center;line-height:12px;font-size:12px">${checked?'✓':''}</span>
       ${escHtml(m)}
     </div>`;
   }).join('');
@@ -2801,7 +2845,7 @@ function printOrderFormFromSubmission(id) {
   const includeFiles = includeFilesCheckbox ? includeFilesCheckbox.checked : false;
   const scanFiles = Array.isArray(f.s.files) ? f.s.files : [];
   const scanFilesBlock = (includeFiles && scanFiles.length) ? `
-    <div class="row" style="border-color:#1a2740">
+    <div class="row" style="border-color:#1C2B2D">
       <div class="cell" style="border-right:none">
         <div class="lbl">📎 EKLİ TARAMA DOSYALARI (${scanFiles.length} adet)</div>
         <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">
@@ -2813,24 +2857,24 @@ function printOrderFormFromSubmission(id) {
   const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Sipariş Takip Formu</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:Arial,sans-serif;color:#1a2740;padding:20px;font-size:12px}
-  .head{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;border-bottom:2px solid #1a2740;padding-bottom:14px;margin-bottom:14px}
+  body{font-family:Arial,sans-serif;color:#1C2B2D;padding:20px;font-size:12px}
+  .head{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;border-bottom:2px solid #1C2B2D;padding-bottom:14px;margin-bottom:14px}
   .logo-wrap{text-align:center}
   .logo{font-size:42px;font-weight:900;letter-spacing:2px;line-height:1}
   .name{font-size:12px;font-weight:700;margin-top:4px}
   .addr{font-size:9px;color:#5a6b7a;margin-top:4px;line-height:1.4}
   .form-title{text-align:center;font-size:18px;font-weight:700;letter-spacing:3px;margin-top:8px}
-  .row{display:grid;border:1.5px solid #1a2740;margin-bottom:10px}
+  .row{display:grid;border:1.5px solid #1C2B2D;margin-bottom:10px}
   .row-2{grid-template-columns:1fr 1fr}
-  .cell{padding:10px 12px;border-right:1.5px solid #1a2740}
+  .cell{padding:10px 12px;border-right:1.5px solid #1C2B2D}
   .cell:last-child{border-right:none}
   .lbl{font-size:10px;font-weight:700;letter-spacing:.8px;margin-bottom:6px}
   .val{font-size:18px;font-weight:700;min-height:28px;border-bottom:1px dotted #ccc;padding:4px 0}
   .val-big{font-size:22px;text-align:center;padding:8px 0;border-bottom:1px dotted #ccc}
-  .notes{border:1.5px solid #1a2740;padding:10px 12px;min-height:130px;margin-top:10px}
+  .notes{border:1.5px solid #1C2B2D;padding:10px 12px;min-height:130px;margin-top:10px}
   .notes .val-text{white-space:pre-wrap;font-size:13px;font-weight:500;line-height:1.6;margin-top:6px}
   .tooth-table{margin:0 auto;border-collapse:collapse}
-  .quad-divider{border:none;height:1.5px;background:#1a2740;margin:0}
+  .quad-divider{border:none;height:1.5px;background:#1C2B2D;margin:0}
   @media print { body { padding:14px } }
 </style></head>
 <body>
@@ -2843,9 +2887,9 @@ function printOrderFormFromSubmission(id) {
     <div>
       <table class="tooth-table">
         <tr>${drawNumRow(FDI_QUADRANTS.ur)}<td style="width:4px"></td>${drawNumRow(FDI_QUADRANTS.ul)}</tr>
-        <tr>${drawTeethRow(FDI_QUADRANTS.ur)}<td style="width:4px;border-left:2px solid #1a2740"></td>${drawTeethRow(FDI_QUADRANTS.ul)}</tr>
+        <tr>${drawTeethRow(FDI_QUADRANTS.ur)}<td style="width:4px;border-left:2px solid #1C2B2D"></td>${drawTeethRow(FDI_QUADRANTS.ul)}</tr>
         <tr><td colspan="${FDI_QUADRANTS.ur.length*2+1}"><hr class="quad-divider"></td></tr>
-        <tr>${drawTeethRow(FDI_QUADRANTS.br)}<td style="width:4px;border-left:2px solid #1a2740"></td>${drawTeethRow(FDI_QUADRANTS.bl)}</tr>
+        <tr>${drawTeethRow(FDI_QUADRANTS.br)}<td style="width:4px;border-left:2px solid #1C2B2D"></td>${drawTeethRow(FDI_QUADRANTS.bl)}</tr>
         <tr>${drawNumRow(FDI_QUADRANTS.br)}<td style="width:4px"></td>${drawNumRow(FDI_QUADRANTS.bl)}</tr>
       </table>
       <div class="form-title">SİPARİŞ TAKİP FORMU</div>
@@ -3111,6 +3155,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.3.0", "d": "12.12.2026", "t": "Yeni görsel kimlik", "items": ["Laboratuvarın kendi malzemelerinden esinlenen yeni renkler: porselen beyazı zemin, koyu petrol başlıklar, freze yeşili butonlar ve diş eti pembesi vurgular.", "Başlığın altında VITA renk skalasını andıran şerit.", "Yeni yazı tipi (Onest); etiketler büyük harf yerine normal yazımla, daha kolay okunur.", "Daha sakin gölgeler, belirgin klavye odağı ve azaltılmış hareket tercihine uyum."]},
   {
    "v": "2.2.0",
    "d": "12.12.2026",
@@ -3174,24 +3219,24 @@ const APP_INFO = {
     .about-chip.block{display:flex;width:100%;justify-content:center;margin:0 0 8px;padding:6px 9px;color:#94a3b8;border-color:rgba(255,255,255,.15)}
     #about-overlay{position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:9500;display:none;align-items:center;justify-content:center;padding:18px;font-family:inherit}
     #about-overlay.open{display:flex}
-    #about-box{background:#fff;color:#1a2740;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #dde3ec;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    #about-box{background:#fff;color:#1C2B2D;border-radius:16px;width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+    #about-box .ab-head{padding:18px 22px;border-bottom:1px solid #D5DEDB;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     #about-box .ab-title{font-size:16px;font-weight:800}
-    #about-box .ab-sub{font-size:12px;color:#6b7f99;margin-top:3px}
-    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#6b7f99;padding:4px 8px;border-radius:8px}
+    #about-box .ab-sub{font-size:12px;color:#5E6F70;margin-top:3px}
+    #about-box .ab-close{background:none;border:none;font-size:18px;cursor:pointer;color:#5E6F70;padding:4px 8px;border-radius:8px}
     #about-box .ab-body{padding:16px 22px 20px;overflow-y:auto}
     #about-box .ab-cur{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-    #about-box .ab-kv{background:#f0f4f8;border-radius:10px;padding:8px 12px;font-size:12px;color:#6b7f99}
-    #about-box .ab-kv b{display:block;font-size:14px;color:#1a2740}
-    #about-box .ab-ver{border-left:3px solid #dde3ec;padding:2px 0 2px 14px;margin-bottom:16px}
-    #about-box .ab-ver.latest{border-left-color:#1565c0}
+    #about-box .ab-kv{background:#EEF1EF;border-radius:10px;padding:8px 12px;font-size:12px;color:#5E6F70}
+    #about-box .ab-kv b{display:block;font-size:14px;color:#1C2B2D}
+    #about-box .ab-ver{border-left:3px solid #D5DEDB;padding:2px 0 2px 14px;margin-bottom:16px}
+    #about-box .ab-ver.latest{border-left-color:#0E6B6B}
     #about-box .ab-vh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
     #about-box .ab-vn{font-weight:800;font-size:14px}
     #about-box .ab-vt{font-weight:700;font-size:13px}
-    #about-box .ab-vd{font-size:11.5px;color:#6b7f99}
-    #about-box .ab-new{font-size:10px;font-weight:800;background:#1565c0;color:#fff;border-radius:20px;padding:2px 8px}
+    #about-box .ab-vd{font-size:11.5px;color:#5E6F70}
+    #about-box .ab-new{font-size:10px;font-weight:800;background:#0E6B6B;color:#fff;border-radius:20px;padding:2px 8px}
     #about-box ul{margin:6px 0 0 18px;font-size:12.8px;line-height:1.6}
-    #about-box .ab-foot{font-size:11px;color:#6b7f99;border-top:1px solid #dde3ec;padding-top:12px;margin-top:4px}`;
+    #about-box .ab-foot{font-size:11px;color:#5E6F70;border-top:1px solid #D5DEDB;padding-top:12px;margin-top:4px}`;
   document.head.appendChild(css);
   const ov = document.createElement('div');
   ov.id = 'about-overlay';
@@ -3224,7 +3269,7 @@ const APP_INFO = {
   const mount = document.querySelector(APP_INFO.mount);
   if (APP_INFO.block && mount) mount.insertBefore(btn, mount.firstChild);
   else if (mount) mount.appendChild(btn);
-  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#0c1a2e;color:#fff'; document.body.appendChild(btn); }
+  else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#172A2E;color:#fff'; document.body.appendChild(btn); }
 })();
 </script>
 </body>
