@@ -2318,6 +2318,27 @@ body{background:var(--bg)}
     </div>
 
     <!-- Hekim düzenleme modalı -->
+    <div class="modal-overlay" id="storage-help-modal">
+      <div class="modal-box" style="max-width:560px">
+        <div class="modal-header"><h3>🔒 Dosya yükleme izni yok</h3><button class="btn btn-outline btn-sm" onclick="closeModal('storage-help-modal')">✕</button></div>
+        <div class="modal-body" style="font-size:13px;line-height:1.6">
+          <p>Firebase, dosya deposuna yüklemeyi reddetti. Sebep: Firebase'de yayında olan <b>depolama kuralları</b> eski. Uygulama bunları kendisi değiştiremez; bir kez Firebase Console'dan yayınlanması gerekir (yaklaşık 2 dakika).</p>
+          <ol style="margin:10px 0 0 18px">
+            <li>Aşağıdaki <b>"Kuralları kopyala"</b> düğmesine basın.</li>
+            <li><b>"Firebase'de aç"</b> ile Storage → Rules sayfasını açın. Üstte seçili depo <code id="sh-bucket"></code> olmalı.</li>
+            <li>Oradaki metnin <b>tamamını</b> silin, kopyaladığınızı yapıştırın, <b>Publish</b>'e basın.</li>
+            <li>Buraya dönüp <b>"Yüklemeyi test et"</b>e basın. Yeşil yazı çıkınca dosyaları <b>"Tekrar dene"</b> ile yükleyin.</li>
+          </ol>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+            <button class="btn btn-primary btn-sm" onclick="copySecRules('st')">📋 Kuralları kopyala</button>
+            <a class="btn btn-outline btn-sm" id="sh-console-link" href="#" target="_blank" rel="noopener" style="text-decoration:none">Firebase'de aç ↗</a>
+            <button class="btn btn-outline btn-sm" onclick="testStorageUpload('sh-test-result')">🧪 Yüklemeyi test et</button>
+          </div>
+          <div id="sh-test-result" style="margin-top:10px;font-weight:700" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="modal-overlay" id="case-qr-modal">
       <div class="modal-box" style="max-width:620px">
         <div class="modal-header"><h3>🏷️ Vakanın QR kodu</h3><button class="btn btn-outline btn-sm" onclick="closeModal('case-qr-modal')">✕</button></div>
@@ -5755,7 +5776,8 @@ async function onEditFilesPicked(fileListObj) {
         console.error('Dosya yükleme hatası:', err);
         entry.uploading = false; entry.error = true;
         renderEditFilesList();
-        toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error');
+        if (isStorageDenied(err)) showStorageHelp();
+        else toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error');
       },
       async () => {
         try { entry.url = await task.snapshot.ref.getDownloadURL(); entry.uploading = false; }
@@ -8867,13 +8889,13 @@ function renderOrderFiles() {
       <span class="nm" title="${escHtml(f.name || '')}">${escHtml(f.name || 'dosya')}</span>
       ${src ? '<span class="src">Hekimden</span>' : ''}
       ${f.uploading ? `<span class="bar" aria-label="Yükleniyor %${f.progress || 0}"><i style="width:${f.progress || 0}%"></i></span>` : ''}
-      ${f.error ? '<span class="st" style="color:var(--danger)">yüklenemedi</span>' : `<span class="st">${f.size ? (f.size / 1048576).toFixed(1) + ' MB' : ''}</span>`}
+      ${f.error ? `<span class="st" style="color:var(--danger)">yüklenemedi</span>${f.file ? `<button type="button" class="fm-3d" onclick="retryOrderFile(${k})">↻ Tekrar dene</button>` : ''}<button type="button" class="fm-3d" style="border-color:#C8963E;color:#8a5a12" onclick="showStorageHelp()">Neden?</button>` : `<span class="st">${f.size ? (f.size / 1048576).toFixed(1) + ' MB' : ''}</span>`}
       ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" class="fm-3d" onclick="Viewer3D.open([${src ? `_ofSourceFiles()[${i}]` : `_ofFiles[${k}]`}], 'Sipariş formu')">3D</button>` : ''}
       ${src ? '' : `<button type="button" class="fm-file-del" onclick="removeOrderFile(${k})" aria-label="${escHtml(f.name || '')} kaldır">✕</button>`}</div>`;
   }).join('');
 }
 function removeOrderFile(k) { _ofFiles.splice(k, 1); renderOrderFiles(); }
-function resetOrderFiles() { _ofFiles = []; _ofUploadKey = null; renderOrderFiles(); }
+function resetOrderFiles() { _ofFiles = []; _ofUploadKey = null; _storageHelpShown = false; renderOrderFiles(); }
 async function onOrderFilesPicked(list) {
   const files = Array.from(list || []); document.getElementById('of-file-input').value = '';
   if (!files.length) return;
@@ -8885,13 +8907,17 @@ async function onOrderFilesPicked(list) {
   if (isOfflineWorkspace()) { toast('Bu çalışma alanı çevrimdışı — dosya yüklenemez', 'error'); return; }
   if (!_ofUploadKey) _ofUploadKey = Date.now();
   files.forEach(file => {
-    const entry = { name: file.name, size: file.size, url: null, uploading: true, error: false, progress: 0 };
+    const entry = { name: file.name, size: file.size, url: null, uploading: true, error: false, progress: 0, file };
     _ofFiles.push(entry); renderOrderFiles();
     const ref = fbStorage.ref(userStoragePath(`adminJobScans/${_workspace || 'digicad'}/order_${_ofUploadKey}/${Date.now()}_${file.name}`));
     const task = ref.put(file);
     task.on('state_changed',
       snap => { entry.progress = Math.round(snap.bytesTransferred / snap.totalBytes * 100); renderOrderFiles(); },
-      err => { entry.uploading = false; entry.error = true; renderOrderFiles(); toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error'); },
+      err => {
+        entry.uploading = false; entry.error = true; renderOrderFiles();
+        if (isStorageDenied(err)) { if (!_storageHelpShown) { _storageHelpShown = true; showStorageHelp(); } else toast(`"${file.name}" yüklenemedi — dosya yükleme izni yok`, 'error'); }
+        else toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error');
+      },
       async () => { try { entry.url = await task.snapshot.ref.getDownloadURL(); } catch (e) { entry.error = true; } entry.uploading = false; renderOrderFiles(); });
   });
 }
@@ -8908,6 +8934,43 @@ function setOrderQrSlot(ids) {
   const el = document.getElementById('of-qr-slot'); if (!el) return;
   if (!ids || !ids.length || !window.qrcode) { el.innerHTML = '<div class="ph">QR<small>Onaya gönderince oluşur</small></div>'; return; }
   el.innerHTML = `${qrSvgFor(caseQrUrl(ids[0]), 3)}<div class="no">İŞ #${Number(ids[0])}${ids.length > 1 ? ` +${ids.length - 1}` : ''}</div>`;
+}
+// ═══════════════════════════════════════════════════════
+//  🔒 DOSYA YÜKLEME İZNİ — Storage kuralları eskiyse yardımcı pencere,
+//  tek tıkla kural kopyalama / Firebase sayfası / yükleme testi.
+// ═══════════════════════════════════════════════════════
+let _storageHelpShown = false;
+function storageRulesConsoleUrl() {
+  const c = firebaseConfig || {};
+  return `https://console.firebase.google.com/project/${encodeURIComponent(c.projectId || '')}/storage/${encodeURIComponent(c.storageBucket || '')}/rules`;
+}
+function isStorageDenied(err) { return !!err && (err.code === 'storage/unauthorized' || /does not have permission/i.test(err.message || '')); }
+function showStorageHelp() {
+  const c = firebaseConfig || {};
+  document.getElementById('sh-bucket').textContent = c.storageBucket || '';
+  document.getElementById('sh-console-link').href = storageRulesConsoleUrl();
+  document.getElementById('sh-test-result').textContent = '';
+  openModal('storage-help-modal');
+}
+async function testStorageUpload(resultElId) {
+  const out = resultElId ? document.getElementById(resultElId) : null;
+  const say = (t, ok) => { if (out) { out.textContent = t; out.style.color = ok ? 'var(--success)' : 'var(--danger)'; } toast(t, ok ? 'success' : 'error'); };
+  if (!fbAuth.currentUser || fbAuth.currentUser.isAnonymous) { say('Önce yönetici olarak giriş yapın.', false); return false; }
+  if (out) { out.textContent = 'Test ediliyor…'; out.style.color = 'var(--text-soft)'; }
+  const ref = fbStorage.ref(userStoragePath(`_test/yukleme-testi-${Date.now()}.txt`));
+  try {
+    await ref.put(new Blob(['DIGICAD yükleme testi'], { type: 'text/plain' }));
+    try { await ref.delete(); } catch (e) {}
+    say('✅ Dosya yükleme çalışıyor.', true); return true;
+  } catch (e) {
+    say(isStorageDenied(e) ? '❌ Hâlâ izin yok — kurallar henüz yayınlanmamış (Publish) ya da farklı bir depoya yapıştırılmış.' : '❌ Test başarısız: ' + e.message, false);
+    return false;
+  }
+}
+function retryOrderFile(k) {
+  const e = _ofFiles[k]; if (!e || !e.file) return;
+  _ofFiles.splice(k, 1); renderOrderFiles();
+  onOrderFilesPicked([e.file]);
 }
 function caseQrUrl(id) { return new URL('GelenIslerPaneli.html', location.href).href.split('#')[0].split('?')[0] + '#job=' + Number(id); }
 function openCaseQrModal(ids) {
@@ -9310,6 +9373,8 @@ function renderSecurityCard() {
       <div style="font-size:12px;color:var(--text-soft);line-height:1.6;margin-bottom:8px">Firebase Console → Realtime Database → Rules: aşağıdaki "Veritabanı kuralları"nı yapıştırıp <b>Publish</b>. Storage → Rules: "Depolama kuralları"nı yapıştırıp Publish. Ardından Authentication → Sign-in method → <b>Anonymous</b>'ı kapatın. Bu adımlar yapılmadan sistem hâlâ korumasızdır.</div>
       <button class="btn btn-outline btn-sm" onclick="copySecRules('db')">📋 Veritabanı kurallarını kopyala</button>
       <button class="btn btn-outline btn-sm" onclick="copySecRules('st')">📋 Depolama kurallarını kopyala</button>
+      <button class="btn btn-outline btn-sm" onclick="testStorageUpload()">🧪 Dosya yüklemeyi test et</button>
+      <a class="btn btn-outline btn-sm" href="${storageRulesConsoleUrl()}" target="_blank" rel="noopener" style="text-decoration:none">Storage kurallarını Firebase'de aç ↗</a>
       <button class="btn btn-outline btn-sm" onclick="downloadSecRules()">⬇️ İndir</button>
     </div>
     <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px">
@@ -9325,7 +9390,8 @@ function renderSecurityCard() {
 }
 let _adminEmails = [];
 function storageRulesText() {
-  const emails = Array.from(new Set(_adminEmails.concat([authEmailFor('staff', 'staff', 'digicad')]))).filter(Boolean);
+  const me = fbAuth.currentUser && !fbAuth.currentUser.isAnonymous ? fbAuth.currentUser.email : null;
+  const emails = Array.from(new Set(_adminEmails.concat([authEmailFor('staff', 'staff', 'digicad'), me]))).filter(Boolean);
   return SEC_RULES_STORAGE.replace('__PRIVILEGED_EMAILS__', JSON.stringify(emails));
 }
 function loadAdminEmails() {
@@ -14569,6 +14635,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.8.2", "d": "13.12.2026", "t": "Dosya yükleme izni yardımı", "items": ["Dosya yükleme izni hatasında (Firebase'deki depolama kuralları eskiyse) yardımcı pencere açılır: \"Kuralları kopyala\", doğrudan Storage → Rules sayfasını açan \"Firebase'de aç\" ve \"Yüklemeyi test et\" düğmeleri.", "Yüklenemeyen dosyada \"↻ Tekrar dene\": kurallar yayınlandıktan sonra dosyayı yeniden seçmeden yükler.", "Ayarlar → Güvenlik'e \"🧪 Dosya yüklemeyi test et\" ve \"Storage kurallarını Firebase'de aç\" eklendi.", "Kopyalanan depolama kurallarına giriş yapmış yöneticinin e-postası her zaman eklenir."]},
   {"v": "2.8.1", "d": "13.12.2026", "t": "QR sipariş formunun üzerinde", "items": ["Vakanın QR kodu artık Sipariş Takip Formu'nun sağ üst köşesinde: kayıttan önce yer tutucu, \"Onaya Gönder\"den sonra QR ve iş numarası. Ayrı pencere açılmıyor.", "Yazdırılan sipariş formunda da aynı QR yer alır (geçmiş formlar yeniden yazdırılırken de).", "\"🏷️ QR kart\" düğmesi kutu etiketini doğrudan yazdırır."]},
   {"v": "2.8.0", "d": "13.12.2026", "t": "Vaka QR kodu, taramalar ve 3D görüntüleyici", "items": ["Sipariş Formu'na \"📎 Tarama dosyaları\" bölümü: hekimden gelen taramalar (STL, PLY, OBJ, fotoğraf, PDF, ZIP…) sürükle-bırak ya da seçerek yüklenir; \"Onaya Gönder\"de vakaya eklenir. Hekim Portalı'ndan aktarılan dosyalar da aynı listede \"Hekimden\" etiketiyle görünür. Yükleme bitmeden gönderilemez.", "Her vakaya özel QR: sipariş kaydedildiği anda QR penceresi açılır, kart tek tuşla yazdırılır; üstteki \"🏷️ QR kart\" düğmesiyle sonradan da açılır.", "Devam Eden ve Tamamlanan İşler'de her satırda \"🏷️\" QR kartı düğmesi.", "Dosya yöneticisinde \"🦷 3D\": STL/PLY/OBJ taramalar tarayıcıda döndürülüp yakınlaştırılarak görüntülenir (renkli PLY desteklenir; alt ve üst çene birlikte açılır)."]},
   {"v": "2.7.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
