@@ -6,6 +6,9 @@
       ".read": true,
       "secureMode": {
         ".validate": "newData.isBoolean()"
+      },
+      "helperEnabled": {
+        ".validate": "newData.isBoolean()"
       }
     },
     "meta": {

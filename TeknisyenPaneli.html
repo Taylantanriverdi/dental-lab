@@ -189,6 +189,9 @@ tr:last-child td{border-bottom:none}
   background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;border:none;font-size:24px;
   cursor:pointer;box-shadow:0 8px 24px rgba(14,107,107,.4);z-index:5000;transition:transform .15s}
 #ai-helper-btn:hover{transform:scale(1.08)}
+
+/* Yardım asistanı yalnızca PrimerLab → Ayarlar'dan açıldığında görünür */
+body:not(.helper-on) #ai-helper-btn{display:none!important}
 .ai-msg-row{display:flex;flex-direction:column;max-width:80%}
 .ai-msg-row.user{align-self:flex-end;align-items:flex-end}
 .ai-msg-row.bot{align-self:flex-start;align-items:flex-start}
@@ -846,7 +849,32 @@ const AI_HELPER_SUGGESTIONS = ['Tasarım nasıl yüklerim?', 'Durumu nasıl değ
 const AI_HELPER_FALLBACK = 'Bu konuda henüz hazır bir cevabım yok. "Tasarım yükleme", "durum değiştirme", "sohbet", "sipariş formu" gibi anahtar kelimelerle tekrar sorabilir, ya da laboratuvarla doğrudan iletişime geçebilirsiniz.';
 let _aiHelperHistory = [];
 
+// ── Yardım asistanı görünürlüğü ────────────────────────────
+//  public/helperEnabled === true → 🤖 butonu görünür; yok/false → gizli.
+//  Laboratuvar bunu PrimerLab → Ayarlar'dan açıp kapatır; açık
+//  uygulamalara anında yansır.
+let _helperOn = false;
+function _aiHelperIsOpen() { try { return !document.getElementById('ai-helper-modal').classList.contains('hidden'); } catch (e) { return false; } }
+function applyHelperVisibility(on) {
+  _helperOn = on === true;
+  document.body.classList.toggle('helper-on', _helperOn);
+  if (!_helperOn && _aiHelperIsOpen()) { try { document.getElementById('ai-helper-modal').classList.add('hidden'); } catch (e) {} }
+}
+(function watchHelperVisibility() {
+  let ref = null;
+  const sub = () => {
+    try {
+      if (ref) ref.off();
+      ref = rtdb.ref('public/helperEnabled');
+      ref.on('value', s => applyHelperVisibility(s.val() === true), () => applyHelperVisibility(false));
+    } catch (e) { applyHelperVisibility(false); }
+  };
+  sub();
+  try { firebase.auth().onAuthStateChanged(() => sub()); } catch (e) {}
+})();
+
 function toggleAiHelper() {
+  if (!_helperOn && !_aiHelperIsOpen()) return;
   const modal = document.getElementById('ai-helper-modal');
   const opening = modal.classList.contains('hidden');
   modal.classList.toggle('hidden');
@@ -2685,6 +2713,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.2.1", "d": "12.12.2026", "t": "Yardım asistanı yönetimden açılıp kapatılır", "items": ["Köşedeki 🤖 yardım butonu artık laboratuvarın kontrolünde: yönetici Yönetim Sistemi → Ayarlar'dan açtığında görünür, kapattığında gizlenir.", "Varsayılan olarak gizli; ayar değişince açık sayfaya anında yansır."]},
   {"v": "2.2.0", "d": "12.12.2026", "t": "Yeni görsel kimlik", "items": ["Laboratuvarın kendi malzemelerinden esinlenen yeni renkler: porselen beyazı zemin, koyu petrol başlıklar, freze yeşili butonlar ve diş eti pembesi vurgular.", "Başlığın altında VITA renk skalasını andıran şerit.", "Yeni yazı tipi (Onest); etiketler büyük harf yerine normal yazımla, daha kolay okunur.", "Daha sakin gölgeler, belirgin klavye odağı ve azaltılmış hareket tercihine uyum."]},
   {
    "v": "2.1.0",
