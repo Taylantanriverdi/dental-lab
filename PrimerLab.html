@@ -667,6 +667,40 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .q-bar .n{width:28px;text-align:right;font-weight:700}
 .q-st{color:#C8963E;letter-spacing:1px;white-space:nowrap}
 .q-hi{color:#C4506A;font-weight:700}
+
+/* 🦷 3D tarama görüntüleyici */
+.v3d{position:fixed;inset:0;z-index:7000;background:#EEF1EF;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.v3d-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#172A2E;color:#fff}
+.v3d-t{flex:1;min-width:0}
+.v3d-t b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3d-t small{display:block;font-size:11px;color:#a9bcbf;margin-top:2px}
+.v3d-btn{width:40px;height:40px;border-radius:11px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:17px;cursor:pointer}
+.v3d-stage{position:relative;flex:1;min-height:0}
+.v3d-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.v3d-msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;white-space:pre-line;padding:24px;font-size:13.5px;color:#172A2E;pointer-events:none}
+.v3d-files{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px;background:#fff;border-top:1px solid #D5DEDB}
+.v3d-chip{display:flex;align-items:center;gap:7px;border:1.5px solid #D5DEDB;background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;cursor:pointer;color:#5b6b6e;max-width:100%}
+.v3d-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3d-chip.on{color:#172A2E;border-color:#0E6B6B}
+.v3d-chip .sw{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1px solid rgba(0,0,0,.2)}
+.v3d-chip:not(.on) .sw{opacity:.3}
+
+/* 📎 Sipariş Formu taramaları · 🏷️ vaka QR */
+.of-files-card{max-width:720px;margin:14px auto 0}
+.of-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px;border:2px dashed var(--border);border-radius:12px;background:#F7F9F8;text-align:center;cursor:pointer;font-size:13px;color:var(--text-soft)}
+.of-drop.drag{border-color:var(--primary);background:#E6F1F0;color:var(--primary)}
+.of-drop b{color:var(--text)}
+.of-file{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--border);font-size:12.5px}
+.of-file:last-child{border-bottom:0}
+.of-file .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.of-file .st{font-size:11px;color:var(--text-soft);flex-shrink:0}
+.of-file .src{font-size:10.5px;font-weight:700;color:#0E6B6B;background:#E6F1F0;border-radius:8px;padding:1px 7px;flex-shrink:0}
+.of-file .bar{height:4px;background:#E6ECEA;border-radius:3px;width:70px;overflow:hidden;flex-shrink:0}
+.of-file .bar i{display:block;height:100%;background:var(--primary)}
+.case-qr-grid{display:flex;gap:14px;flex-wrap:wrap}
+.case-qr-item{display:flex;gap:12px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;flex:1;min-width:240px}
+.case-qr-item svg{width:96px;height:96px;flex-shrink:0}
+.fm-3d{border:1px solid var(--primary);color:var(--primary);background:#fff;border-radius:8px;padding:4px 9px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -2279,6 +2313,13 @@ body{background:var(--bg)}
     </div>
 
     <!-- Hekim düzenleme modalı -->
+    <div class="modal-overlay" id="case-qr-modal">
+      <div class="modal-box" style="max-width:620px">
+        <div class="modal-header"><h3>🏷️ Vakanın QR kodu</h3><button class="btn btn-outline btn-sm" onclick="closeModal('case-qr-modal')">✕</button></div>
+        <div class="modal-body" id="case-qr-body"></div>
+      </div>
+    </div>
+
     <div class="modal-overlay" id="portal-invite-modal">
       <div class="modal-box" style="max-width:440px">
         <div class="modal-header"><h3>📲 Hekim Portalı daveti</h3><button class="btn btn-outline btn-sm" onclick="closeModal('portal-invite-modal')">✕</button></div>
@@ -2478,6 +2519,7 @@ body{background:var(--bg)}
           <button class="btn btn-outline btn-sm" onclick="newOrderForm()">📄 Yeni Form</button>
           <button class="btn btn-outline btn-sm" onclick="clearOrderForm()">🗑️ Temizle</button>
           <button class="btn btn-outline btn-sm" id="of-print-btn" onclick="printOrderForm()" disabled style="opacity:.45;cursor:not-allowed" title="Önce 'Onaya Gönder' butonuna basmalısınız">🖨️ Yazdır</button>
+          <button class="btn btn-outline btn-sm" id="of-qr-btn" onclick="openCaseQrModal()" disabled style="opacity:.45;cursor:not-allowed" title="Önce 'Onaya Gönder' butonuna basmalısınız">🏷️ QR kart</button>
           <button class="btn btn-primary" id="of-submit-btn" onclick="submitOrderForm()">📤 Onaya Gönder</button>
         </div>
       </div>
@@ -2565,6 +2607,18 @@ body{background:var(--bg)}
             <input type="hidden" id="of-currency" value="TRY">
           </div>
         </div>
+      </div>
+
+      <!-- 📎 TARAMA DOSYALARI — vaka kaydedilirken taramalar burada iliştirilir -->
+      <div class="card of-files-card" id="of-files-card">
+        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px">📎 Tarama dosyaları <span id="of-files-count" style="font-size:12px;color:var(--text-soft);font-weight:600"></span></div>
+        <label class="of-drop" id="of-drop" for="of-file-input">
+          <span style="font-size:22px" aria-hidden="true">⬆️</span>
+          <b>Hekimden gelen taramaları buraya bırakın ya da seçin</b>
+          <span>STL, PLY, OBJ, fotoğraf, PDF, ZIP… Onaya gönderildiğinde dosyalar vakaya eklenir; QR okutulunca telefonda 3D açılır.</span>
+        </label>
+        <input type="file" id="of-file-input" multiple style="display:none" onchange="onOrderFilesPicked(this.files)">
+        <div id="of-file-list" style="margin-top:10px"></div>
       </div>
 
       <!-- GEÇMİŞ FORMLAR -->
@@ -4900,6 +4954,7 @@ function renderJobs(resetFilter) {
           </select>${designStateChips(j, { noAccept: true, noDecline: true })}${isDesignSubmitted(j) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${designReviewButtons(j)}</div>` : ''}`}
       </td>
       <td><div class="btn-icon-grid">
+        <button class="btn btn-sm btn-outline btn-icon" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
         <button class="btn btn-sm btn-outline btn-icon" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
         <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openJobEditModal(${j.id})">✏️</button>
         <button class="btn btn-sm btn-outline btn-icon" title="Onay Bekleyen'e geri al (bir yanlışlık olduysa)" onclick="revertJobToPending(${j.id})" style="color:#b45309;border-color:rgba(180,83,9,.3)">↩️</button>
@@ -4946,6 +5001,7 @@ function renderDoneJobs() {
       <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
       <td>${deliveryButtonHtml(j)}</td>
       <td><div class="btn-group">
+        <button class="btn btn-sm btn-outline btn-icon" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
         <button class="btn btn-sm btn-outline btn-icon" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
         <button class="btn btn-sm btn-outline btn-icon" title="Düzelt (adet, fiyat, renk vb.)" onclick="openJobEditModal(${j.id})" style="color:#b45309;border-color:rgba(245,158,11,.4)">🛠️</button>
         <button class="btn btn-sm btn-outline" onclick="revertJob(${j.id})">↩ Geri Al</button>
@@ -5530,6 +5586,11 @@ function openFileManager(jobId, fileType) {
   renderFileManager();
   openModal('file-manager-modal');
 }
+function openFm3D(i) {
+  const found = _findJobOrPending(_fmJobId); if (!found) return;
+  const j = found.record; const files = _fmFileType === 'scan' ? (j.files || []) : (j.designFiles || []);
+  Viewer3D.open(i == null ? files : [files[i]], `${j.patient || '—'} · ${j.type || ''}`);
+}
 function closeFileManager() {
   closeModal('file-manager-modal');
   _fmJobId = null; _fmFileType = null;
@@ -5550,6 +5611,7 @@ function renderFileManager() {
       <div class="fm-file-row">
         <span class="fm-file-icon">📄</span>
         <a class="fm-file-name" href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
+        ${f.url && Viewer3D.isViewable(f.name) ? `<button class="fm-3d" onclick="openFm3D(${i})">🦷 3D</button>` : ''}
         <button class="fm-file-del" onclick="deleteJobFile(${_fmJobId}, '${_fmFileType}', ${i})">🗑️ Sil</button>
       </div>`).join('');
   }
@@ -8774,6 +8836,102 @@ async function saveLabWhatsApp() {
 }
 try { rtdb.ref('public/labWhatsApp').on('value', s => { _labWhatsAppVal = waPhoneTR(s.val()); renderLabWhatsAppStatus(); }, () => {}); } catch (e) {}
 
+// ═══════════════════════════════════════════════════════
+//  📎 SİPARİŞ FORMU TARAMALARI + 🏷️ VAKA QR KARTI
+//  Taramalar form doldurulurken yüklenir; "Onaya Gönder"de (hekimden
+//  aktarılan dosyalarla birlikte) oluşan iş/işlere eklenir. Kayıt anında
+//  her iş kalemi kendi QR'ını alır: kart Gelen İşler Paneli'nde #job=<no>
+//  açar (durum, dosyalar, 3D görüntüleme).
+// ═══════════════════════════════════════════════════════
+let _ofFiles = [], _ofUploadKey = null, _lastCreatedCaseIds = [];
+function _ofSourceFiles() {
+  const sub = (_importedDoctorSubId && DB.doctorSubmissions) ? DB.doctorSubmissions[_importedDoctorSubId] : null;
+  return sub && Array.isArray(sub.files) ? sub.files : [];
+}
+function renderOrderFiles() {
+  const el = document.getElementById('of-file-list'); if (!el) return;
+  const src = _ofSourceFiles();
+  const rows = src.map(f => ({ f, src: true })).concat(_ofFiles.map(f => ({ f, src: false })));
+  const cnt = document.getElementById('of-files-count');
+  if (cnt) cnt.textContent = rows.length ? rows.length + ' dosya' : '';
+  if (!rows.length) { el.innerHTML = ''; return; }
+  el.innerHTML = rows.map(({ f, src }, i) => {
+    const k = src ? null : _ofFiles.indexOf(f);
+    return `<div class="of-file"><span aria-hidden="true">${Viewer3D.isViewable(f.name) ? '🦷' : '📄'}</span>
+      <span class="nm" title="${escHtml(f.name || '')}">${escHtml(f.name || 'dosya')}</span>
+      ${src ? '<span class="src">Hekimden</span>' : ''}
+      ${f.uploading ? `<span class="bar" aria-label="Yükleniyor %${f.progress || 0}"><i style="width:${f.progress || 0}%"></i></span>` : ''}
+      ${f.error ? '<span class="st" style="color:var(--danger)">yüklenemedi</span>' : `<span class="st">${f.size ? (f.size / 1048576).toFixed(1) + ' MB' : ''}</span>`}
+      ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" class="fm-3d" onclick="Viewer3D.open([${src ? `_ofSourceFiles()[${i}]` : `_ofFiles[${k}]`}], 'Sipariş formu')">3D</button>` : ''}
+      ${src ? '' : `<button type="button" class="fm-file-del" onclick="removeOrderFile(${k})" aria-label="${escHtml(f.name || '')} kaldır">✕</button>`}</div>`;
+  }).join('');
+}
+function removeOrderFile(k) { _ofFiles.splice(k, 1); renderOrderFiles(); }
+function resetOrderFiles() { _ofFiles = []; _ofUploadKey = null; renderOrderFiles(); }
+async function onOrderFilesPicked(list) {
+  const files = Array.from(list || []); document.getElementById('of-file-input').value = '';
+  if (!files.length) return;
+  if (!isOfflineWorkspace() && !_adminStorageAuthReady) {
+    toast('Dosya yükleme servisine bağlanılıyor…', 'info');
+    let w = 0; while (!_adminStorageAuthReady && w < 6000) { await new Promise(r => setTimeout(r, 200)); w += 200; }
+    if (!_adminStorageAuthReady) { toast('Dosya yükleme servisine bağlanılamadı — internet bağlantınızı kontrol edin', 'error'); return; }
+  }
+  if (isOfflineWorkspace()) { toast('Bu çalışma alanı çevrimdışı — dosya yüklenemez', 'error'); return; }
+  if (!_ofUploadKey) _ofUploadKey = Date.now();
+  files.forEach(file => {
+    const entry = { name: file.name, size: file.size, url: null, uploading: true, error: false, progress: 0 };
+    _ofFiles.push(entry); renderOrderFiles();
+    const ref = fbStorage.ref(userStoragePath(`adminJobScans/${_workspace || 'digicad'}/order_${_ofUploadKey}/${Date.now()}_${file.name}`));
+    const task = ref.put(file);
+    task.on('state_changed',
+      snap => { entry.progress = Math.round(snap.bytesTransferred / snap.totalBytes * 100); renderOrderFiles(); },
+      err => { entry.uploading = false; entry.error = true; renderOrderFiles(); toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error'); },
+      async () => { try { entry.url = await task.snapshot.ref.getDownloadURL(); } catch (e) { entry.error = true; } entry.uploading = false; renderOrderFiles(); });
+  });
+}
+(function bindOrderDrop() {
+  const d = document.getElementById('of-drop'); if (!d) return;
+  ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.remove('drag'); }));
+  d.addEventListener('drop', e => onOrderFilesPicked(e.dataTransfer.files));
+})();
+
+function caseQrUrl(id) { return new URL('GelenIslerPaneli.html', location.href).href.split('#')[0].split('?')[0] + '#job=' + Number(id); }
+function openCaseQrModal(ids) {
+  ids = ids || _lastCreatedCaseIds;
+  if (!ids || !ids.length) return;
+  const body = document.getElementById('case-qr-body');
+  body.innerHTML = `<p style="font-size:12.5px;color:var(--text-soft);margin-bottom:12px">Kartı iş kutusuna yapıştırın. Telefonla okutunca Gelen İşler Paneli'nde iş açılır: aşamasını güncelleyebilir, taramaları 3D görebilirsiniz.</p>
+    <div class="case-qr-grid">${ids.map(id => { const r = _findJobOrPending(id); const j = r ? r.record : {};
+      return `<div class="case-qr-item">${qrSvgFor(caseQrUrl(id), 3)}<div style="font-size:12.5px;line-height:1.55;min-width:0"><b style="font-size:13.5px">${escHtml(j.patient || '—')}</b><br>${escHtml(j.type || '')}${j.qty > 1 ? ' ×' + Number(j.qty) : ''}<br>Dr. ${escHtml(j.drName || '')}<br><span style="color:var(--text-soft)">İş #${Number(id)} · ${(j.files || []).length} dosya</span></div></div>`; }).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" onclick="printJobCards(${JSON.stringify(ids.map(Number))})">🏷️ QR ${ids.length > 1 ? 'kartlarını' : 'kartı'} yazdır</button></div>`;
+  openModal('case-qr-modal');
+}
+function printJobCards(ids) {
+  const jobs = (ids || []).map(id => { const r = _findJobOrPending(id); return r ? Object.assign({ _id: Number(id) }, r.record) : null; }).filter(Boolean);
+  if (!jobs.length) { toast('Yazdırılacak iş yok', 'info'); return; }
+  const css = `*{box-sizing:border-box} body{font-family:Onest,Arial,sans-serif;color:#172A2E;margin:0;padding:8mm} .grid{display:grid;grid-template-columns:repeat(2,90mm);gap:6mm}
+    .c{width:90mm;height:54mm;border:1.2px dashed #777;border-radius:3mm;padding:4mm;display:flex;gap:4mm;break-inside:avoid;overflow:hidden}
+    .q{width:30mm;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:1.5mm} .q svg{width:30mm;height:30mm}
+    .q .no{font-size:9px;font-weight:700;letter-spacing:.5px}
+    .i{min-width:0;font-size:10.5px;line-height:1.45} .pt{font-size:14px;font-weight:800;line-height:1.15;margin-bottom:1.5mm;word-break:break-word}
+    .due{margin-top:1.5mm;font-weight:800;font-size:12px;border-top:1px solid #ccc;padding-top:1.5mm} .lab{font-size:8.5px;color:#666;margin-top:1mm}`;
+  const fmtD = d => d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4) : (d || '—');
+  const body = `<div class="grid">${jobs.map(j => {
+    const teeth = j.orderForm && Array.isArray(j.orderForm.teeth) && j.orderForm.teeth.length ? j.orderForm.teeth.slice().sort((a, b) => a - b).join(', ') : '';
+    return `<div class="c"><div class="q">${qrSvgFor(caseQrUrl(j._id), 4)}<div class="no">İŞ #${j._id}</div></div>
+      <div class="i"><div class="pt">${escHtml(j.patient || '—')}</div><div>Dr. ${escHtml(j.drName || '')}</div>
+      <div><b>${escHtml(j.type || '')}</b>${j.qty > 1 ? ' ×' + Number(j.qty) : ''}</div>${teeth ? `<div>Diş: ${escHtml(teeth)}</div>` : ''}
+      ${j.toothColor ? `<div>Renk: <b>${escHtml(j.toothColor)}</b></div>` : ''}${j.techName && j.techId ? `<div>Teknisyen: ${escHtml(j.techName)}</div>` : ''}
+      <div class="due">Teslim: ${fmtD(j.dateout)}</div><div class="lab">DIGICAD Dental Laboratuvar · okutun, durumu güncelleyin</div></div></div>`; }).join('')}</div>`;
+  const old = document.getElementById('print-frame'); if (old) old.remove();
+  const f = document.createElement('iframe'); f.id = 'print-frame'; f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>İş kartları</title><style>${css}</style></head><body>${body}</body></html>`); d.close();
+  window.__lastPrintHtml = d.documentElement.outerHTML;
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {} }, 250);
+}
+
 function toggleHelperVisibility(checked) {
   const on = !!checked;
   rtdb.ref('public/helperEnabled').set(on)
@@ -9534,6 +9692,7 @@ const FDI_QUADRANTS = {
 };
 
 function renderOrderForm() {
+  try { renderOrderFiles(); } catch (e) {}
   // Hekim select doldur
   const drSel = document.getElementById('of-doctor-sel');
   if (drSel) {
@@ -9732,6 +9891,7 @@ function clearOrderForm() {
   document.querySelectorAll('#of-tooth-chart .tooth-btn.selected').forEach(b => b.classList.remove('selected'));
   _refreshSelectedTeethDisplay();
   _importedDoctorSubId = null;
+  resetOrderFiles();
   toast('Form temizlendi', 'info');
 }
 
@@ -9762,6 +9922,7 @@ function submitOrderForm() {
   const f = _readOrderForm();
   if (!f.dr)      { toast('Hekim seçin!', 'error'); document.getElementById('of-doctor-sel').focus(); return; }
   if (!f.patient) { toast('Hasta adı boş olamaz!', 'error'); document.getElementById('of-patient').focus(); return; }
+  if (_ofFiles.some(x => x.uploading)) { toast('Tarama dosyaları hâlâ yükleniyor — bitince tekrar deneyin', 'info'); return; }
   // Diğer alanlar (iş türü, materyal, renk, dişler, vb.) tamamen opsiyonel — sonradan tamamlanabilir
 
   // İş türü kalemleri: hiç girilmediyse eski davranış korunur (tek, türü boş bir kayıt)
@@ -9772,7 +9933,8 @@ function submitOrderForm() {
   // tarama dosyalarını da işe iliştir — böylece iş onaylanıp bir teknisyene
   // atandığında, teknisyen bu dosyaları kendi panelinden indirebilir.
   const sourceSub = (_importedDoctorSubId && DB.doctorSubmissions) ? DB.doctorSubmissions[_importedDoctorSubId] : null;
-  const sourceSubFiles = sourceSub ? (sourceSub.files || []) : [];
+  const sourceSubFiles = (sourceSub ? (sourceSub.files || []) : [])
+    .concat(_ofFiles.filter(x => x.url && !x.error).map(x => ({ name: x.name, size: x.size, url: x.url })));
   // Hekim Portalı'ndan gelen "Hazır Tasarım" bilgisi ve implant markası
   // önceden bu aşamada kayboluyordu (onayda "doğrudan Üretimde" mantığı hiç çalışmıyordu).
   const sourceDesign = sourceSub && sourceSub.designSource === 'doctor' ? 'doctor' : 'lab';
@@ -9925,6 +10087,13 @@ function submitOrderForm() {
   // Geçmiş formlar listesini yenile
   renderOrderHistory();
 
+  // 🏷️ Her vakaya özel QR — kayıt anında hazır
+  _lastCreatedCaseIds = createdIds.slice();
+  const qrBtn = document.getElementById('of-qr-btn');
+  if (qrBtn) { qrBtn.disabled = false; qrBtn.style.opacity = '1'; qrBtn.style.cursor = 'pointer'; qrBtn.title = 'Vakanın QR kartı'; }
+  _ofFiles = []; _ofUploadKey = null; renderOrderFiles();
+  setTimeout(() => openCaseQrModal(createdIds), 300);
+
   toast(autoTech
     ? `⚡ ${lines.length > 1 ? lines.length + ' kalem' : 'İş'} onay beklemeden doğrudan ${autoTech.name}'e atandı — Devam Eden İşler'de görünüyor`
     : (multiLine
@@ -9952,6 +10121,8 @@ function newOrderForm() {
   _lastSubmittedOrderFormId = null;
   _lastSubmittedOrderGroupId = null;
   _importedDoctorSubId = null;
+  resetOrderFiles(); _lastCreatedCaseIds = [];
+  { const qb = document.getElementById('of-qr-btn'); if (qb) { qb.disabled = true; qb.style.opacity = '.45'; qb.style.cursor = 'not-allowed'; } }
 
   // Yazdır kilitli, Onaya Gönder aktif
   const printBtn = document.getElementById('of-print-btn');
@@ -10669,6 +10840,7 @@ function importDoctorSubmissionToOrderForm(id) {
 }
 
 function _fillOrderFormFromSubmission(sub, id) {
+  setTimeout(renderOrderFiles, 0);
     // Hekim seç
     const drSel = document.getElementById('of-doctor-sel');
     let matchedDr = null;
@@ -14381,6 +14553,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.8.0", "d": "13.12.2026", "t": "Vaka QR kodu, taramalar ve 3D görüntüleyici", "items": ["Sipariş Formu'na \"📎 Tarama dosyaları\" bölümü: hekimden gelen taramalar (STL, PLY, OBJ, fotoğraf, PDF, ZIP…) sürükle-bırak ya da seçerek yüklenir; \"Onaya Gönder\"de vakaya eklenir. Hekim Portalı'ndan aktarılan dosyalar da aynı listede \"Hekimden\" etiketiyle görünür. Yükleme bitmeden gönderilemez.", "Her vakaya özel QR: sipariş kaydedildiği anda QR penceresi açılır, kart tek tuşla yazdırılır; üstteki \"🏷️ QR kart\" düğmesiyle sonradan da açılır.", "Devam Eden ve Tamamlanan İşler'de her satırda \"🏷️\" QR kartı düğmesi.", "Dosya yöneticisinde \"🦷 3D\": STL/PLY/OBJ taramalar tarayıcıda döndürülüp yakınlaştırılarak görüntülenir (renkli PLY desteklenir; alt ve üst çene birlikte açılır)."]},
   {"v": "2.7.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "Hekim portal daveti ve WhatsApp numarası", "items": ["Hekimler → \"📲 Portal daveti\": QR kodlu giriş kartı yazdırma, WhatsApp ile davet gönderme ve metni kopyalama. Şifre güvenlik için mesaja eklenmez.", "Hekimler listesinde \"🖨️ Portal kartları\": tüm hekimlerin QR'lı giriş kartları tek seferde yazdırılır.", "Ayarlar → \"📱 Laboratuvar WhatsApp numarası\": girildiğinde Hekim Portalı'nda WhatsApp düğmesi görünür."]},
   {"v": "2.6.0", "d": "12.12.2026", "t": "Kalite sayfası ve yeniden yapım takibi", "items": ["Yeni \"⭐ Kalite\" sayfası: hekimlerin uyum puanları, yeniden yapım oranı, zamanında tamamlanma oranı; iş türüne, hekime ve teknisyene göre kırılım; en sık yeniden yapım nedenleri ve son geri bildirimler (30 gün / 90 gün / 12 ay / tümü).", "Kenar menüde yeni yeniden yapım talepleri için rozet.", "Hekimden Gelenler'de yeniden yapım talepleri \"🔁 Yeniden yapım · neden\" etiketiyle görünür; aktarılan iş ilk işe bağlı kalır.", "Güvenlik kuralları: hekim yalnız kendi tamamlanmış işine puan verebilir; yeniden yapım talebi alanları doğrulanır."]},
@@ -14515,6 +14688,375 @@ const APP_INFO = {
 <script>
 /*! QR Code Generator for JavaScript — Copyright (c) 2009 Kazuhiko Arase — MIT license (qrcode-generator 1.4.4). Hekim portalı davet kartları için gömülü. */
 var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
+// ═══════════════════════════════════════════════════════
+//  🦷 3D TARAMA GÖRÜNTÜLEYİCİ — STL (ikili/ASCII), PLY (renkli dahil), OBJ
+//  Harici kütüphane yok; WebGL ile çizer. Telefonda: tek parmak döndürür,
+//  iki parmak yakınlaştırır/kaydırır, çift dokunuş görünümü sıfırlar.
+//  Birden çok dosya (örn. alt + üst çene) aynı sahnede açılır, her biri
+//  ayrı renk; düğmelerle gizlenip gösterilebilir.
+// ═══════════════════════════════════════════════════════
+const Viewer3D = (() => {
+  const EXT_RE = /\.(stl|ply|obj)$/i;
+  const TINTS = [[0.93, 0.89, 0.80], [0.72, 0.82, 0.86], [0.80, 0.88, 0.76], [0.90, 0.78, 0.80], [0.85, 0.82, 0.92]];
+  let gl = null, canvas = null, prog = null, meshes = [], cam = null, raf = 0, ui = null, _abort = null;
+
+  const isViewable = name => EXT_RE.test(String(name || ''));
+
+  // ── Ayrıştırıcılar → { pos: Float32Array (xyz/üçgen köşesi), col: Float32Array|null } ──
+  function parseSTL(buf) {
+    const dv = new DataView(buf);
+    if (buf.byteLength >= 84) {
+      const n = dv.getUint32(80, true);
+      if (84 + n * 50 === buf.byteLength) {
+        const pos = new Float32Array(n * 9);
+        let o = 84, k = 0;
+        for (let i = 0; i < n; i++) {
+          o += 12;
+          for (let v = 0; v < 9; v++) { pos[k++] = dv.getFloat32(o, true); o += 4; }
+          o += 2;
+        }
+        return { pos, col: null };
+      }
+    }
+    const txt = new TextDecoder().decode(buf);
+    const re = /vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;
+    const arr = []; let m;
+    while ((m = re.exec(txt))) arr.push(+m[1], +m[2], +m[3]);
+    if (!arr.length || arr.length % 9) throw new Error('STL dosyası okunamadı');
+    return { pos: new Float32Array(arr), col: null };
+  }
+
+  function parsePLY(buf) {
+    const bytes = new Uint8Array(buf);
+    let hEnd = -1;
+    const lim = Math.min(bytes.length, 65536);
+    for (let i = 0; i < lim - 10; i++) {
+      if (bytes[i] === 101 && bytes[i + 1] === 110 && bytes[i + 2] === 100 && bytes[i + 3] === 95 && bytes[i + 4] === 104) { // "end_h"
+        let j = i; while (j < lim && bytes[j] !== 10) j++;
+        hEnd = j + 1; break;
+      }
+    }
+    if (hEnd < 0) throw new Error('PLY başlığı bulunamadı');
+    const header = new TextDecoder().decode(bytes.subarray(0, hEnd)).split(/\r?\n/);
+    const fmt = (header.find(l => l.startsWith('format')) || '').split(/\s+/)[1];
+    const elements = []; let cur = null;
+    header.forEach(l => {
+      const t = l.trim().split(/\s+/);
+      if (t[0] === 'element') { cur = { name: t[1], count: +t[2], props: [] }; elements.push(cur); }
+      else if (t[0] === 'property' && cur) {
+        if (t[1] === 'list') cur.props.push({ list: true, ct: t[2], it: t[3], name: t[4] });
+        else cur.props.push({ t: t[1], name: t[2] });
+      }
+    });
+    const SZ = { char: 1, int8: 1, uchar: 1, uint8: 1, short: 2, int16: 2, ushort: 2, uint16: 2, int: 4, int32: 4, uint: 4, uint32: 4, float: 4, float32: 4, double: 8, float64: 8 };
+    const vEl = elements.find(e => e.name === 'vertex'), fEl = elements.find(e => e.name === 'face');
+    if (!vEl || !fEl) throw new Error('PLY dosyasında yüzey bilgisi yok (yalnız nokta bulutu desteklenmez)');
+    const vx = new Float32Array(vEl.count * 3); let vc = null;
+    const pIdx = n => vEl.props.findIndex(p => p.name === n);
+    const ix = pIdx('x'), iy = pIdx('y'), iz = pIdx('z');
+    const ir = pIdx('red') >= 0 ? pIdx('red') : pIdx('r'), ig = pIdx('green') >= 0 ? pIdx('green') : pIdx('g'), ib = pIdx('blue') >= 0 ? pIdx('blue') : pIdx('b');
+    if (ir >= 0 && ig >= 0 && ib >= 0) vc = new Float32Array(vEl.count * 3);
+    const faces = [];
+    if (fmt === 'ascii') {
+      const lines = new TextDecoder().decode(bytes.subarray(hEnd)).split(/\r?\n/);
+      let li = 0;
+      for (const el of elements) {
+        for (let c = 0; c < el.count; c++) {
+          const t = (lines[li++] || '').trim().split(/\s+/).map(Number);
+          if (el === vEl) {
+            vx[c * 3] = t[ix]; vx[c * 3 + 1] = t[iy]; vx[c * 3 + 2] = t[iz];
+            if (vc) { const sc = vEl.props[ir].t.includes('float') ? 1 : 1 / 255; vc[c * 3] = t[ir] * sc; vc[c * 3 + 1] = t[ig] * sc; vc[c * 3 + 2] = t[ib] * sc; }
+          } else if (el === fEl) {
+            const n = t[0]; for (let k = 1; k < n - 1; k++) faces.push(t[1], t[1 + k], t[2 + k]);
+          }
+        }
+      }
+    } else {
+      const le = fmt === 'binary_little_endian';
+      if (!le && fmt !== 'binary_big_endian') throw new Error('PLY biçimi desteklenmiyor: ' + fmt);
+      const dv = new DataView(buf); let o = hEnd;
+      const rd = t => {
+        let v;
+        switch (t) {
+          case 'char': case 'int8': v = dv.getInt8(o); break;
+          case 'uchar': case 'uint8': v = dv.getUint8(o); break;
+          case 'short': case 'int16': v = dv.getInt16(o, le); break;
+          case 'ushort': case 'uint16': v = dv.getUint16(o, le); break;
+          case 'int': case 'int32': v = dv.getInt32(o, le); break;
+          case 'uint': case 'uint32': v = dv.getUint32(o, le); break;
+          case 'float': case 'float32': v = dv.getFloat32(o, le); break;
+          case 'double': case 'float64': v = dv.getFloat64(o, le); break;
+          default: throw new Error('PLY türü desteklenmiyor: ' + t);
+        }
+        o += SZ[t]; return v;
+      };
+      for (const el of elements) {
+        for (let c = 0; c < el.count; c++) {
+          if (el === vEl) {
+            for (let p = 0; p < el.props.length; p++) {
+              const pr = el.props[p];
+              if (pr.list) { const n = rd(pr.ct); for (let k = 0; k < n; k++) rd(pr.it); continue; }
+              const v = rd(pr.t);
+              if (p === ix) vx[c * 3] = v; else if (p === iy) vx[c * 3 + 1] = v; else if (p === iz) vx[c * 3 + 2] = v;
+              else if (vc && p === ir) vc[c * 3] = pr.t.includes('float') ? v : v / 255;
+              else if (vc && p === ig) vc[c * 3 + 1] = pr.t.includes('float') ? v : v / 255;
+              else if (vc && p === ib) vc[c * 3 + 2] = pr.t.includes('float') ? v : v / 255;
+            }
+          } else {
+            for (const pr of el.props) {
+              if (pr.list) {
+                const n = rd(pr.ct);
+                if (el === fEl && (pr.name === 'vertex_indices' || pr.name === 'vertex_index')) {
+                  const a = []; for (let k = 0; k < n; k++) a.push(rd(pr.it));
+                  for (let k = 1; k < n - 1; k++) faces.push(a[0], a[k], a[k + 1]);
+                } else for (let k = 0; k < n; k++) rd(pr.it);
+              } else rd(pr.t);
+            }
+          }
+        }
+      }
+    }
+    return expand(vx, vc, faces);
+  }
+
+  function parseOBJ(buf) {
+    const lines = new TextDecoder().decode(buf).split(/\r?\n/);
+    const v = [], c = [], faces = []; let hasCol = false;
+    for (const l of lines) {
+      if (l.startsWith('v ')) {
+        const t = l.trim().split(/\s+/);
+        v.push(+t[1], +t[2], +t[3]);
+        if (t.length >= 7) { hasCol = true; c.push(+t[4], +t[5], +t[6]); } else c.push(1, 1, 1);
+      } else if (l.startsWith('f ')) {
+        const idx = l.trim().split(/\s+/).slice(1).map(s => { const i = parseInt(s, 10); return i < 0 ? v.length / 3 + i : i - 1; });
+        for (let k = 1; k < idx.length - 1; k++) faces.push(idx[0], idx[k], idx[k + 1]);
+      }
+    }
+    if (!faces.length) throw new Error('OBJ dosyasında yüzey yok');
+    return expand(new Float32Array(v), hasCol ? new Float32Array(c) : null, faces);
+  }
+
+  function expand(vx, vc, faces) {
+    const pos = new Float32Array(faces.length * 3), col = vc ? new Float32Array(faces.length * 3) : null;
+    for (let i = 0; i < faces.length; i++) {
+      const f = faces[i] * 3;
+      pos[i * 3] = vx[f]; pos[i * 3 + 1] = vx[f + 1]; pos[i * 3 + 2] = vx[f + 2];
+      if (col) { col[i * 3] = vc[f]; col[i * 3 + 1] = vc[f + 1]; col[i * 3 + 2] = vc[f + 2]; }
+    }
+    return { pos, col };
+  }
+
+  function parse(name, buf) {
+    const ext = (String(name).match(EXT_RE) || [])[1].toLowerCase();
+    return ext === 'stl' ? parseSTL(buf) : ext === 'ply' ? parsePLY(buf) : parseOBJ(buf);
+  }
+
+  function normalsFor(pos) {
+    const n = new Float32Array(pos.length);
+    for (let i = 0; i < pos.length; i += 9) {
+      const ax = pos[i + 3] - pos[i], ay = pos[i + 4] - pos[i + 1], az = pos[i + 5] - pos[i + 2];
+      const bx = pos[i + 6] - pos[i], by = pos[i + 7] - pos[i + 1], bz = pos[i + 8] - pos[i + 2];
+      let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+      const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+      for (let k = 0; k < 9; k += 3) { n[i + k] = x; n[i + k + 1] = y; n[i + k + 2] = z; }
+    }
+    return n;
+  }
+
+  // ── Matris yardımcıları ──
+  const persp = (fov, a, n, f) => { const t = 1 / Math.tan(fov / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; };
+  const mul = (a, b) => { const r = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; r[i * 4 + j] = s; } return r; };
+  const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+  const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+  const trans = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+
+  const VS = `attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat4 mvp;uniform mat4 mv;varying vec3 vn;varying vec3 vc;
+    void main(){gl_Position=mvp*vec4(p,1.0);vn=(mv*vec4(n,0.0)).xyz;vc=c;}`;
+  const FS = `precision mediump float;varying vec3 vn;varying vec3 vc;uniform vec3 tint;uniform float useCol;
+    void main(){vec3 N=normalize(vn);float d=abs(N.z);float rim=pow(1.0-d,2.0);
+    vec3 base=mix(tint,vc,useCol);float s=pow(d,28.0)*0.25;
+    vec3 col=base*(0.28+0.72*d)+vec3(s)+vec3(0.05)*rim;gl_FragColor=vec4(col,1.0);}`;
+
+  function initGL() {
+    gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true }) || canvas.getContext('experimental-webgl');
+    if (!gl) throw new Error('Bu cihaz 3D görüntülemeyi (WebGL) desteklemiyor');
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.enable(gl.DEPTH_TEST);
+  }
+
+  function upload(data, tint) {
+    const mk = arr => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
+    return { pb: mk(data.pos), nb: mk(normalsFor(data.pos)), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col };
+  }
+
+  function bounds() {
+    let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    meshes.forEach(m => { if (!m.visible) return; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], m.bmin[k]); mx[k] = Math.max(mx[k], m.bmax[k]); } });
+    if (!isFinite(mn[0])) return { c: [0, 0, 0], r: 1 };
+    return { c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1e-3, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
+  }
+
+  function resetView() {
+    const b = bounds();
+    // Dar (dikey) telefon ekranında da modelin tamamı sığsın: dikey ve yatay
+    // görüş açısından küçük olanına göre uzaklık hesaplanır.
+    const asp = canvas && canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 1;
+    const fovV = 0.75, fovH = 2 * Math.atan(Math.tan(fovV / 2) * asp);
+    const fit = b.r / Math.sin(Math.min(fovV, fovH) / 2) * 1.08;
+    cam = { yaw: 0, pitch: -0.35, dist: fit, c: b.c, r: b.r, px: 0, py: 0 };
+    draw();
+  }
+
+  function draw() {
+    if (!gl || !cam) return;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0.93, 0.95, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const P = persp(0.75, w / Math.max(1, h), cam.r * 0.02, cam.dist + cam.r * 6);
+      let MV = trans(-cam.c[0], -cam.c[1], -cam.c[2]);
+      MV = mul(rotY(cam.yaw), MV); MV = mul(rotX(cam.pitch), MV);
+      MV = mul(trans(cam.px, cam.py, -cam.dist), MV);
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mvp'), false, new Float32Array(mul(P, MV)));
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mv'), false, new Float32Array(MV));
+      const lp = gl.getAttribLocation(prog, 'p'), ln = gl.getAttribLocation(prog, 'n'), lc = gl.getAttribLocation(prog, 'c');
+      meshes.forEach(m => {
+        if (!m.visible) return;
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.pb); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.enableVertexAttribArray(ln); gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
+        if (m.cb) { gl.bindBuffer(gl.ARRAY_BUFFER, m.cb); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 3, gl.FLOAT, false, 0, 0); }
+        else { gl.disableVertexAttribArray(lc); gl.vertexAttrib3f(lc, 1, 1, 1); }
+        gl.uniform3fv(gl.getUniformLocation(prog, 'tint'), m.tint);
+        gl.uniform1f(gl.getUniformLocation(prog, 'useCol'), m.hasCol ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, m.count);
+      });
+    });
+  }
+
+  // ── Dokunma / fare ──
+  function bindInput() {
+    const pts = new Map(); let last = null, lastTap = 0;
+    const pinchState = () => { const a = [...pts.values()]; return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2 }; };
+    canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) {
+        const now = Date.now(); if (now - lastTap < 300) resetView(); lastTap = now;
+        last = { x: e.clientX, y: e.clientY, btn: e.button };
+      } else if (pts.size === 2) last = pinchState();
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId) || !cam) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1 && last && last.x !== undefined) {
+        const dx = e.clientX - last.x, dy = e.clientY - last.y;
+        if (last.btn === 2 || e.shiftKey) { const k = cam.dist / canvas.clientHeight; cam.px += dx * k; cam.py -= dy * k; }
+        else { cam.yaw += dx * 0.008; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + dy * 0.008)); }
+        last = { x: e.clientX, y: e.clientY, btn: last.btn }; draw();
+      } else if (pts.size === 2 && last && last.d) {
+        const s = pinchState();
+        cam.dist = Math.max(cam.r * 0.25, Math.min(cam.r * 20, cam.dist * last.d / Math.max(1, s.d)));
+        const k = cam.dist / canvas.clientHeight; cam.px += (s.mx - last.mx) * k; cam.py -= (s.my - last.my) * k;
+        last = s; draw();
+      }
+    });
+    const up = e => { pts.delete(e.pointerId); last = pts.size === 1 ? Object.assign({ btn: 0 }, [...pts.values()][0]) : null; };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); if (!cam) return; cam.dist = Math.max(cam.r * 0.25, Math.min(cam.r * 20, cam.dist * Math.exp(e.deltaY * 0.0015))); draw(); }, { passive: false });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('resize', draw);
+  }
+
+  async function fetchWithProgress(url, onProg, signal) {
+    const r = await fetch(url, { signal });
+    if (!r.ok) throw new Error('Dosya indirilemedi (HTTP ' + r.status + ')');
+    const total = +r.headers.get('content-length') || 0;
+    if (!r.body || !total) return await r.arrayBuffer();
+    const rd = r.body.getReader(); const chunks = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; onProg(got / total); }
+    const out = new Uint8Array(got); let o = 0; chunks.forEach(c => { out.set(c, o); o += c.length; });
+    return out.buffer;
+  }
+
+  function fmtMB(b) { return b ? (b / 1048576).toFixed(1) + ' MB' : ''; }
+
+  // files: [{name,url,size}], title: string
+  async function open(files, title) {
+    files = (files || []).filter(f => f && f.url && isViewable(f.name));
+    if (!files.length) return;
+    close();
+    ui = document.createElement('div');
+    ui.className = 'v3d'; ui.setAttribute('role', 'dialog'); ui.setAttribute('aria-modal', 'true'); ui.setAttribute('aria-label', '3D tarama görüntüleyici');
+    ui.innerHTML = `<div class="v3d-top"><div class="v3d-t"><b></b><small>Döndür: sürükle · Yakınlaştır: iki parmak / tekerlek · Sıfırla: çift dokun</small></div>
+      <button type="button" class="v3d-btn" data-act="reset" aria-label="Görünümü sıfırla">⟲</button><button type="button" class="v3d-btn" data-act="close" aria-label="Kapat">✕</button></div>
+      <div class="v3d-stage"><canvas></canvas><div class="v3d-msg" aria-live="polite"></div></div>
+      <div class="v3d-files"></div>`;
+    ui.querySelector('.v3d-t b').textContent = title || '3D tarama';
+    document.body.appendChild(ui);
+    document.body.style.overflow = 'hidden';
+    ui.querySelector('[data-act=close]').onclick = close;
+    ui.querySelector('[data-act=reset]').onclick = () => resetView();
+    ui.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    canvas = ui.querySelector('canvas');
+    const msg = ui.querySelector('.v3d-msg');
+    const setMsg = t => { msg.textContent = t || ''; msg.style.display = t ? 'flex' : 'none'; };
+    try { initGL(); } catch (e) { setMsg(e.message); return; }
+    bindInput();
+    const filesEl = ui.querySelector('.v3d-files');
+    _abort = new AbortController();
+    meshes = [];
+    const errors = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      setMsg(`${f.name} indiriliyor… ${fmtMB(f.size)}`);
+      try {
+        const buf = await fetchWithProgress(f.url, p => setMsg(`${f.name} indiriliyor… %${Math.round(p * 100)}`), _abort.signal);
+        if (!ui) return;
+        setMsg(`${f.name} hazırlanıyor…`);
+        await new Promise(r => setTimeout(r, 0));
+        const data = parse(f.name, buf);
+        const m = upload(data, TINTS[i % TINTS.length]);
+        m.name = f.name;
+        let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+        for (let k = 0; k < data.pos.length; k += 3) for (let a = 0; a < 3; a++) { const v = data.pos[k + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
+        m.bmin = mn; m.bmax = mx; m.tris = data.pos.length / 9;
+        meshes.push(m);
+        if (meshes.length === 1) resetView(); else draw();
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+        errors.push(`${f.name}: ${/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'indirilemedi (internet bağlantısı ya da sunucu izin ayarı — kılavuzdaki CORS adımı)' : e.message}`);
+      }
+    }
+    if (!ui) return;
+    setMsg(errors.length ? errors.join('\n') : '');
+    if (meshes.length) resetView();
+    filesEl.innerHTML = meshes.map((m, i) => `<button type="button" class="v3d-chip on" data-i="${i}" aria-pressed="true"><span class="sw" style="background:${m.hasCol ? 'conic-gradient(#e6c9b0,#d98c9b,#f3efe6,#e6c9b0)' : 'rgb(' + m.tint.map(x => Math.round(x * 255)).join(',') + ')'}"></span></button>`).join('');
+    filesEl.querySelectorAll('.v3d-chip').forEach((b, i) => {
+      const lab = document.createElement('span'); lab.textContent = `${meshes[i].name} · ${meshes[i].tris.toLocaleString('tr-TR')} üçgen`; b.appendChild(lab);
+      b.onclick = () => { meshes[i].visible = !meshes[i].visible; b.classList.toggle('on', meshes[i].visible); b.setAttribute('aria-pressed', meshes[i].visible); draw(); };
+    });
+    ui.querySelector('[data-act=close]').focus();
+  }
+
+  function close() {
+    if (_abort) { try { _abort.abort(); } catch (e) {} _abort = null; }
+    cancelAnimationFrame(raf);
+    if (gl) { meshes.forEach(m => { [m.pb, m.nb, m.cb].forEach(b => b && gl.deleteBuffer(b)); }); const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); }
+    gl = null; meshes = []; cam = null;
+    if (ui) { ui.remove(); ui = null; document.body.style.overflow = ''; }
+    window.removeEventListener('resize', draw);
+  }
+
+  return { open, close, isViewable, _parse: parse };
+})();
+
 </script>
 </body>
 </html>

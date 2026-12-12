@@ -49,6 +49,25 @@ Firebase Console → Authentication → Sign-in method → **Anonymous** → **D
 - Authentication → Settings → **Authorized domains**: sadece `taylantanriverdi.github.io` (ve `localhost`) kalsın.
 - Google Cloud Console → APIs & Services → Credentials: bu projenin API anahtarına **HTTP referrer** kısıtı olarak `https://taylantanriverdi.github.io/*` ekleyin.
 
+## Adım 5: Dosya erişim izni (3D görüntüleyici ve "Tümünü indir" için)
+
+Telefonda taramaları 3D açmak ve dosyaları toplu indirmek için tarayıcı, dosyayı Firebase Storage'dan doğrudan okur. Bunun için depolamanın sitenizden gelen okumalara izin vermesi gerekir (CORS ayarı). Bir kez yapılır:
+
+1. https://console.cloud.google.com adresine aynı Google hesabıyla girin, üstten **primer-dental** projesini seçin.
+2. Sağ üstteki **Cloud Shell** (>_ simgesi) düğmesine basın; altta bir komut penceresi açılır.
+3. Şu iki satırı sırayla yapıştırıp Enter'a basın:
+
+```
+printf '[{"origin":["https://taylantanriverdi.github.io"],"method":["GET","HEAD"],"responseHeader":["Content-Type","Content-Length","Content-Disposition"],"maxAgeSeconds":3600}]' > cors.json
+gsutil cors set cors.json gs://primer-dental.firebasestorage.app
+```
+
+4. Kontrol: `gsutil cors get gs://primer-dental.firebasestorage.app` ayarı gösterir.
+
+Bu ayar yalnızca sizin sitenizin (taylantanriverdi.github.io) dosyaları **okumasına** izin verir; dosyaya erişim yine güvenlik kurallarına ve dosya linkine bağlıdır. Aynı ayar depodaki `cors.json` dosyasında da duruyor.
+
+Belirti: bu adım yapılmamışsa 3D görüntüleyici "indirilemedi (… CORS adımı)" der; dosyaya tek tek tıklayıp indirmek ise yine çalışır.
+
 ## Kurulumdan sonra kim neye erişebilir
 
 | Kim | Okuyabildiği | Yazabildiği |
