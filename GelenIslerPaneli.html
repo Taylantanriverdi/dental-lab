@@ -713,14 +713,19 @@ const firebaseConfig = {
   messagingSenderId: "900268652902",
   appId: "1:900268652902:web:aa35f3475f9aef0ab4b0a7"
 };
-firebase.initializeApp(firebaseConfig);
-const rtdb = firebase.database();
-const fbStorage = firebase.storage();
+// Her uygulama kendi adlı Firebase uygulamasını kullanır: dört uygulama aynı
+// adreste (github.io/dental-lab) yayınlandığı için varsayılan uygulamada
+// oturum TÜM sekmelerde ortaktı — bir sekmede personel girişi yapılınca diğer
+// sekmedeki yönetici oturumu kapanıyordu (ve tersi). Ad farklı olunca her
+// uygulamanın oturumu tarayıcıda ayrı saklanır.
+const fbApp = firebase.initializeApp(firebaseConfig, 'gelenisler');
+const rtdb = fbApp.database();
+const fbStorage = fbApp.storage();
 
 // Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
 // kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
-function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
-const fbAuth = firebase.auth();
+function userStoragePath(p) { const u = fbApp.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
+const fbAuth = fbApp.auth();
 const WORKSPACE = 'digicad';
 const dbRoot = 'db/' + WORKSPACE;
 // ═══════════════════════════════════════════════════════
@@ -867,7 +872,7 @@ function applyHelperVisibility(on) {
     } catch (e) { applyHelperVisibility(false); }
   };
   sub();
-  try { firebase.auth().onAuthStateChanged(() => sub()); } catch (e) {}
+  try { fbApp.auth().onAuthStateChanged(() => sub()); } catch (e) {}
 })();
 
 function toggleAiHelper() {
@@ -3685,6 +3690,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.6.2", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.6.1", "d": "13.12.2026", "t": "Giriş ekranı düzeltmesi", "items": ["Güvenli girişte personel şifresi kutusu beyaz kartta görünmüyordu (beyaz üstüne beyaz yazı); kutu ve yazılan şifre artık görünür."]},
   {"v": "2.6.0", "d": "13.12.2026", "t": "Kamerayla QR okutma ve istasyon modu", "items": ["Yeni \"📷 QR Okut\": kamera panelin içinde açılır (yeni sekme açılmaz); iş kartındaki QR okutulunca iş ekranı gelir, durum tek dokunuşla değişir.", "İstasyon modu: Tasarımda / Üretimde / Makyajda / Bitti (son kontrol) / Teslim edildi seçilir, kutular art arda okutulur ve her biri anında o aşamaya geçer. Onay sesi ve titreşim; aynı kart tekrar tekrar işlenmez.", "Bu oturumda okutulanlar listesi ve her biri için \"Geri al\".", "Koruma: tamamlanmış işin aşaması değiştirilemez, bitmemiş iş teslim edilemez, bilinmeyen kart uyarı verir.", "Kamera yoksa ya da izin verilmezse iş numarası elle yazılabilir. iPhone dahil tüm telefonlarda çalışan QR okuyucu (jsQR) gömülü.", "İş ekranına \"📷 Sonraki kartı okut\" düğmesi."]},
   {"v": "2.5.0", "d": "13.12.2026", "t": "WhatsApp ile hekime bildirim", "items": ["QR ile açılan iş ekranında \"WhatsApp ile hekime bildir\": işin aşaması, planlanan teslim ve portal linki hazır mesajla gönderilir.", "Teslimat mesajına \"işi değerlendirmek için\" linki eklendi; hekim tek dokunuşla puan verir."]},

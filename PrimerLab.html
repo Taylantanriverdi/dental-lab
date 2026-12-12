@@ -2698,14 +2698,19 @@ const firebaseConfig = {
   messagingSenderId: "900268652902",
   appId: "1:900268652902:web:aa35f3475f9aef0ab4b0a7"
 };
-firebase.initializeApp(firebaseConfig);
-const rtdb = firebase.database();
-const fbStorage = firebase.storage();
+// Her uygulama kendi adlı Firebase uygulamasını kullanır: dört uygulama aynı
+// adreste (github.io/dental-lab) yayınlandığı için varsayılan uygulamada
+// oturum TÜM sekmelerde ortaktı — bir sekmede personel girişi yapılınca diğer
+// sekmedeki yönetici oturumu kapanıyordu (ve tersi). Ad farklı olunca her
+// uygulamanın oturumu tarayıcıda ayrı saklanır.
+const fbApp = firebase.initializeApp(firebaseConfig, 'primerlab');
+const rtdb = fbApp.database();
+const fbStorage = fbApp.storage();
 
 // Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
 // kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
-function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
-const fbAuth = firebase.auth();
+function userStoragePath(p) { const u = fbApp.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
+const fbAuth = fbApp.auth();
 // Admin panelinden dosya yükleyebilmek (Firebase Storage kuralları gereği) için
 // arka planda sessizce anonim oturum açılır — Hekim Portalı'nda kullanılan
 // mekanizmanın AYNISI. Storage kurallarında "request.auth != null" şartı varsa
@@ -4228,7 +4233,7 @@ function applyHelperVisibility(on) {
     } catch (e) { applyHelperVisibility(false); }
   };
   sub();
-  try { firebase.auth().onAuthStateChanged(() => sub()); } catch (e) {}
+  try { fbApp.auth().onAuthStateChanged(() => sub()); } catch (e) {}
 })();
 
 function toggleAiHelper() {
@@ -9328,7 +9333,7 @@ function updateRefreshStatus(min) {
 // ═══════════════════════════════════════════════════════
 //  FİREBASE DURUM TAKİBİ
 // ═══════════════════════════════════════════════════════
-firebase.database().ref('.info/connected').on('value', snap => {
+fbApp.database().ref('.info/connected').on('value', snap => {
   const el = document.getElementById('fb-status');
   if (!el) return;
   if (snap.val()) {
@@ -14376,6 +14381,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.7.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "Hekim portal daveti ve WhatsApp numarası", "items": ["Hekimler → \"📲 Portal daveti\": QR kodlu giriş kartı yazdırma, WhatsApp ile davet gönderme ve metni kopyalama. Şifre güvenlik için mesaja eklenmez.", "Hekimler listesinde \"🖨️ Portal kartları\": tüm hekimlerin QR'lı giriş kartları tek seferde yazdırılır.", "Ayarlar → \"📱 Laboratuvar WhatsApp numarası\": girildiğinde Hekim Portalı'nda WhatsApp düğmesi görünür."]},
   {"v": "2.6.0", "d": "12.12.2026", "t": "Kalite sayfası ve yeniden yapım takibi", "items": ["Yeni \"⭐ Kalite\" sayfası: hekimlerin uyum puanları, yeniden yapım oranı, zamanında tamamlanma oranı; iş türüne, hekime ve teknisyene göre kırılım; en sık yeniden yapım nedenleri ve son geri bildirimler (30 gün / 90 gün / 12 ay / tümü).", "Kenar menüde yeni yeniden yapım talepleri için rozet.", "Hekimden Gelenler'de yeniden yapım talepleri \"🔁 Yeniden yapım · neden\" etiketiyle görünür; aktarılan iş ilk işe bağlı kalır.", "Güvenlik kuralları: hekim yalnız kendi tamamlanmış işine puan verebilir; yeniden yapım talebi alanları doğrulanır."]},
   {"v": "2.5.0", "d": "12.12.2026", "t": "Yardım asistanı yönetimden açılıp kapatılır", "items": ["Ayarlar'a \"🤖 Yardım Asistanı\" kartı eklendi: tek anahtarla yardım butonu dört uygulamada birden (Yönetim Sistemi, Hekim Portalı, Gelen İşler Paneli, Teknisyen Paneli) gösterilir ya da gizlenir.", "Varsayılan olarak gizli; değişiklik açık uygulamalara anında yansır.", "Güvenlik kurallarına yeni ayar için doğrulama eklendi."]},

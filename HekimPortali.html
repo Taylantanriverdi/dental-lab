@@ -996,14 +996,19 @@ const firebaseConfig = {
   messagingSenderId: "900268652902",
   appId: "1:900268652902:web:aa35f3475f9aef0ab4b0a7"
 };
-firebase.initializeApp(firebaseConfig);
-const rtdb = firebase.database();
-const storage = firebase.storage();
+// Her uygulama kendi adlı Firebase uygulamasını kullanır: dört uygulama aynı
+// adreste (github.io/dental-lab) yayınlandığı için varsayılan uygulamada
+// oturum TÜM sekmelerde ortaktı — bir sekmede personel girişi yapılınca diğer
+// sekmedeki yönetici oturumu kapanıyordu (ve tersi). Ad farklı olunca her
+// uygulamanın oturumu tarayıcıda ayrı saklanır.
+const fbApp = firebase.initializeApp(firebaseConfig, 'hekim');
+const rtdb = fbApp.database();
+const storage = fbApp.storage();
 
 // Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
 // kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
-function userStoragePath(p) { const u = firebase.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
-const fbAuth = firebase.auth();
+function userStoragePath(p) { const u = fbApp.auth().currentUser; return 'u/' + (u ? u.uid : 'anon') + '/' + p; }
+const fbAuth = fbApp.auth();
 
 const WORKSPACE = 'digicad'; // Bu portal her zaman DIGICAD Dental Laboratuvarı'na bağlanır
 const dbRoot = 'db/' + WORKSPACE;
@@ -1243,7 +1248,7 @@ function applyHelperVisibility(on) {
     } catch (e) { applyHelperVisibility(false); }
   };
   sub();
-  try { firebase.auth().onAuthStateChanged(() => sub()); } catch (e) {}
+  try { fbApp.auth().onAuthStateChanged(() => sub()); } catch (e) {}
 })();
 
 function toggleAiHelper() {
@@ -3742,6 +3747,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.6.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.6.0", "d": "13.12.2026", "t": "Telefon uygulaması, WhatsApp ve QR kısayolları", "items": ["Telefonda alt menü: Yeni İş, İşlerim, Gönderilen, Cari ve WhatsApp tek dokunuşla; uygulama gibi kullanım.", "\"Telefona ekle\": portal ana ekrana DIGICAD Hekim simgesiyle eklenir ve ayrı bir uygulama gibi açılır (Android'de tek dokunuş, iPhone'da adım adım tarif).", "Laboratuvara WhatsApp: üst menüde ve her işin sohbetinde; iş sohbetinden açılınca hasta, iş ve iş numarası mesaja hazır yazılır.", "QR ve linkle gelen kısayollar: davet linki kullanıcı adını hazır doldurur; teslimat mesajındaki link doğrudan işin değerlendirme ekranını, durum mesajındaki link işin sohbetini açar.", "Yeni uygulama simgeleri ve renkleri."]},
   {"v": "2.5.0", "d": "12.12.2026", "t": "Değerlendirme ve tek tuşla yeniden yapım", "items": ["Tamamlanan işlerde \"⭐ Değerlendir\": uyumu 1–5 yıldızla puanlayıp not bırakabilirsiniz.", "Sorun varsa \"Yeniden yapılmasını istiyorum\" seçeneği: neden (renk, kontakt, kapanış, kenar uyumu, kırık, oturmuyor, diğer) ve yeni teslim tarihi seçilir; talep ilk işe bağlı olarak laboratuvara iletilir.", "Listede verdiğiniz puan ve yeniden yapım durumu görünür."]},
   {"v": "2.4.1", "d": "12.12.2026", "t": "Yardım asistanı yönetimden açılıp kapatılır", "items": ["Köşedeki 🤖 yardım butonu artık laboratuvarın kontrolünde: yönetici Yönetim Sistemi → Ayarlar'dan açtığında görünür, kapattığında gizlenir.", "Varsayılan olarak gizli; ayar değişince açık sayfaya anında yansır."]},
