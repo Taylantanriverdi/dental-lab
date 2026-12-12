@@ -1,0 +1,18 @@
+{
+  "name": "Hekim Portalı — DIGICAD Dental",
+  "short_name": "DIGICAD Hekim",
+  "description": "DIGICAD Dental Laboratuvar'a iş gönderin, işlerinizi takip edin.",
+  "id": "./HekimPortali.html",
+  "start_url": "./HekimPortali.html",
+  "scope": "./HekimPortali.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "tr",
+  "background_color": "#EEF1EF",
+  "theme_color": "#0E6B6B",
+  "icons": [
+    { "src": "icons/hekim-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/hekim-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/hekim-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

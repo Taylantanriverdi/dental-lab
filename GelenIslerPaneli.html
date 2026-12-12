@@ -2061,9 +2061,25 @@ function waPhone(raw) {
   else if (d.length === 10 && d.startsWith('5')) d = '90' + d;
   return d.length >= 11 ? d : '';
 }
+function portalBaseUrl() { return new URL('HekimPortali.html', location.href).href.split('#')[0].split('?')[0]; }
 function deliveryWaText(g, jobs) {
   const lines = jobs.map(j => `• ${j.patient || '—'} — ${j.type || 'iş'}${j.qty > 1 ? ' ×' + j.qty : ''}`);
-  return `Sayın Dr. ${g.name},\n${LAB_DISPLAY_NAME} olarak aşağıdaki ${jobs.length > 1 ? 'işleriniz' : 'işiniz'} teslime çıkmıştır:\n${lines.join('\n')}\n\nİyi çalışmalar dileriz.`;
+  // Hekim teslim aldığı işi tek dokunuşla değerlendirebilsin (Hekim Portalı → ⭐)
+  const rate = jobs.length === 1
+    ? `\n\nTeslim aldığınızda işi değerlendirmek için: ${portalBaseUrl()}#rate=${Number(jobs[0].id)}`
+    : `\n\nTeslim aldığınız işleri değerlendirmek için: ${portalBaseUrl()}#done`;
+  return `Sayın Dr. ${g.name},\n${LAB_DISPLAY_NAME} olarak aşağıdaki ${jobs.length > 1 ? 'işleriniz' : 'işiniz'} teslime çıkmıştır:\n${lines.join('\n')}${rate}\n\nİyi çalışmalar dileriz.`;
+}
+const DOCTOR_STAGE_TEXT = { 'Bekliyor':'sırada, yakında başlıyor', 'Tasarımda':'tasarım aşamasında', 'Üretimde':'üretimde', 'Makyajda':'son kontrol ve makyaj aşamasında', 'Tamamlama Onayı':'son kontrolde', 'Tamamlandı':'tamamlandı' };
+function openJobWhatsApp(jobId) {
+  const j = allJobsList.find(x => Number(x.id) === Number(jobId)); if (!j) return;
+  const dr = j.drId != null ? doctorsById[j.drId] : null;
+  const name = (dr && dr.name) || j.drName || '';
+  const ph = waPhone(dr && dr.phone);
+  const stage = DOCTOR_STAGE_TEXT[j.status] || (j.status || '').toLocaleLowerCase('tr-TR');
+  const text = `Sayın Dr. ${name},\n${j.patient || '—'} — ${j.type || 'iş'} işiniz ${stage}.${j.dateout ? ` Planlanan teslim: ${fmtDate(j.dateout)}.` : ''}\n\nAşamaları Hekim Portalı'ndan takip edebilirsiniz: ${portalBaseUrl()}#job=${Number(j.id)}\n\n${LAB_DISPLAY_NAME}`;
+  if (!ph) toast('Bu hekimin telefonu kayıtlı değil — WhatsApp\'ta kişiyi siz seçin', 'info');
+  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
 function openDeliveryWhatsApp(key) {
   const g = _dvGroups(_dvFiltered()).find(x => x.key === key);
@@ -2223,7 +2239,8 @@ function renderQrJobModal() {
          <div class="qj-status"><button type="button" class="${j.deliveredAt ? '' : 'cur'}" style="grid-column:1/-1" onclick="toggleJobDelivered(${Number(j.id)})">${j.deliveredAt ? 'Teslim kaydını geri al' : '🚚 Teslim edildi'}</button></div>`
       : `<div style="font-size:12.5px;font-weight:700;margin-top:14px">Durumu güncelle</div>
          <div class="qj-status">${TRACK_STATUSES.map(st => `<button type="button" class="${j.status === st ? 'cur' : ''}" aria-pressed="${j.status === st}" onclick="setJobStatus(${Number(j.id)}, '${st}')">${escHtml(TRACK_STATUS_LABEL[st] || st)}</button>`).join('')}</div>`}
-    <div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn btn-outline btn-sm" onclick="openJobChatModal(${Number(j.id)})">💬 Mesaj</button></div>`;
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" onclick="openJobChatModal(${Number(j.id)})">💬 Mesaj</button>
+      <button type="button" class="btn btn-sm btn-wa" onclick="openJobWhatsApp(${Number(j.id)})" title="Hekime işin aşamasını WhatsApp'tan bildirin">WhatsApp ile hekime bildir</button></div>`;
 }
 window.addEventListener('hashchange', maybeOpenQrJob);
 
@@ -3428,6 +3445,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.5.0", "d": "13.12.2026", "t": "WhatsApp ile hekime bildirim", "items": ["QR ile açılan iş ekranında \"WhatsApp ile hekime bildir\": işin aşaması, planlanan teslim ve portal linki hazır mesajla gönderilir.", "Teslimat mesajına \"işi değerlendirmek için\" linki eklendi; hekim tek dokunuşla puan verir."]},
   {"v": "2.4.0", "d": "12.12.2026", "t": "Teslimat, WhatsApp ve QR iş kartı", "items": ["Yeni \"🚚 Teslimat\" sekmesi: tamamlanıp teslim bekleyen işler hekim bazında gruplanır; tek tuşla toplu teslim, bugün teslim edilenler ve geri alma.", "\"WhatsApp ile haber ver\": hekime hasta ve iş listesini içeren hazır mesaj açılır (ücretsiz, API gerekmez).", "Kurye için imza satırlı teslimat listesi çıktısı.", "🏷️ QR iş kartı: iş kutusuna yapıştırılacak kart (hasta, hekim, iş, diş, renk, teslim). Telefon kamerasıyla okutulunca iş açılır, durum tek dokunuşla değişir. İş Takibi'nden tek tek ya da listedekilerin hepsi yazdırılabilir.", "Yeniden yapım talepleri Gelen İşler listesinde işaretlenir."]},
   {"v": "2.3.1", "d": "12.12.2026", "t": "Yardım asistanı yönetimden açılıp kapatılır", "items": ["Köşedeki 🤖 yardım butonu artık laboratuvarın kontrolünde: yönetici Yönetim Sistemi → Ayarlar'dan açtığında görünür, kapattığında gizlenir.", "Varsayılan olarak gizli; ayar değişince açık sayfaya anında yansır."]},
   {"v": "2.3.0", "d": "12.12.2026", "t": "Yeni görsel kimlik", "items": ["Laboratuvarın kendi malzemelerinden esinlenen yeni renkler: porselen beyazı zemin, koyu petrol başlıklar, freze yeşili butonlar ve diş eti pembesi vurgular.", "Başlığın altında VITA renk skalasını andıran şerit.", "Yeni yazı tipi (Onest); etiketler büyük harf yerine normal yazımla, daha kolay okunur.", "Daha sakin gölgeler, belirgin klavye odağı ve azaltılmış hareket tercihine uyum."]},
