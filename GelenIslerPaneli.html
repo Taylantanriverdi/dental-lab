@@ -486,6 +486,52 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 @media (max-width:560px){.of-head{grid-template-columns:1fr 96px !important}.of-head > div:nth-child(2){grid-column:1/-1;grid-row:2}}
 .of2-qr-box{margin-top:12px;padding:12px 14px;border:1.5px solid #0E6B6B;border-radius:12px;background:#F2F8F7;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .of2-qr-box svg{width:96px;height:96px;flex-shrink:0;background:#fff;padding:4px;border-radius:6px}
+
+/* 📝 QR → Sipariş Takip Formu (telefonda düzenlenebilir) */
+.qj-box{max-width:760px;width:100%}
+.qf{color:#1C2B2D}
+.qf-head{display:grid;grid-template-columns:150px 1fr 108px;grid-template-areas:"logo chart qr";gap:14px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:12px}
+.qf-logo{grid-area:logo}.qf-chart{grid-area:chart}.qf-qr{grid-area:qr;text-align:center}
+.qf-qr svg{width:100px;height:100px;display:block;margin:0 auto}
+.qf-qr .no{font-size:10px;font-weight:800;letter-spacing:.4px;margin-top:3px;word-break:break-all}
+.qf-jaw{display:flex;justify-content:center;gap:4px;padding-bottom:4px}
+.qf-jaw.lower{border-top:1.5px solid #1C2B2D;padding-top:4px}
+.qf-mid{width:1.5px;background:#1C2B2D;align-self:stretch}
+.qf-quad{display:flex;gap:2px}
+.qf-t{width:24px;height:24px;border:1px solid #C9D2D0;border-radius:4px;background:#fff;font:inherit;font-size:9.5px;font-weight:700;color:#1C2B2D;padding:0;cursor:pointer}
+.qf-t.sel{background:#1C2B2D;color:#fff;border-color:#1C2B2D}
+.qf-t:disabled{cursor:default}
+.qf-r{margin-bottom:10px}
+.qf-in{font-size:15px}
+select.qf-in{appearance:auto}
+.qf-line{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.qf-line .qf-type{flex:1;min-width:0;border:1px solid #dbe3ee;border-radius:7px;padding:8px}
+.qf-qty{width:68px;flex-shrink:0;border:1px solid #dbe3ee;border-radius:7px;padding:8px;font:inherit;font-size:15px;font-weight:700;text-align:center}
+.qf-stack{display:flex;flex-direction:column;gap:12px}
+.qf-stack .of-input{border-bottom:1px dotted #1C2B2D}
+.qf-val{font-size:16px;font-weight:700;text-align:center;border-bottom:1px dotted #1C2B2D;padding:2px 0}
+.qf .mat-row{font-size:13px;padding:3px 0}
+.qf .mat-row input{width:18px;height:18px}
+.qf .of-notes-box textarea{font-size:14px;min-height:80px}
+.qf-save{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px -4px 0;padding:10px 4px;background:#fff;border-top:1px solid var(--border);z-index:2}
+.qf-save span{font-size:12px;color:#b45309;font-weight:600}
+.qf.locked .of-input,.qf.locked textarea,.qf.locked select{color:#1C2B2D;opacity:1}
+.qj-meta{margin-top:14px;font-size:13px}
+.qj-sec{font-size:12.5px;font-weight:700;margin-top:12px}
+.qj-note{margin-top:10px;padding:11px 12px;border-radius:12px;background:#F4F7F6;font-size:12.5px}
+.qj-note.warn{background:#FBF4E8}.qj-note.ok{background:#EAF5EF}
+.qj-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+@media (max-width:640px){
+  #qr-job-modal{padding:0;align-items:stretch}
+  .qj-box{max-width:none;height:100%;max-height:none;border-radius:0;display:flex;flex-direction:column}
+  .qj-box .modal-body{flex:1;overflow-y:auto;padding:14px 12px}
+  .qf-head{grid-template-columns:1fr 96px;grid-template-areas:"logo qr" "chart chart";gap:10px}
+  .qf-qr svg{width:88px;height:88px}
+  .qf-t{width:20px;height:26px;font-size:9px;border-radius:3px}
+  .qf-quad{gap:1.5px}.qf-jaw{gap:3px}
+  .qf .of-row-2{grid-template-columns:1fr 1fr}
+}
+@media (max-width:370px){.qf-t{width:18px}}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -654,7 +700,7 @@ body{background:var(--bg)}
 </div>
 
 <div class="modal-overlay" id="qr-job-modal" role="dialog" aria-modal="true" aria-labelledby="qj-title">
-  <div class="modal-box" style="max-width:460px">
+  <div class="modal-box qj-box">
     <div class="modal-header">
       <h3 id="qj-title">İş kartı</h3>
       <button class="modal-close" onclick="closeQrJobModal()" aria-label="Kapat">✕</button>
@@ -2507,42 +2553,206 @@ function maybeOpenQrJob() {
   _qrJobId = Number(t.j.id); _qrPending = t.pending; renderQrJobModal();
   document.getElementById('qr-job-modal').classList.add('open');
 }
-function closeQrJobModal() { document.getElementById('qr-job-modal').classList.remove('open'); _qrJobId = null; }
-function renderQrJobModal() {
+function closeQrJobModal() {
+  if (_qf && _qf.dirty && !confirm('Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?')) return;
+  document.getElementById('qr-job-modal').classList.remove('open'); _qrJobId = null; _qf = null;
+}
+function renderQrJobModal(force) {
   if (_qrJobId == null) return;
   const tg = findQrTarget(_qrJobId);
   const body = document.getElementById('qr-job-body');
   if (!tg) { body.innerHTML = '<p>İş bulunamadı.</p>'; return; }
   const j = tg.j, pending = tg.pending;
   if (!pending && Number(j.id) !== _qrJobId) _qrJobId = Number(j.id); // onaylanınca yeni numaraya geç
+  document.getElementById('qj-title').textContent = 'Sipariş Takip Formu';
+  // Düzenleme sürerken canlı güncelleme formu silmesin: yalnız alt bölüm yenilenir
+  if (!force && _qf && _qf.id === Number(j.id) && _qf.dirty && document.getElementById('qj-live')) { renderQrLive(j, pending); return; }
+  _qf = qfLoad(j, pending);
+  body.innerHTML = qfFormHtml() + '<div id="qj-live"></div>';
+  renderQrLive(j, pending);
+}
+function renderQrLive(j, pending) {
+  const el = document.getElementById('qj-live'); if (!el) return;
   const tech = j.techId ? techniciansById[j.techId] : null;
-  const teeth = j.orderForm && Array.isArray(j.orderForm.teeth) && j.orderForm.teeth.length ? j.orderForm.teeth.slice().sort((a, b) => a - b).join(', ') : '';
-  document.getElementById('qj-title').textContent = 'İş #' + Number(j.id);
   const done = j.status === 'Tamamlandı';
-  const filesHtml = qrFilesSection(j);
-  if (pending) {
-    body.innerHTML = `<div class="qj-info"><div class="pt">${escHtml(j.patient || '—')}</div>
-      <div>Dr. ${escHtml(j.drName || '')} · <b>${escHtml(j.type || '')}</b>${j.qty > 1 ? ' ×' + Number(j.qty) : ''}</div>
-      <div>Teslim: <b>${fmtDate(j.dateout)}</b></div></div>
-      <div style="margin-top:14px;padding:12px;border-radius:12px;background:#FBF4E8;font-size:13px">📨 Bu iş yönetici onayı bekliyor. Onaylanınca aynı kartla aşamasını güncelleyebilirsiniz.</div>
-      ${filesHtml}
-      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" onclick="closeQrJobModal();openScanner()">📷 Sonraki kartı okut</button></div>`;
-    return;
-  }
-  body.innerHTML = `<div class="qj-info"><div class="pt">${escHtml(j.patient || '—')}</div>
-      <div>Dr. ${escHtml(j.drName || '')} · <b>${escHtml(j.type || '')}</b>${j.qty > 1 ? ' ×' + Number(j.qty) : ''}</div>
-      ${teeth ? `<div>Diş: ${escHtml(teeth)}</div>` : ''}${j.toothColor ? `<div>Renk: ${escHtml(j.toothColor)}</div>` : ''}
-      <div>Teknisyen: ${tech ? escHtml(tech.name) : '<b style="color:var(--danger)">atanmamış</b>'} · Teslim: <b>${fmtDate(j.dateout)}</b></div>
-      ${j.remakeOf ? '<div class="remake-tag">🔁 Yeniden yapım</div>' : ''}</div>
-    ${filesHtml}
-    ${done
-      ? `<div style="margin-top:14px;padding:12px;border-radius:12px;background:#EAF5EF;font-size:13px">✅ Bu iş tamamlandı${j.deliveredAt ? ` ve ${fmtLocalDay(j.deliveredAt)} tarihinde teslim edildi.` : '.'}</div>
-         <div class="qj-status"><button type="button" class="${j.deliveredAt ? '' : 'cur'}" style="grid-column:1/-1" onclick="toggleJobDelivered(${Number(j.id)})">${j.deliveredAt ? 'Teslim kaydını geri al' : '🚚 Teslim edildi'}</button></div>`
-      : `<div style="font-size:12.5px;font-weight:700;margin-top:14px">Durumu güncelle</div>
-         <div class="qj-status">${TRACK_STATUSES.map(st => `<button type="button" class="${j.status === st ? 'cur' : ''}" aria-pressed="${j.status === st}" onclick="setJobStatus(${Number(j.id)}, '${st}')">${escHtml(TRACK_STATUS_LABEL[st] || st)}</button>`).join('')}</div>`}
-    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" onclick="openJobChatModal(${Number(j.id)})">💬 Mesaj</button>
-      <button type="button" class="btn btn-sm btn-wa" onclick="openJobWhatsApp(${Number(j.id)})" title="Hekime işin aşamasını WhatsApp'tan bildirin">WhatsApp ile hekime bildir</button>
+  let h = `<div class="qj-meta">${pending ? '📨 Yönetici onayı bekliyor' : `Durum: <b>${escHtml(TRACK_STATUS_LABEL[j.status] || j.status || '—')}</b>`} · Teknisyen: ${tech ? escHtml(tech.name) : '<b style="color:var(--danger)">atanmamış</b>'}${j.remakeOf ? ' · <span class="remake-tag">🔁 Yeniden yapım</span>' : ''}</div>`;
+  if (pending) h += `<div class="qj-note warn">Bu iş yönetici onayı bekliyor. Bilgileri düzenleyebilirsiniz; aşaması onaydan sonra aynı kartla güncellenir.</div>`;
+  else if (done) h += `<div class="qj-note ok">✅ Bu iş tamamlandı${j.deliveredAt ? ` ve ${fmtLocalDay(j.deliveredAt)} tarihinde teslim edildi.` : '.'}</div>
+      <div class="qj-status"><button type="button" class="${j.deliveredAt ? '' : 'cur'}" style="grid-column:1/-1" onclick="toggleJobDelivered(${Number(j.id)})">${j.deliveredAt ? 'Teslim kaydını geri al' : '🚚 Teslim edildi'}</button></div>`;
+  else h += `<div class="qj-sec">Durumu güncelle</div>
+      <div class="qj-status">${TRACK_STATUSES.map(st => `<button type="button" class="${j.status === st ? 'cur' : ''}" aria-pressed="${j.status === st}" onclick="setJobStatus(${Number(j.id)}, '${st}')">${escHtml(TRACK_STATUS_LABEL[st] || st)}</button>`).join('')}</div>`;
+  h += qrFilesSection(j);
+  h += `<div class="qj-actions">${pending ? '' : `<button type="button" class="btn btn-outline btn-sm" onclick="openJobChatModal(${Number(j.id)})">💬 Mesaj</button>
+      <button type="button" class="btn btn-sm btn-wa" onclick="openJobWhatsApp(${Number(j.id)})">WhatsApp ile hekime bildir</button>`}
       <button type="button" class="btn btn-outline btn-sm" onclick="closeQrJobModal();openScanner()">📷 Sonraki kartı okut</button></div>`;
+  el.innerHTML = h;
+}
+
+// ═══════════════════════════════════════════════════════
+//  📝 QR → SİPARİŞ TAKİP FORMU (telefonda düzenlenebilir)
+//  Okutulan vakanın formu kâğıttaki düzenle açılır. Ortak alanlar (hekim,
+//  hasta, renk, teslim, materyal, notlar, dişler) siparişin TÜM kalemlerine,
+//  iş türü/adet ise kendi kalemine yazılır; arşivdeki sipariş formu kaydı da
+//  güncellenir. Tamamlanmış iş yalnız görüntülenir (cari hesabı etkiler).
+// ═══════════════════════════════════════════════════════
+let _qf = null;
+function _qfGroup(j, pending) {
+  const list = pending ? (allPendingJobsList || []) : allJobsList;
+  const g = j.orderGroupId ? list.filter(x => x.orderGroupId === j.orderGroupId && !x.deleted) : [j];
+  return g.sort((a, b) => (a.orderGroupIndex ?? 0) - (b.orderGroupIndex ?? 0) || a.id - b.id);
+}
+function _qfUserNotes(j) {
+  if (j.orderForm && typeof j.orderForm.notes === 'string') return j.orderForm.notes;
+  return String(j.note || '').split('\n').filter(l => !/^(DİŞLER|MATERYAL|KALEM):/.test(l)).join('\n').trim();
+}
+function _qfTeeth(j) {
+  if (j.orderForm && Array.isArray(j.orderForm.teeth)) return j.orderForm.teeth.map(Number);
+  const m = String(j.note || '').match(/^DİŞLER:\s*(.+)$/m);
+  return m ? m[1].split(/[,\s]+/).map(Number).filter(n => n >= 11 && n <= 48) : [];
+}
+function qfLoad(j, pending) {
+  const group = _qfGroup(j, pending);
+  return {
+    id: Number(j.id), pending, dirty: false, locked: j.status === 'Tamamlandı',
+    ids: group.map(x => Number(x.id)), groupId: j.orderGroupId || null,
+    drId: j.drId != null ? j.drId : null, drName: j.drName || '',
+    patient: j.patient || '', color: j.toothColor || (j.orderForm && j.orderForm.color) || '',
+    dateout: j.dateout || '', material: (j.orderForm && j.orderForm.material) || '',
+    notes: _qfUserNotes(j), teeth: new Set(_qfTeeth(j)),
+    lines: group.map(x => ({ id: Number(x.id), type: x.type || '', qty: Number(x.qty) || 1, status: x.status || '' }))
+  };
+}
+function _qfPrices() { const d = _qf && _qf.drId != null ? doctorsById[_qf.drId] : null; return d && Array.isArray(d.prices) ? d.prices : (d && d.prices ? Object.values(d.prices) : []); }
+function qfFormHtml() {
+  const f = _qf, dis = f.locked ? 'disabled' : '';
+  const toothBtn = n => `<button type="button" class="qf-t ${f.teeth.has(n) ? 'sel' : ''}" ${dis} aria-pressed="${f.teeth.has(n)}" aria-label="Diş ${n}" onclick="qfToggleTooth(${n})">${n}</button>`;
+  const quad = q => `<div class="qf-quad">${FDI_QUADRANTS[q].map(toothBtn).join('')}</div>`;
+  const q = window.qrcode ? (() => { const x = qrcode(0, 'M'); x.addData(jobQrUrl(f.id)); x.make(); return x.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); })() : '';
+  const docs = Object.values(doctorsById || {}).filter(d => d && d.name).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  const hasDr = docs.some(d => String(d.id) === String(f.drId));
+  const prices = _qfPrices();
+  const typeOpts = line => {
+    const names = prices.map(p => p.name).filter(Boolean);
+    if (line.type && !names.some(n => n.toLocaleUpperCase('tr-TR') === line.type.toLocaleUpperCase('tr-TR'))) names.unshift(line.type);
+    return `<option value="">— İŞ TÜRÜ SEÇİN —</option>` + names.map(n => `<option value="${escHtml(n)}" ${n.toLocaleUpperCase('tr-TR') === (line.type || '').toLocaleUpperCase('tr-TR') ? 'selected' : ''}>${escHtml(n.toLocaleUpperCase('tr-TR'))}</option>`).join('');
+  };
+  const teethSorted = [...f.teeth].sort((a, b) => a - b);
+  return `<div class="qf ${f.locked ? 'locked' : ''}">
+    <div class="qf-head">
+      <div class="of-logo-wrap qf-logo"><div class="of-logo">DC</div><div class="of-name">DIGICAD DENTAL STUDIO</div>
+        <div class="of-addr">Oğuzlar Mh. 1379 Sk. 13/12<br>Balgat / Çankaya / Ankara<br>0(505) 648 18 93 · 0(553) 002 76 76</div></div>
+      <div class="qf-qr">${q}<div class="no">İŞ #${f.id}${f.ids.length > 1 ? ` +${f.ids.length - 1}` : ''}</div></div>
+      <div class="qf-chart"><div class="qf-jaw">${quad('ur')}<span class="qf-mid"></span>${quad('ul')}</div><div class="qf-jaw lower">${quad('br')}<span class="qf-mid"></span>${quad('bl')}</div>
+        <div class="of-title">SİPARİŞ TAKİP FORMU</div></div>
+    </div>
+    <div class="of-row of-row-2 qf-r">
+      <div class="of-cell"><label class="of-lbl" for="qf-dr">KLİNİK / HEKİM</label>
+        <select id="qf-dr" class="of-input qf-in" ${dis} onchange="qfSet('dr', this.value)">${hasDr ? '' : `<option value="${escHtml(String(f.drId ?? ''))}">${escHtml(f.drName || '—')}</option>`}${docs.map(d => `<option value="${escHtml(String(d.id))}" ${String(d.id) === String(f.drId) ? 'selected' : ''}>${escHtml(d.name.toLocaleUpperCase('tr-TR'))}</option>`).join('')}</select></div>
+      <div class="of-cell"><label class="of-lbl" for="qf-pt">HASTA ADI - SOYADI</label>
+        <input id="qf-pt" class="of-input qf-in" ${dis} value="${escHtml(f.patient)}" autocomplete="off" oninput="qfSet('patient', this.value)"></div>
+    </div>
+    <div class="of-row qf-r"><div class="of-cell"><div class="of-lbl">İŞ TÜRÜ / KALEMLERİ</div>
+      ${f.lines.map((l, i) => `<div class="qf-line"><select class="of-input qf-in qf-type" ${dis} aria-label="${i + 1}. kalem iş türü" onchange="qfLine(${i}, 'type', this.value)">${typeOpts(l)}</select>
+        <input type="number" min="1" inputmode="numeric" class="qf-qty" ${dis} value="${l.qty}" aria-label="${i + 1}. kalem adet" oninput="qfLine(${i}, 'qty', this.value)"></div>`).join('')}
+    </div></div>
+    <div class="of-row of-row-2 qf-r">
+      <div class="of-cell qf-stack">
+        <div><label class="of-lbl" for="qf-color">RENK</label><input id="qf-color" class="of-input big qf-in" ${dis} value="${escHtml(f.color)}" placeholder="A2 / A3.5 / BL1" autocomplete="off" oninput="qfSet('color', this.value)"></div>
+        <div><div class="of-lbl">ÜYE SAYISI</div><div class="qf-val" id="qf-uye">${teethSorted.length || '—'}</div></div>
+        <div><label class="of-lbl" for="qf-date">TESLİM TARİHİ</label><input id="qf-date" type="date" class="of-input qf-in" ${dis} value="${escHtml(f.dateout)}" onchange="qfSet('dateout', this.value)"></div>
+      </div>
+      <div class="of-cell"><div class="of-lbl">MATERYAL</div><div class="mat-list">
+        ${ORDER_MATERIALS.map(m => `<label class="mat-row"><input type="radio" name="qf-mat" value="${escHtml(m)}" ${dis} ${f.material === m ? 'checked' : ''} onchange="qfSet('material', this.value)"><span>${escHtml(m)}</span></label>`).join('')}
+      </div></div>
+    </div>
+    <div class="of-notes-box qf-r"><label class="of-lbl" for="qf-notes">NOTLAR</label><textarea id="qf-notes" ${dis} oninput="qfSet('notes', this.value)">${escHtml(f.notes)}</textarea></div>
+    <div class="of-teeth-summary"><span style="color:var(--text-soft);font-weight:600">Seçilen Dişler:</span> <b id="qf-teeth-sum">${teethSorted.length ? escHtml(teethSorted.join(', ')) : '—'}</b></div>
+    ${f.locked ? '<div class="qj-note">Tamamlanmış işin bilgileri cari hesabı etkilediği için yalnız Yönetim Sistemi\'nden düzeltilebilir.</div>'
+      : `<div class="qf-save"><button type="button" class="btn btn-primary" id="qf-save-btn" disabled onclick="saveQrForm()">💾 Değişiklikleri kaydet</button><span id="qf-save-msg" aria-live="polite"></span></div>`}
+  </div>`;
+}
+function _qfDirty() {
+  if (!_qf) return; _qf.dirty = true;
+  const b = document.getElementById('qf-save-btn'); if (b) b.disabled = false;
+  const m = document.getElementById('qf-save-msg'); if (m) m.textContent = 'Kaydedilmemiş değişiklik var';
+}
+function qfSet(k, v) {
+  if (!_qf || _qf.locked) return;
+  if (k === 'dr') { const d = doctorsById[v]; _qf.drId = d ? d.id : (v === '' ? null : Number(v)); _qf.drName = d ? d.name : _qf.drName; _qfDirty(); renderQfTypes(); return; }
+  _qf[k] = k === 'patient' || k === 'color' ? String(v).toLocaleUpperCase('tr-TR') : v;
+  if (k === 'patient' || k === 'color') { const el = document.getElementById(k === 'patient' ? 'qf-pt' : 'qf-color'); const pos = el.selectionStart; el.value = _qf[k]; try { el.setSelectionRange(pos, pos); } catch (e) {} }
+  _qfDirty();
+}
+function renderQfTypes() {
+  // Hekim değişince iş türü seçenekleri o hekimin listesinden gelir
+  const sels = document.querySelectorAll('.qf-type');
+  const body = document.getElementById('qr-job-body'); if (!body) return;
+  const html = qfFormHtml(); const tmp = document.createElement('div'); tmp.innerHTML = html;
+  tmp.querySelectorAll('.qf-type').forEach((n, i) => { if (sels[i]) sels[i].innerHTML = n.innerHTML; });
+}
+function qfLine(i, k, v) {
+  if (!_qf || _qf.locked || !_qf.lines[i]) return;
+  _qf.lines[i][k] = k === 'qty' ? Math.max(1, parseInt(v, 10) || 1) : v;
+  _qfDirty();
+}
+function qfToggleTooth(n) {
+  if (!_qf || _qf.locked) return;
+  _qf.teeth.has(n) ? _qf.teeth.delete(n) : _qf.teeth.add(n);
+  document.querySelectorAll('.qf-t').forEach(b => { const t = Number(b.textContent); const on = _qf.teeth.has(t); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
+  const arr = [..._qf.teeth].sort((a, b) => a - b);
+  document.getElementById('qf-teeth-sum').textContent = arr.length ? arr.join(', ') : '—';
+  document.getElementById('qf-uye').textContent = arr.length || '—';
+  _qfDirty();
+}
+async function saveQrForm() {
+  const f = _qf; if (!f || f.locked) return;
+  if (!f.patient.trim()) { toast('Hasta adı boş olamaz', 'error'); document.getElementById('qf-pt').focus(); return; }
+  const btn = document.getElementById('qf-save-btn'); btn.disabled = true; btn.textContent = '⏳ Kaydediliyor…';
+  const coll = f.pending ? 'pendingJobs' : 'jobs';
+  const teeth = [...f.teeth].sort((a, b) => a - b);
+  const prices = _qfPrices();
+  const now = new Date().toISOString();
+  const upd = {};
+  const n = f.lines.length;
+  const recs = f.lines.map(l => (f.pending ? allPendingJobsList : allJobsList).find(x => Number(x.id) === l.id)).filter(Boolean);
+  f.lines.forEach((l, idx) => {
+    const r = recs.find(x => Number(x.id) === l.id); if (!r) return;
+    const base = `${coll}/${l.id}`;
+    const type = l.type || r.type || f.material || 'Belirsiz';
+    let note = '';
+    if (teeth.length) note += `DİŞLER: ${teeth.join(', ')}\n`;
+    if (f.material && f.material !== type) note += `MATERYAL: ${f.material}\n`;
+    if (n > 1) note += `KALEM: ${idx + 1}/${n} — aynı siparişin parçası\n`;
+    if (f.notes.trim()) note += f.notes.trim();
+    const pr = prices.find(p => (p.name || '').toLocaleUpperCase('tr-TR') === type.toLocaleUpperCase('tr-TR'));
+    Object.assign(upd, {
+      [`${base}/patient`]: f.patient.trim(), [`${base}/drId`]: f.drId, [`${base}/drName`]: f.drName,
+      [`${base}/toothColor`]: f.color.trim(), [`${base}/dateout`]: f.dateout || null,
+      [`${base}/type`]: type, [`${base}/qty`]: l.qty, [`${base}/note`]: note.trim(),
+      [`${base}/orderForm`]: Object.assign({}, r.orderForm || {}, { teeth, material: f.material || '', jobType: type, doctorName: (f.drName || '').toLocaleUpperCase('tr-TR'), color: f.color.trim(), notes: f.notes.trim() }),
+      [`${base}/editedAt`]: now, [`${base}/editedBy`]: 'QR formu'
+    });
+    if (pr && (type !== r.type || f.drId !== r.drId)) { upd[`${base}/price`] = Number(pr.price) || 0; upd[`${base}/currency`] = pr.currency || 'TRY'; }
+  });
+  try {
+    // Arşivdeki sipariş formu kayıtları (varsa) aynı bilgilerle güncellenir
+    for (const r of recs) {
+      const fid = f.pending ? Number(r.id) : Number(r.approvedFrom || r.id);
+      const ex = await rtdb.ref(`${dbRoot}/orderForms/${fid}`).once('value').then(x => x.exists()).catch(() => false);
+      if (!ex) continue;
+      const l = f.lines.find(x => x.id === Number(r.id));
+      Object.assign(upd, { [`orderForms/${fid}/patient`]: f.patient.trim(), [`orderForms/${fid}/drId`]: f.drId, [`orderForms/${fid}/drName`]: f.drName,
+        [`orderForms/${fid}/color`]: f.color.trim(), [`orderForms/${fid}/dateout`]: f.dateout || null, [`orderForms/${fid}/material`]: f.material || '',
+        [`orderForms/${fid}/notes`]: f.notes.trim(), [`orderForms/${fid}/teeth`]: teeth, [`orderForms/${fid}/jobType`]: l ? l.type : null, [`orderForms/${fid}/qty`]: l ? l.qty : null });
+    }
+    await rtdb.ref(dbRoot).update(upd);
+    f.dirty = false;
+    toast('💾 Sipariş formu güncellendi', 'success');
+    renderQrJobModal(true);
+  } catch (e) {
+    toast('Kaydedilemedi: ' + e.message, 'error');
+    btn.disabled = false; btn.textContent = '💾 Değişiklikleri kaydet';
+  }
 }
 // İş ekranındaki dosyalar: taramalar ve tasarımlar; STL/PLY/OBJ telefonda 3D açılır
 function qrFilesSection(j) {
@@ -3786,6 +3996,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.8.0", "d": "13.12.2026", "t": "QR ile düzenlenebilir sipariş formu", "items": ["QR okutulunca açılan ekran artık kâğıttaki Sipariş Takip Formu düzeninde: logo, diş şeması, QR ve iş no; hekim, hasta, iş kalemleri, renk, üye sayısı, teslim tarihi, materyal, notlar ve seçilen dişler.", "Form telefondan düzenlenir: hekim değiştirilebilir, dişlere dokunarak seçilir, kalemlerin iş türü ve adedi değişir; \"💾 Değişiklikleri kaydet\" ile tüm kalemlere ve arşivdeki sipariş formuna yazılır. İş türü değişince fiyat hekimin listesinden alınır.", "Kaydedilmemiş değişiklik varken başka biri işi güncellese de yazdıklarınız kaybolmaz; kaydetmeden kapatırken sorulur.", "Onay bekleyen işler de düzenlenebilir; tamamlanmış iş cari hesabı etkilediği için yalnız görüntülenir.", "Durum düğmeleri, dosyalar/3D, mesaj ve WhatsApp formun altında."]},
   {"v": "2.7.1", "d": "13.12.2026", "t": "QR sipariş formunun üzerinde", "items": ["Vakanın QR kodu sipariş formunun sağ üst köşesinde görünür ve yazdırılan formda da yer alır; ayrı kutu kaldırıldı."]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "QR ile dosyalar ve 3D görüntüleme", "items": ["QR okutulunca açılan iş ekranında taramalar ve tasarım dosyaları listelenir; \"🦷 3D görüntüle\" ile telefonda açılır (tek parmak döndür, iki parmak yakınlaştır, çift dokun sıfırla). Diğer dosyalar indirilebilir.", "Onay bekleyen işlerin kartı da okunur (bilgi ve dosyalar görünür; aşama yönetici onayından sonra değişir). Onaydan önce basılan kart, iş onaylanınca da çalışmaya devam eder.", "Sipariş Formu gönderilince vakanın QR kodu formda hemen görünür; \"🏷️ QR kart\" ile yazdırılır."]},
   {"v": "2.6.2", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
