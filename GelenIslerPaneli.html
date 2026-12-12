@@ -512,7 +512,7 @@ body{background:var(--bg)}
     </div>
     <div id="lock-secure" style="display:none;margin-bottom:10px">
       <input type="password" id="lock-password" autocomplete="current-password" placeholder="Personel şifresi"
-        style="width:100%;padding:13px 15px;border-radius:11px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:16px;font-family:inherit;margin-bottom:10px"
+        style="width:100%;padding:13px 15px;border-radius:11px;border:1.5px solid var(--border);background:#fff;color:var(--text);font-size:16px;font-family:inherit;margin-bottom:10px"
         onkeydown="if(event.key==='Enter')staffSecureLogin()">
       <button id="lock-login-btn" class="num-btn" style="width:100%;height:auto;padding:13px;font-size:15px" onclick="staffSecureLogin()">Giriş Yap</button>
     </div>
@@ -3685,6 +3685,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.6.1", "d": "13.12.2026", "t": "Giriş ekranı düzeltmesi", "items": ["Güvenli girişte personel şifresi kutusu beyaz kartta görünmüyordu (beyaz üstüne beyaz yazı); kutu ve yazılan şifre artık görünür."]},
   {"v": "2.6.0", "d": "13.12.2026", "t": "Kamerayla QR okutma ve istasyon modu", "items": ["Yeni \"📷 QR Okut\": kamera panelin içinde açılır (yeni sekme açılmaz); iş kartındaki QR okutulunca iş ekranı gelir, durum tek dokunuşla değişir.", "İstasyon modu: Tasarımda / Üretimde / Makyajda / Bitti (son kontrol) / Teslim edildi seçilir, kutular art arda okutulur ve her biri anında o aşamaya geçer. Onay sesi ve titreşim; aynı kart tekrar tekrar işlenmez.", "Bu oturumda okutulanlar listesi ve her biri için \"Geri al\".", "Koruma: tamamlanmış işin aşaması değiştirilemez, bitmemiş iş teslim edilemez, bilinmeyen kart uyarı verir.", "Kamera yoksa ya da izin verilmezse iş numarası elle yazılabilir. iPhone dahil tüm telefonlarda çalışan QR okuyucu (jsQR) gömülü.", "İş ekranına \"📷 Sonraki kartı okut\" düğmesi."]},
   {"v": "2.5.0", "d": "13.12.2026", "t": "WhatsApp ile hekime bildirim", "items": ["QR ile açılan iş ekranında \"WhatsApp ile hekime bildir\": işin aşaması, planlanan teslim ve portal linki hazır mesajla gönderilir.", "Teslimat mesajına \"işi değerlendirmek için\" linki eklendi; hekim tek dokunuşla puan verir."]},
   {"v": "2.4.0", "d": "12.12.2026", "t": "Teslimat, WhatsApp ve QR iş kartı", "items": ["Yeni \"🚚 Teslimat\" sekmesi: tamamlanıp teslim bekleyen işler hekim bazında gruplanır; tek tuşla toplu teslim, bugün teslim edilenler ve geri alma.", "\"WhatsApp ile haber ver\": hekime hasta ve iş listesini içeren hazır mesaj açılır (ücretsiz, API gerekmez).", "Kurye için imza satırlı teslimat listesi çıktısı.", "🏷️ QR iş kartı: iş kutusuna yapıştırılacak kart (hasta, hekim, iş, diş, renk, teslim). Telefon kamerasıyla okutulunca iş açılır, durum tek dokunuşla değişir. İş Takibi'nden tek tek ya da listedekilerin hepsi yazdırılabilir.", "Yeniden yapım talepleri Gelen İşler listesinde işaretlenir."]},
