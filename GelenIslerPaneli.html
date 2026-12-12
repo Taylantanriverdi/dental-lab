@@ -172,7 +172,7 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 
 /* SİPARİŞ TAKİP FORMU (ekran görünümü — admin paneliyle aynı tasarım) */
 .of-sheet{border:0;padding:0}
-.of-head{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:14px}
+.of-head{display:grid;grid-template-columns:150px 1fr 104px;gap:16px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:14px}
 .of-logo-wrap{text-align:center}
 .of-logo{font-size:32px;font-weight:900;color:#1C2B2D;letter-spacing:1.5px;line-height:1}
 .of-name{font-size:9.5px;font-weight:700;color:#1C2B2D;margin-top:3px;letter-spacing:.5px}
@@ -478,6 +478,12 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 .qj-file .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qj-file .sz{color:var(--text-soft);font-size:11px;flex-shrink:0}
 .qj-file .btn{flex-shrink:0;text-decoration:none}
+.of-qr-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.of-qr-slot svg{width:96px;height:96px;display:block}
+.of-qr-slot .no{font-size:10px;font-weight:800;color:#1C2B2D;letter-spacing:.4px}
+.of-qr-slot .ph{width:96px;height:96px;border:1.5px dashed #9aa8a6;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#9aa8a6;line-height:1.2}
+.of-qr-slot .ph small{font-size:8.5px;font-weight:600;margin-top:4px;padding:0 6px}
+@media (max-width:560px){.of-head{grid-template-columns:1fr 96px !important}.of-head > div:nth-child(2){grid-column:1/-1;grid-row:2}}
 .of2-qr-box{margin-top:12px;padding:12px 14px;border:1.5px solid #0E6B6B;border-radius:12px;background:#F2F8F7;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .of2-qr-box svg{width:96px;height:96px;flex-shrink:0;background:#fff;padding:4px;border-radius:6px}
 </style>
@@ -3187,6 +3193,7 @@ function openOrderFormEditor(id) {
           </div>
           <div class="of-title">SİPARİŞ TAKİP FORMU</div>
         </div>
+        <div id="of2-qr-slot" class="of-qr-slot" aria-live="polite"><div class="ph">QR<small>Onaya gönderince oluşur</small></div></div>
       </div>
 
       <div class="of-row of-row-2">
@@ -3467,7 +3474,8 @@ function printOrderFormFromSubmission(id) {
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:Arial,sans-serif;color:#1C2B2D;padding:20px;font-size:12px}
-  .head{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;border-bottom:2px solid #1C2B2D;padding-bottom:14px;margin-bottom:14px}
+  .head{display:grid;grid-template-columns:240px 1fr 120px;gap:20px;align-items:center;border-bottom:2px solid #1C2B2D;padding-bottom:14px;margin-bottom:14px}
+  .qr{text-align:center} .qr svg{width:110px;height:110px;display:block;margin:0 auto} .qr div{font-size:10px;font-weight:800;margin-top:3px;letter-spacing:.4px}
   .logo-wrap{text-align:center}
   .logo{font-size:42px;font-weight:900;letter-spacing:2px;line-height:1}
   .name{font-size:12px;font-weight:700;margin-top:4px}
@@ -3503,6 +3511,7 @@ function printOrderFormFromSubmission(id) {
       </table>
       <div class="form-title">SİPARİŞ TAKİP FORMU</div>
     </div>
+    ${_lastCreatedJobIds.length && window.qrcode ? (() => { const q = qrcode(0, 'M'); q.addData(jobQrUrl(_lastCreatedJobIds[0])); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div>İŞ #${Number(_lastCreatedJobIds[0])}</div></div>`; })() : '<div></div>'}
   </div>
   <div class="row row-2">
     <div class="cell"><div class="lbl">KLİNİK / HEKİM</div><div class="val">${escHtml(f.doctorName||'')}</div></div>
@@ -3754,18 +3763,12 @@ function submitOrderFormFromSubmission(id) {
 
 let _lastSubmittedOrderFormJobId = null;
 let _lastCreatedJobIds = [];
-function showOrderQrBox(ids, patient) {
-  const anchor = document.getElementById('of2-submit-btn');
-  if (!anchor || !window.qrcode || !ids.length) return;
-  const old = document.getElementById('of2-qr-box'); if (old) old.remove();
+function showOrderQrBox(ids) {
+  // Vakanın QR'ı sipariş formunun sağ üst köşesine yerleşir (ayrı kutu yok)
+  const el = document.getElementById('of2-qr-slot');
+  if (!el || !window.qrcode || !ids.length) return;
   const q = qrcode(0, 'M'); q.addData(jobQrUrl(ids[0])); q.make();
-  const box = document.createElement('div');
-  box.id = 'of2-qr-box'; box.className = 'of2-qr-box';
-  box.innerHTML = `${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}
-    <div style="flex:1;min-width:180px;font-size:12.5px;line-height:1.5"><b style="font-size:13.5px">Vakanın QR kodu hazır</b><br>${escHtml(patient || '')} · İş #${Number(ids[0])}${ids.length > 1 ? ` (+${ids.length - 1} kalem)` : ''}<br>
-    <span style="color:var(--text-soft)">Kartı kutuya yapıştırın; okutunca iş, aşamaları ve taramalar telefonda açılır.</span></div>
-    <button type="button" class="btn btn-primary btn-sm" onclick="printJobCards(_lastCreatedJobIds)">🏷️ QR kartı yazdır</button>`;
-  const bar = anchor.parentElement; bar.parentElement.insertBefore(box, bar);
+  el.innerHTML = `${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div class="no">İŞ #${Number(ids[0])}${ids.length > 1 ? ` +${ids.length - 1}` : ''}</div>`;
 }
 let _lastSubmittedOrderGroupId = null;
 
@@ -3783,6 +3786,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.7.1", "d": "13.12.2026", "t": "QR sipariş formunun üzerinde", "items": ["Vakanın QR kodu sipariş formunun sağ üst köşesinde görünür ve yazdırılan formda da yer alır; ayrı kutu kaldırıldı."]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "QR ile dosyalar ve 3D görüntüleme", "items": ["QR okutulunca açılan iş ekranında taramalar ve tasarım dosyaları listelenir; \"🦷 3D görüntüle\" ile telefonda açılır (tek parmak döndür, iki parmak yakınlaştır, çift dokun sıfırla). Diğer dosyalar indirilebilir.", "Onay bekleyen işlerin kartı da okunur (bilgi ve dosyalar görünür; aşama yönetici onayından sonra değişir). Onaydan önce basılan kart, iş onaylanınca da çalışmaya devam eder.", "Sipariş Formu gönderilince vakanın QR kodu formda hemen görünür; \"🏷️ QR kart\" ile yazdırılır."]},
   {"v": "2.6.2", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.6.1", "d": "13.12.2026", "t": "Giriş ekranı düzeltmesi", "items": ["Güvenli girişte personel şifresi kutusu beyaz kartta görünmüyordu (beyaz üstüne beyaz yazı); kutu ve yazılan şifre artık görünür."]},

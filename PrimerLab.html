@@ -697,6 +697,11 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .of-file .src{font-size:10.5px;font-weight:700;color:#0E6B6B;background:#E6F1F0;border-radius:8px;padding:1px 7px;flex-shrink:0}
 .of-file .bar{height:4px;background:#E6ECEA;border-radius:3px;width:70px;overflow:hidden;flex-shrink:0}
 .of-file .bar i{display:block;height:100%;background:var(--primary)}
+.of-qr-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.of-qr-slot svg{width:100px;height:100px;display:block}
+.of-qr-slot .no{font-size:10px;font-weight:800;color:#1C2B2D;letter-spacing:.4px}
+.of-qr-slot .ph{width:100px;height:100px;border:1.5px dashed #9aa8a6;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#9aa8a6;line-height:1.2}
+.of-qr-slot .ph small{font-size:8.5px;font-weight:600;margin-top:4px;padding:0 6px}
 .case-qr-grid{display:flex;gap:14px;flex-wrap:wrap}
 .case-qr-item{display:flex;gap:12px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;flex:1;min-width:240px}
 .case-qr-item svg{width:96px;height:96px;flex-shrink:0}
@@ -2519,7 +2524,7 @@ body{background:var(--bg)}
           <button class="btn btn-outline btn-sm" onclick="newOrderForm()">📄 Yeni Form</button>
           <button class="btn btn-outline btn-sm" onclick="clearOrderForm()">🗑️ Temizle</button>
           <button class="btn btn-outline btn-sm" id="of-print-btn" onclick="printOrderForm()" disabled style="opacity:.45;cursor:not-allowed" title="Önce 'Onaya Gönder' butonuna basmalısınız">🖨️ Yazdır</button>
-          <button class="btn btn-outline btn-sm" id="of-qr-btn" onclick="openCaseQrModal()" disabled style="opacity:.45;cursor:not-allowed" title="Önce 'Onaya Gönder' butonuna basmalısınız">🏷️ QR kart</button>
+          <button class="btn btn-outline btn-sm" id="of-qr-btn" onclick="printJobCards(_lastCreatedCaseIds)" disabled style="opacity:.45;cursor:not-allowed" title="Önce 'Onaya Gönder' butonuna basmalısınız">🏷️ QR kart</button>
           <button class="btn btn-primary" id="of-submit-btn" onclick="submitOrderForm()">📤 Onaya Gönder</button>
         </div>
       </div>
@@ -2528,7 +2533,7 @@ body{background:var(--bg)}
         <div id="order-form-area" style="padding:18px 22px;background:#fff">
 
           <!-- ÜST BAŞLIK: Logo + Diş Şeması -->
-          <div style="display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:14px">
+          <div style="display:grid;grid-template-columns:170px 1fr 108px;gap:18px;align-items:center;padding-bottom:12px;border-bottom:2px solid #1C2B2D;margin-bottom:14px">
             <div style="text-align:center">
               <div style="font-size:34px;font-weight:900;color:#1C2B2D;letter-spacing:1.5px;line-height:1">DC</div>
               <div style="font-size:10px;font-weight:700;color:#1C2B2D;margin-top:3px;letter-spacing:.5px">DIGICAD DENTAL STUDIO</div>
@@ -2542,6 +2547,7 @@ body{background:var(--bg)}
               <div id="of-tooth-chart"></div>
               <h3 style="text-align:center;margin-top:8px;font-size:13px;letter-spacing:2.5px;color:#1C2B2D;font-weight:700">SİPARİŞ TAKİP FORMU</h3>
             </div>
+            <div id="of-qr-slot" class="of-qr-slot" aria-live="polite"></div>
           </div>
 
           <!-- 2 SÜTUN: KLİNİK/HEKİM + HASTA -->
@@ -8896,6 +8902,13 @@ async function onOrderFilesPicked(list) {
   d.addEventListener('drop', e => onOrderFilesPicked(e.dataTransfer.files));
 })();
 
+// Sipariş formunun sağ üst köşesindeki QR alanı: kayıttan önce yer tutucu,
+// "Onaya Gönder"den sonra vakanın QR'ı (çok kalemlide ilk kalem + kalem sayısı).
+function setOrderQrSlot(ids) {
+  const el = document.getElementById('of-qr-slot'); if (!el) return;
+  if (!ids || !ids.length || !window.qrcode) { el.innerHTML = '<div class="ph">QR<small>Onaya gönderince oluşur</small></div>'; return; }
+  el.innerHTML = `${qrSvgFor(caseQrUrl(ids[0]), 3)}<div class="no">İŞ #${Number(ids[0])}${ids.length > 1 ? ` +${ids.length - 1}` : ''}</div>`;
+}
 function caseQrUrl(id) { return new URL('GelenIslerPaneli.html', location.href).href.split('#')[0].split('?')[0] + '#job=' + Number(id); }
 function openCaseQrModal(ids) {
   ids = ids || _lastCreatedCaseIds;
@@ -9692,7 +9705,7 @@ const FDI_QUADRANTS = {
 };
 
 function renderOrderForm() {
-  try { renderOrderFiles(); } catch (e) {}
+  try { renderOrderFiles(); if (!_lastCreatedCaseIds.length) setOrderQrSlot(null); } catch (e) {}
   // Hekim select doldur
   const drSel = document.getElementById('of-doctor-sel');
   if (drSel) {
@@ -9891,7 +9904,8 @@ function clearOrderForm() {
   document.querySelectorAll('#of-tooth-chart .tooth-btn.selected').forEach(b => b.classList.remove('selected'));
   _refreshSelectedTeethDisplay();
   _importedDoctorSubId = null;
-  resetOrderFiles();
+  resetOrderFiles(); _lastCreatedCaseIds = []; setOrderQrSlot(null);
+  { const qb = document.getElementById('of-qr-btn'); if (qb) { qb.disabled = true; qb.style.opacity = '.45'; qb.style.cursor = 'not-allowed'; } }
   toast('Form temizlendi', 'info');
 }
 
@@ -10092,7 +10106,7 @@ function submitOrderForm() {
   const qrBtn = document.getElementById('of-qr-btn');
   if (qrBtn) { qrBtn.disabled = false; qrBtn.style.opacity = '1'; qrBtn.style.cursor = 'pointer'; qrBtn.title = 'Vakanın QR kartı'; }
   _ofFiles = []; _ofUploadKey = null; renderOrderFiles();
-  setTimeout(() => openCaseQrModal(createdIds), 300);
+  setOrderQrSlot(createdIds);
 
   toast(autoTech
     ? `⚡ ${lines.length > 1 ? lines.length + ' kalem' : 'İş'} onay beklemeden doğrudan ${autoTech.name}'e atandı — Devam Eden İşler'de görünüyor`
@@ -10121,7 +10135,7 @@ function newOrderForm() {
   _lastSubmittedOrderFormId = null;
   _lastSubmittedOrderGroupId = null;
   _importedDoctorSubId = null;
-  resetOrderFiles(); _lastCreatedCaseIds = [];
+  resetOrderFiles(); _lastCreatedCaseIds = []; setOrderQrSlot(null);
   { const qb = document.getElementById('of-qr-btn'); if (qb) { qb.disabled = true; qb.style.opacity = '.45'; qb.style.cursor = 'not-allowed'; } }
 
   // Yazdır kilitli, Onaya Gönder aktif
@@ -10218,8 +10232,9 @@ function printOrderForm(formId) {
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:Arial,sans-serif;color:#1C2B2D;padding:20px;font-size:12px}
-  .head{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:center;border-bottom:2px solid #1C2B2D;padding-bottom:14px;margin-bottom:14px}
+  .head{display:grid;grid-template-columns:240px 1fr 120px;gap:20px;align-items:center;border-bottom:2px solid #1C2B2D;padding-bottom:14px;margin-bottom:14px}
   .logo-wrap{text-align:center}
+  .qr{text-align:center} .qr svg{width:110px;height:110px;display:block;margin:0 auto} .qr div{font-size:10px;font-weight:800;margin-top:3px;letter-spacing:.4px}
   .logo{font-size:42px;font-weight:900;letter-spacing:2px;line-height:1}
   .name{font-size:12px;font-weight:700;margin-top:4px}
   .addr{font-size:9px;color:#5a6b7a;margin-top:4px;line-height:1.4}
@@ -10258,6 +10273,7 @@ function printOrderForm(formId) {
       </table>
       <div class="form-title">SİPARİŞ TAKİP FORMU</div>
     </div>
+    ${formId && window.qrcode ? `<div class="qr">${qrSvgFor(caseQrUrl(formId), 3)}<div>İŞ #${Number(formId)}</div></div>` : '<div></div>'}
   </div>
 
   <div class="row row-2">
@@ -14553,6 +14569,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.8.1", "d": "13.12.2026", "t": "QR sipariş formunun üzerinde", "items": ["Vakanın QR kodu artık Sipariş Takip Formu'nun sağ üst köşesinde: kayıttan önce yer tutucu, \"Onaya Gönder\"den sonra QR ve iş numarası. Ayrı pencere açılmıyor.", "Yazdırılan sipariş formunda da aynı QR yer alır (geçmiş formlar yeniden yazdırılırken de).", "\"🏷️ QR kart\" düğmesi kutu etiketini doğrudan yazdırır."]},
   {"v": "2.8.0", "d": "13.12.2026", "t": "Vaka QR kodu, taramalar ve 3D görüntüleyici", "items": ["Sipariş Formu'na \"📎 Tarama dosyaları\" bölümü: hekimden gelen taramalar (STL, PLY, OBJ, fotoğraf, PDF, ZIP…) sürükle-bırak ya da seçerek yüklenir; \"Onaya Gönder\"de vakaya eklenir. Hekim Portalı'ndan aktarılan dosyalar da aynı listede \"Hekimden\" etiketiyle görünür. Yükleme bitmeden gönderilemez.", "Her vakaya özel QR: sipariş kaydedildiği anda QR penceresi açılır, kart tek tuşla yazdırılır; üstteki \"🏷️ QR kart\" düğmesiyle sonradan da açılır.", "Devam Eden ve Tamamlanan İşler'de her satırda \"🏷️\" QR kartı düğmesi.", "Dosya yöneticisinde \"🦷 3D\": STL/PLY/OBJ taramalar tarayıcıda döndürülüp yakınlaştırılarak görüntülenir (renkli PLY desteklenir; alt ve üst çene birlikte açılır)."]},
   {"v": "2.7.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "Hekim portal daveti ve WhatsApp numarası", "items": ["Hekimler → \"📲 Portal daveti\": QR kodlu giriş kartı yazdırma, WhatsApp ile davet gönderme ve metni kopyalama. Şifre güvenlik için mesaja eklenmez.", "Hekimler listesinde \"🖨️ Portal kartları\": tüm hekimlerin QR'lı giriş kartları tek seferde yazdırılır.", "Ayarlar → \"📱 Laboratuvar WhatsApp numarası\": girildiğinde Hekim Portalı'nda WhatsApp düğmesi görünür."]},
