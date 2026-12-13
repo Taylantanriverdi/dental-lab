@@ -598,12 +598,13 @@ body{background:var(--bg)}
     <div class="dots" id="lock-dots">
       <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
     </div>
-    <div id="lock-secure" style="display:none;margin-bottom:10px">
-      <input type="password" id="lock-password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Personel şifresi"
-        style="width:100%;padding:13px 15px;border-radius:11px;border:1.5px solid var(--border);background:#fff;color:var(--text);font-size:16px;font-family:inherit;margin-bottom:10px"
-        onkeydown="if(event.key==='Enter')staffSecureLogin()">
-      <button id="lock-login-btn" class="num-btn" style="width:100%;height:auto;padding:13px;font-size:15px" onclick="staffSecureLogin()">Giriş Yap</button>
-    </div>
+    <form id="lock-secure" style="display:none;margin-bottom:10px" onsubmit="event.preventDefault();staffSecureLogin()" autocomplete="on">
+      <input type="text" name="username" autocomplete="username" value="personel" readonly hidden>
+      <input type="password" id="lock-password" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Personel şifresi"
+        style="width:100%;padding:13px 15px;border-radius:11px;border:1.5px solid var(--border);background:#fff;color:var(--text);font-size:16px;font-family:inherit;margin-bottom:10px">
+      <label class="remember-row" style="display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;font-size:14px;cursor:pointer;user-select:none;color:var(--text-soft,#5b6b6e);white-space:nowrap;width:100%"><input type="checkbox" id="remember-me" checked style="width:18px;height:18px;accent-color:#0E6B6B;margin:0;flex:none"><span style="flex:none">Beni hatırla</span></label>
+      <button type="submit" id="lock-login-btn" class="num-btn" style="width:100%;height:auto;padding:13px;font-size:15px">Giriş Yap</button>
+    </form>
     <div id="lock-msg"></div>
     <div class="numpad">
       <button class="num-btn" onclick="numPress('1')">1</button>
@@ -882,6 +883,19 @@ const dbRoot = 'db/' + WORKSPACE;
 const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
 const STAFF_EMAIL = `personel.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`;
 function authPw(pw) { return String(pw) + '#DgC'; }
+// "Beni hatırla": işaretliyse oturum bu cihazda kalıcıdır (pencere kapansa da
+// şifre sormaz); işaretsizse pencere kapanınca oturum biter. Şifre saklanmaz;
+// tarayıcı isterse kendi şifre yöneticisine kaydeder.
+const REMEMBER_KEY = 'dg_remember_gip';
+function rememberPref() { try { return localStorage.getItem(REMEMBER_KEY) !== '0'; } catch (e) { return true; } }
+function initRememberBox() { const b = document.getElementById('remember-me'); if (b) b.checked = rememberPref(); }
+async function applyRemember() {
+  const b = document.getElementById('remember-me'); const on = b ? b.checked : true;
+  try { localStorage.setItem(REMEMBER_KEY, on ? '1' : '0'); } catch (e) {}
+  try { await fbAuth.setPersistence(on ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', initRememberBox);
+
 // Giriş şifresi adayları: yazıldığı gibi, baştaki/sondaki boşluksuz ve
 // telefonun otomatik büyük harf yaptığı ilk harf küçültülmüş hâli.
 function loginPwCandidates(p) {
@@ -951,6 +965,7 @@ async function staffSecureLogin() {
   btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
   document.getElementById('lock-msg').innerText = '';
   try {
+    await applyRemember();
     const r = await signInWithCandidates(STAFF_EMAIL, pw);
     inp.value = '';
     // Aynı hesap zaten hatırlanıyorsa Firebase yeni olay göndermez — doğrudan doğrula
@@ -4161,6 +4176,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.10.0", "d": "13.12.2026", "t": "Beni hatırla", "items": ["Giriş ekranında \"Beni hatırla\" (varsayılan açık): işaretliyse bu cihaz şifre sormadan açılır; işaretsizse pencere kapanınca oturum biter", "Tarayıcı artık şifreyi kendi şifre yöneticisine kaydetmeyi teklif eder; Enter ile giriş yapılır"]},
   {"v": "2.9.2", "d": "13.12.2026", "t": "Doğru şifreyle girilememe hatası düzeltildi", "items": ["Daha önce giriş yapılmış cihazlarda doğru şifre girildiğinde panelin açılmaması düzeltildi", "Hatırlanan oturum varsa panel şifre sormadan açılır", "Şifre doğru olup yetki ya da veritabanı kuralı eksikse ne yapılacağı ekranda yazar"]},
   {"v": "2.9.1", "d": "13.12.2026", "t": "Giriş düzeltmesi", "items": ["Şifrenin başında/sonunda boşluk ya da telefonun otomatik büyük harf yaptığı ilk harf girişi artık engellemiyor", "Hatalı şifrede, doğru şifrenin nerede yazdığı gösteriliyor (Yönetim Sistemi → Ayarlar → Güvenlik)"]},
   {"v": "2.9.0", "d": "13.12.2026", "t": "Laboratuvar bildirimleri", "items": ["Üstteki \"🔔 Bildirimleri aç\" ile bu cihaza yeni sipariş, yeniden yapım talebi ve teknisyenin yüklediği tasarım bildirilir", "Tasarım bildirimine dokununca ilgili iş açılır", "Her sabah 08:30'da günün özeti gelir"]},
