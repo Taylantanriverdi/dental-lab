@@ -76,6 +76,7 @@ Firebase'de çalışan küçük sunucu fonksiyonları (`functions/` klasörü) u
 - **Laboratuvara (yönetici ve personel cihazları):** 📨 yeni sipariş, 🔁 yeniden yapım talebi, 🎨 teknisyen tasarım yükledi.
 - **Teknisyene:** 🆕 yeni iş atandı, ✏️ revizyon istendi (not ile).
 - **Sabah özeti:** her gün **08:30**'da (İstanbul saati) laboratuvar cihazlarına: bugün teslim, geciken, teslime hazır, onay bekleyen tasarım ve iş, işlenmemiş sipariş, atanmamış iş sayıları. Hepsi sıfırsa bildirim gönderilmez.
+- **Bağlantıdan indirme:** hekimin gönderdiği WeTransfer / Google Drive / Dropbox bağlantısında **"⬇ Yazılıma al"**a basınca dosya sunucuda indirilir ve vakanın dosyalarına eklenir (en fazla 2 GB). OneDrive bağlantıları ve Drive klasörleri otomatik indirilemez; bunlar yeni sekmede açılır.
 - **Gece yedeği:** her gece **03:00**'te tüm laboratuvar verisinin yedeği Firebase depolamaya alınır, **30 gün** saklanır, eskiler kendiliğinden silinir.
 
 Bir kez kurulur, yaklaşık 15 dakika.
@@ -93,7 +94,7 @@ npx firebase-tools login --no-localhost
 npx firebase-tools deploy --only functions --project primer-dental
 ```
 
-`login` adımı bir bağlantı verir: açın, aynı Google hesabıyla izin verin, çıkan kodu pencereye yapıştırın. `deploy` bazı Google servislerini (ör. **Cloud Scheduler**, zamanlanmış görevler için) açmak için onay isteyebilir: **Y** deyin. 3–5 dakika sürer; sonunda 5 fonksiyon listelenir: `hekimIsAsamasi`, `hekimTalepAlindi`, `bekleyenIsAtama`, `sabahOzeti`, `geceYedegi`.
+`login` adımı bir bağlantı verir: açın, aynı Google hesabıyla izin verin, çıkan kodu pencereye yapıştırın. `deploy` bazı Google servislerini (ör. **Cloud Scheduler**, zamanlanmış görevler için) açmak için onay isteyebilir: **Y** deyin. 3–5 dakika sürer; sonunda 6 fonksiyon listelenir: `hekimIsAsamasi`, `hekimTalepAlindi`, `bekleyenIsAtama`, `sabahOzeti`, `geceYedegi`, `baglantiIndir`.
 
 **Daha önce kurduysanız** (güncelleme): Cloud Shell'de tek satır:
 

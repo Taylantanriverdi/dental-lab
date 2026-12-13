@@ -3892,7 +3892,10 @@ async function saveHistDetailEdits() {
   const notesEl = document.getElementById('hd-edit-notes');
   const patient = patientEl ? patientEl.value.trim().toLocaleUpperCase('tr-TR') : s.patient;
   const notes = notesEl ? notesEl.value.trim() : s.notes;
-  const files = _histDetailPendingFiles || (Array.isArray(s.files) ? s.files : []);
+  // Kurallar hekimin dosya kaydında yalnız ad/bağlantı/boyut kabul eder; laboratuvarın
+  // eklediği ek alanlar (ör. bağlantıdan indirilen dosyanın kaynağı) burada atılır.
+  const files = (_histDetailPendingFiles || (Array.isArray(s.files) ? s.files : [])).filter(f => f && f.url)
+    .map(f => typeof f.size === 'number' ? { name: String(f.name || 'dosya'), url: f.url, size: f.size } : { name: String(f.name || 'dosya'), url: f.url });
 
   if (!patient) { toast('Hasta adı boş olamaz.', 'error'); return; }
   if (!files.length) { toast('En az bir dosya kalmalı.', 'error'); return; }
@@ -3964,6 +3967,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.9.1", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["Laboratuvarın bağlantıdan indirdiği dosya eklenmiş taleplerde düzenleme kaydı sorunsuz çalışır"]},
   {"v": "2.9.0", "d": "13.12.2026", "t": "WeTransfer / Drive bağlantısı", "items": ["Sipariş formunda taramaları yüklemek yerine WeTransfer, Google Drive, Dropbox, OneDrive bağlantısı yapıştırılabilir", "Bağlantı e-postadan kopyalanan metnin içinden otomatik ayıklanır; yapıştırınca kendiliğinden eklenir", "Yalnız bağlantı ile de sipariş gönderilebilir"]},
   {"v": "2.8.0", "d": "13.12.2026", "t": "Beni hatırla", "items": ["Giriş ekranında \"Beni hatırla\" (varsayılan açık): işaretliyse bu cihaz şifre sormadan açılır; işaretsizse pencere kapanınca oturum biter", "Tarayıcı artık şifreyi kendi şifre yöneticisine kaydetmeyi teklif eder; Enter ile giriş yapılır"]},
   {"v": "2.7.1", "d": "13.12.2026", "t": "Giriş düzeltmesi", "items": ["Şifredeki fazladan boşluk ve telefonun otomatik büyük harfi girişi artık engellemiyor"]},

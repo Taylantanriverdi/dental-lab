@@ -10,6 +10,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-functions-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -5769,7 +5770,7 @@ function renderFileManager() {
     listEl.innerHTML = files.map((f,i) => `
       <div class="fm-file-row">
         <span class="fm-file-icon">📄</span>
-        <a class="fm-file-name" href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>
+        ${isExtLink(f) ? linkChipHtml(f, files, (_findJobOrPending(_fmJobId) || {}).collection || 'jobs', _fmJobId, 'fm-file-name', 'border:0;background:none;text-align:left;font:inherit;padding:0') : `<a class="fm-file-name" href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${escHtml(f.name||'dosya')} — indirmek için tıklayın">${escHtml(f.name||'dosya')}</a>`}
         ${f.url && Viewer3D.isViewable(f.name) ? `<button class="fm-3d" onclick="openFm3D(${i})">🦷 3D</button>` : ''}
         <button class="fm-file-del" onclick="deleteJobFile(${_fmJobId}, '${_fmFileType}', ${i})">🗑️ Sil</button>
       </div>`).join('');
@@ -9052,7 +9053,7 @@ function renderOrderFiles() {
       ${f.uploading ? `<span class="bar" aria-label="Yükleniyor %${f.progress || 0}"><i style="width:${f.progress || 0}%"></i></span>` : ''}
       ${f.error ? `<span class="st" style="color:var(--danger)">yüklenemedi</span>${f.file ? `<button type="button" class="fm-3d" onclick="retryOrderFile(${k})">↻ Tekrar dene</button>` : ''}<button type="button" class="fm-3d" style="border-color:#C8963E;color:#8a5a12" onclick="showStorageHelp()">Neden?</button>` : `<span class="st">${f.size ? (f.size / 1048576).toFixed(1) + ' MB' : ''}</span>`}
       ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" class="fm-3d" onclick="Viewer3D.open(_ofSourceFiles().concat(_ofFiles), 'Sipariş formu')">3D</button>` : ''}
-      ${isExtLink(f) ? `<a class="fm-3d" href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="text-decoration:none">Aç ↗</a>` : ''}
+      ${isExtLink(f) ? (src && _importedDoctorSubId ? linkChipHtml(f, _ofSourceFiles(), 'doctorSubmissions', _importedDoctorSubId, 'fm-3d', '') : '') + `<a class="fm-3d" href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="text-decoration:none">Aç ↗</a>` : ''}
       ${src ? '' : `<button type="button" class="fm-file-del" onclick="removeOrderFile(${k})" aria-label="${escHtml(f.name || '')} kaldır">✕</button>`}</div>`;
   }).join('');
 }
@@ -10908,7 +10909,7 @@ function renderDoctorSubmissions() {
     const teethStr = teeth.length ? `${jawLabel}: ${teeth.join(', ')}` : jawLabel;
     const files = Array.isArray(s.files) ? s.files : [];
     const filesHtml = files.length
-      ? files.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="badge-spec" style="text-decoration:none;display:inline-block;margin:2px 3px 0 0" title="${escHtml(f.name)}">${isExtLink(f) ? '' : '📎 '}${escHtml((f.name||'dosya').length>14 ? f.name.slice(0,14)+'…' : f.name)}</a>`).join('')
+      ? files.map(f => isExtLink(f) ? linkChipHtml(f, files, 'doctorSubmissions', s.id, 'badge-spec', 'display:inline-block;margin:2px 3px 0 0;border:0;font:inherit;font-size:inherit') : `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="badge-spec" style="text-decoration:none;display:inline-block;margin:2px 3px 0 0" title="${escHtml(f.name)}">${isExtLink(f) ? '' : '📎 '}${escHtml((f.name||'dosya').length>14 ? f.name.slice(0,14)+'…' : f.name)}</a>`).join('')
       : '<span style="color:var(--text-soft);font-size:11px">—</span>';
     const jobTypeList = Array.isArray(s.jobTypes) && s.jobTypes.length
       ? s.jobTypes
@@ -14903,6 +14904,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.13.0", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["3D önizleme ZIP dosyalarını da açar: içindeki STL/PLY/OBJ'ler (alt klasörler ve iç içe ZIP dahil) çene/kapanış olarak tanınıp birlikte gösterilir", "Hekimin WeTransfer/Drive/Dropbox bağlantısında \"⬇ Yazılıma al\": dosya sunucuda indirilip vakanın dosyalarına eklenir, bağlantı \"✓ indirildi\" olur (sunucu fonksiyonunun güncellenmesi gerekir)"]},
   {"v": "2.12.0", "d": "13.12.2026", "t": "exocad tarzı 3D önizleme ve hekim bağlantıları", "items": ["3D önizleme exocad'deki gibi: vakanın üst çene, alt çene, kapanış ve tasarım dosyaları tek ekranda, birbirine hizalı açılır", "Parçalar dosya adından tanınır (UpperJaw/LowerJaw/Bite/Preparation/Antagonist, üst/alt çene) ve farklı renklerle gösterilir; kapanış yarı saydam", "Görünüm düğmeleri: Ön, Sağ, Sol, Üst çene okluzal, Alt çene okluzal (okluzal görünümde karşı çene gizlenir)", "Her parça tek dokunuşla gizlenir/gösterilir, ◐ ile saydam yapılır; ön taraf ve yukarı yön otomatik bulunur", "Daha iyi derinlik için koyu arka plan ve yönlü ışık", "Hekimin gönderdiği WeTransfer/Drive bağlantıları dosya listesinde \"🔗\" ile görünür, \"Aç ↗\" ile açılır", "\"Tümünü İndir\" bağlantıları atlar ve bunu bildirir"]},
   {"v": "2.11.0", "d": "13.12.2026", "t": "Çoklu materyal seçimi", "items": ["Sipariş formunda materyal artık birden fazla seçilebilir (örn. Zirconia + Seramik Kompozit)", "Yeni materyal seçeneği: SERAMİK KOMPOZİT", "Yazdırılan formda seçilen tüm materyaller işaretli çıkar"]},
   {"v": "2.10.2", "d": "13.12.2026", "t": "Personel hesabını onar", "items": ["Ayarlar → Güvenlik: \"🛠 Personel hesabını onar\" düğmesi; personel girişinin şifresini ve yetkisini yeniden ayarlar"]},
@@ -15058,9 +15060,60 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 // ═══════════════════════════════════════════════════════
 const Viewer3D = (() => {
   const EXT_RE = /\.(stl|ply|obj)$/i;
+  const VIEW_RE = /\.(stl|ply|obj|zip)$/i;
   let gl = null, canvas = null, prog = null, meshes = [], cam = null, raf = 0, ui = null, _abort = null;
 
-  const isViewable = name => EXT_RE.test(String(name || ''));
+  const isViewable = name => VIEW_RE.test(String(name || ''));
+  // ── ZIP: içindeki STL/PLY/OBJ dosyaları çıkarılır (tarayıcının kendi açıcısıyla) ──
+  async function unzipModels(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    let e = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error('ZIP dosyası okunamadı (bozuk ya da ZIP değil)');
+    let n = dv.getUint16(e + 10, true), cd = dv.getUint32(e + 16, true);
+    if ((cd === 0xFFFFFFFF || n === 0xFFFF) && e >= 20 && dv.getUint32(e - 20, true) === 0x07064b50) {
+      const z = Number(dv.getBigUint64(e - 12, true));
+      if (dv.getUint32(z, true) === 0x06064b50) { n = Number(dv.getBigUint64(z + 32, true)); cd = Number(dv.getBigUint64(z + 48, true)); }
+    }
+    const out = []; let p = cd, skippedEnc = 0;
+    const dec = new TextDecoder('utf-8');
+    for (let i = 0; i < n && p + 46 <= buf.byteLength; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true);
+      let csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true), loff = dv.getUint32(p + 42, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+      // ZIP64 ek alanı
+      let x = p + 46 + nl; const xe = x + xl;
+      while (x + 4 <= xe) {
+        const id = dv.getUint16(x, true), sz = dv.getUint16(x + 2, true); let q = x + 4;
+        if (id === 1) {
+          if (usize === 0xFFFFFFFF) { usize = Number(dv.getBigUint64(q, true)); q += 8; }
+          if (csize === 0xFFFFFFFF) { csize = Number(dv.getBigUint64(q, true)); q += 8; }
+          if (loff === 0xFFFFFFFF) { loff = Number(dv.getBigUint64(q, true)); q += 8; }
+        }
+        x += 4 + sz;
+      }
+      p += 46 + nl + xl + cl;
+      if (name.endsWith('/') || /(^|\/)__MACOSX\//.test(name) || /(^|\/)\._/.test(name)) continue;
+      const isModel = EXT_RE.test(name), isZip = /\.zip$/i.test(name);
+      if (!isModel && !isZip) continue;
+      if (flags & 1) { skippedEnc++; continue; }
+      const start = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true);
+      const data = u8.subarray(start, start + csize);
+      let bytes;
+      if (method === 0) bytes = data.slice();
+      else if (method === 8) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('Bu tarayıcı ZIP açamıyor — Chrome/Edge/Safari güncel sürümünü kullanın');
+        bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      } else continue;
+      if (isZip) { try { (await unzipModels(bytes.buffer)).forEach(z => out.push({ name: name + '/' + z.name, buf: z.buf })); } catch (er) {} continue; }
+      out.push({ name, buf: bytes.buffer });
+    }
+    if (!out.length) throw new Error(skippedEnc ? 'ZIP şifreli — 3D önizleme yapılamıyor' : 'ZIP içinde 3D dosyası (STL/PLY/OBJ) yok');
+    return out;
+  }
+
 
   // ── Ayrıştırıcılar → { pos: Float32Array (xyz/üçgen köşesi), col: Float32Array|null } ──
   function parseSTL(buf) {
@@ -15490,13 +15543,20 @@ const Viewer3D = (() => {
       try {
         const buf = await fetchWithProgress(f.url, p => setMsg(`${f.name} indiriliyor… %${Math.round(p * 100)}${files.length > 1 ? `  (${i + 1}/${files.length})` : ''}`), _abort.signal);
         if (!ui) return;
-        setMsg(`${f.name} hazırlanıyor…`);
+        let parts;
+        if (/\.zip$/i.test(f.name)) {
+          setMsg(`${f.name} açılıyor…`);
+          parts = (await unzipModels(buf)).map(z => ({ name: z.name.split('/').pop(), path: z.name, buf: z.buf, kind: f.kind, zip: f.name }));
+        } else parts = [{ name: f.name, path: f.name, buf, kind: f.kind }];
+        for (const part of parts) {
+        if (!ui) return;
+        setMsg(`${part.name} hazırlanıyor…`);
         await new Promise(r => setTimeout(r, 0));
-        const data = parse(f.name, buf);
-        const role = roleOf(f);
+        const data = parse(part.name, part.buf);
+        const role = roleOf({ name: part.path, kind: part.kind });
         const tint = role === 'other' ? OTHER_TINTS[meshes.filter(m => m.role === 'other').length % OTHER_TINTS.length] : ROLES[role].tint;
         const m = upload(data, tint);
-        m.name = f.name; m.role = role; m.alpha = ROLES[role].alpha || 1;
+        m.name = part.name; m.zip = part.zip || ''; m.role = role; m.alpha = ROLES[role].alpha || 1;
         let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], cs = [0, 0, 0];
         const P = data.pos, N = P.length / 3;
         for (let k = 0; k < P.length; k += 3) for (let a = 0; a < 3; a++) { const v = P[k + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; cs[a] += v; }
@@ -15505,6 +15565,7 @@ const Viewer3D = (() => {
         for (let v = 0; v < N; v += stride) smp.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
         m.sample = smp;
         meshes.push(m);
+        }
       } catch (e) {
         if (e.name === 'AbortError') return;
         errors.push(`${f.name}: ${/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'indirilemedi (internet bağlantısı ya da sunucu izin ayarı — kılavuzdaki CORS adımı)' : e.message}`);
@@ -15532,7 +15593,7 @@ const Viewer3D = (() => {
       lab.innerHTML = '<b></b><small></small>';
       lab.querySelector('b').textContent = m.role === 'other' || sameRole(m.role) ? (m.role === 'other' ? m.name : `${r.label} · ${m.name}`) : r.label;
       lab.querySelector('small').textContent = m.role === 'other' ? `${m.tris.toLocaleString('tr-TR')} üçgen` : `${m.name}`;
-      lab.title = `${m.name} · ${m.tris.toLocaleString('tr-TR')} üçgen`;
+      lab.title = `${m.zip ? m.zip + ' › ' : ''}${m.name} · ${m.tris.toLocaleString('tr-TR')} üçgen`;
       const toggle = () => { m.visible = !m.visible; syncChips(); draw(); };
       b.onclick = e => { if (e.target.closest('.v3d-tr')) return; toggle(); };
       b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
@@ -15551,7 +15612,7 @@ const Viewer3D = (() => {
     window.removeEventListener('resize', draw);
   }
 
-  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
+  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _unzip: unzipModels, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
 })();
 // 3D önizleme: vakanın tüm taramaları ve tasarımları birlikte (exocad gibi hizalı) açılır
 // Hekimin yapıştırdığı WeTransfer/Drive vb. bağlantılar dosya listesinde "🔗 …" adıyla durur
@@ -15560,6 +15621,47 @@ function openExtLinksFirst(files) {
   const links = (files || []).filter(isExtLink);
   if (links.length) toast(`🔗 ${links.length} bağlantı zip'e eklenemez — dosya listesinden "Aç ↗" ile indirin`, 'info');
   return (files || []).filter(f => !isExtLink(f));
+}
+// ── Hekimin paylaşım bağlantısı (WeTransfer/Drive/Dropbox): tıklayınca dosya sunucuda
+//    indirilir ve vakanın dosyalarına eklenir (sunucu fonksiyonu: baglantiIndir) ──
+function linkFetched(files, url) { return (files || []).find(x => x && x.fromLink === url) || null; }
+function linkChipHtml(f, files, coll, id, cls, style) {
+  const done = linkFetched(files, f.url);
+  const label = escHtml(String(f.name || '🔗 Bağlantı'));
+  if (done) return `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="${cls}" style="${style || ''}" title="Bağlantıdaki dosya indirildi: ${escHtml(done.name || '')} — bağlantıyı açmak için tıklayın">${label} <b style="color:#2E7D5B">✓ indirildi</b></a>`;
+  return `<button type="button" class="${cls}" style="cursor:pointer;${style || ''}" title="Bağlantıdaki dosyayı indirip bu vakaya ekle"
+    onclick="event.stopPropagation();fetchLinkToCase('${coll}', ${Number(id)}, ${escHtml(JSON.stringify(String(f.url)))}, this)">${label} <b style="color:#0E6B6B">⬇ Yazılıma al</b></button>`;
+}
+const _linkBusy = new Set();
+async function fetchLinkToCase(coll, id, url, btn) {
+  const key = coll + '/' + id + '/' + url;
+  if (_linkBusy.has(key)) return;
+  _linkBusy.add(key);
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '⏳ İndiriliyor… (büyük dosyada birkaç dakika)'; }
+  toast('⬇ Bağlantıdaki dosya indiriliyor, vakaya eklenecek…', 'info');
+  try {
+    const fn = fbApp.functions('europe-west1').httpsCallable('baglantiIndir', { timeout: 560000 });
+    const r = await fn({ ws: linkWs(), coll, id: String(id), url });
+    const f = r && r.data && r.data.file;
+    toast(r.data && r.data.already ? 'Bu bağlantı zaten indirilmiş' : `✅ ${f ? f.name : 'Dosya'} vakaya eklendi`, 'success');
+    try { refreshAfterLinkFetch(coll, id); } catch (e) {}
+  } catch (e) {
+    const code = String(e && e.code || ''), raw = String(e && e.message || '');
+    const notDeployed = /internal$/.test(code) && /^internal$/i.test(raw) || /not-found$/.test(code) && /^not.?found$/i.test(raw);
+    const msg = notDeployed ? 'Sunucu fonksiyonu kurulu değil ya da güncel değil (FIREBASE-KURALLARI.md → Adım 6.3 güncelleme komutu)' : (raw || 'İndirme başarısız');
+    toast('⚠️ ' + msg + ' — bağlantı yeni sekmede açıldı, dosyayı oradan indirip yükleyebilirsiniz', 'error');
+    try { window.open(url, '_blank', 'noopener'); } catch (x) {}
+    if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+  } finally { _linkBusy.delete(key); }
+}
+function linkWs() { return _workspace || 'digicad'; }
+function refreshAfterLinkFetch(coll, id) {
+  setTimeout(() => {
+    try { if (_fmJobId != null && isModalOpen('file-manager-modal')) renderFileManager(); } catch (e) {}
+    try { if (typeof renderOrderFiles === 'function') renderOrderFiles(); } catch (e) {}
+    try { if (typeof renderDoctorSubmissions === 'function') renderDoctorSubmissions(); } catch (e) {}
+  }, 800);
 }
 function v3dJobFiles(j) {
   return (j.files || []).concat((j.designFiles || []).map(f => Object.assign({}, f, { kind: 'design' })));
