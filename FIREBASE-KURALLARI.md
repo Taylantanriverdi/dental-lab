@@ -68,6 +68,35 @@ Bu ayar yalnızca sizin sitenizin (taylantanriverdi.github.io) dosyaları **okum
 
 Belirti: bu adım yapılmamışsa 3D görüntüleyici "indirilemedi (… CORS adımı)" der; dosyaya tek tek tıklayıp indirmek ise yine çalışır.
 
+## Adım 6: Hekime otomatik telefon bildirimi (iş aşaması değişince)
+
+İşin aşaması değişince (tasarım → üretim → son kontrol → tamamlandı → teslim) ve hekimin siparişi işleme alınınca, hekimin telefonuna — uygulama kapalıyken de — bildirim gider. Bildirimi Firebase'de çalışan küçük bir sunucu fonksiyonu gönderir (`functions/` klasörü). Bir kez kurulur, yaklaşık 15 dakika.
+
+**6.1 — Blaze planı.** Sunucu fonksiyonları yalnız Blaze (kullandıkça öde) planında çalışır. Firebase Console → sol alttaki **Spark** → **Upgrade** → **Blaze**. Kart tanımlanır; bu kullanım (ayda birkaç bin bildirim) Google'ın ücretsiz kotasının içinde kalır. İçiniz rahat olsun diye kurulumda **bütçe uyarısı**nı 1 $ olarak ayarlayın.
+
+**6.2 — Bildirim anahtarı (VAPID).** Firebase Console → ⚙️ **Proje ayarları** → **Cloud Messaging** sekmesi → aşağıda **Web yapılandırması → Web Push sertifikaları** → **Generate key pair**. Çıkan uzun anahtarı kopyalayın → Yönetim Sistemi → **Ayarlar → 🔔 Hekim bildirimleri** → yapıştırın → **Kaydet**.
+
+**6.3 — Sunucu fonksiyonunu yükleyin.** https://console.cloud.google.com → üstten **primer-dental** → sağ üstte **>_ (Cloud Shell)**. Alttaki pencerede sırayla:
+
+```
+git clone https://github.com/taylantanriverdi/dental-lab.git
+cd dental-lab/functions && npm install && cd ..
+npx firebase-tools login --no-localhost
+npx firebase-tools deploy --only functions --project primer-dental
+```
+
+`login` adımı bir bağlantı verir: açın, aynı Google hesabıyla izin verin, çıkan kodu pencereye yapıştırın. `deploy` ilk seferde bazı Google servislerini açmak için onay isteyebilir — **Y** deyin. 3–5 dakika sürer; sonunda `hekimIsAsamasi` ve `hekimTalepAlindi` fonksiyonları listelenir.
+
+Güncelleme gelirse: Cloud Shell'de `cd dental-lab && git pull && npx firebase-tools deploy --only functions --project primer-dental`.
+
+**6.4 — Hekim tarafı.** Hekim, Hekim Portalı'nda üstte çıkan **"🔔 Bildirimleri aç"**a basıp izin verir.
+- Android: Chrome'da çalışır (portalı "Telefona ekle" ile kurmak önerilir).
+- iPhone (iOS 16.4 ve üstü): önce Safari'de **Paylaş → Ana Ekrana Ekle**, sonra portalı ana ekrandaki simgeden açıp "Bildirimleri aç".
+
+**6.5 — Deneme.** Gelen İşler Paneli'nde (ya da QR istasyonunda) o hekimin bir işini "Üretimde"ye alın → birkaç saniye içinde hekimin telefonuna "… üretime alındı" bildirimi gelir; dokununca portalda o iş açılır. Ayarlar → Hekim bildirimleri kartında kaç hekimin bildirimleri açtığı görünür.
+
+Bildirimde hasta adı ve iş türü yer alır; bildirim yalnızca o hekimin kendi cihazlarına gider. Cihaz adresleri `db/<çalışma alanı>/pushTokens` altında tutulur; her hekim yalnız kendi kaydını yazabilir, okuyabilen yalnız yöneticidir.
+
 ## Kurulumdan sonra kim neye erişebilir
 
 | Kim | Okuyabildiği | Yazabildiği |

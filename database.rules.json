@@ -12,6 +12,9 @@
       },
       "labWhatsApp": {
         ".validate": "newData.isString() && newData.val().matches(/^[0-9]{11,15}$/)"
+      },
+      "fcmVapidKey": {
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{40,200}$/)"
       }
     },
     "meta": {
@@ -326,6 +329,26 @@
                 "$other": {
                   ".validate": "!((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists())) && !((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
                 }
+              }
+            }
+          }
+        },
+        "pushTokens": {
+          "$drId": {
+            "$tk": {
+              ".write": "auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('roles/'+auth.uid+'/id').val() === $drId",
+              ".validate": "newData.hasChildren(['t','at'])",
+              "t": {
+                ".validate": "newData.isString() && newData.val().length > 20 && newData.val().length <= 4096"
+              },
+              "at": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "ua": {
+                ".validate": "newData.isString() && newData.val().length <= 300"
+              },
+              "$other": {
+                ".validate": "false"
               }
             }
           }

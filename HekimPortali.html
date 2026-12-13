@@ -22,6 +22,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
@@ -513,6 +514,13 @@ tr.bal-carry td{background:#fffbeb;font-style:italic}
 .chat-wa-btn.hidden{display:none}
 .inst-steps{margin:6px 0 0 18px;font-size:13.5px;line-height:1.8}
 .inst-steps b{color:var(--primary)}
+
+#push-banner{display:none}
+#push-banner:not(.hidden){display:flex;align-items:center;gap:8px;max-width:1100px;margin:10px auto 0;padding:10px 12px;border-radius:12px;background:#FBF4E8;color:var(--steel,#172A2E);font-size:12.5px;font-weight:600}
+#push-banner span{flex:1}
+#push-banner button{border:0;border-radius:9px;background:#C8963E;color:#fff;font:inherit;font-size:12px;font-weight:700;padding:7px 12px;cursor:pointer;flex-shrink:0}
+#push-banner .ib-x{background:transparent;color:var(--text-soft);padding:6px 8px}
+@media (max-width:640px){#push-banner:not(.hidden){margin:10px 12px 0}}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -620,6 +628,11 @@ body{background:var(--bg)}
   <span>📲 Portalı ana ekranınıza ekleyin, uygulama gibi açılsın.</span>
   <button type="button" onclick="promptInstallApp()">Ekle</button>
   <button type="button" class="ib-x" onclick="dismissInstallBanner()" aria-label="Kapat">✕</button>
+</div>
+<div id="push-banner" class="hidden" role="region" aria-label="Bildirimler">
+  <span id="push-banner-text">🔔 İşinizin durumu değişince telefonunuza bildirim gelsin.</span>
+  <button type="button" id="push-banner-btn" onclick="enablePush(false)">Bildirimleri aç</button>
+  <button type="button" class="ib-x" onclick="dismissPushBanner()" aria-label="Kapat">✕</button>
 </div>
 <div id="offline-bar" class="hidden">İnternet bağlantısı yok — gönderimleriniz bağlantı gelince iletilecek, sayfayı kapatmayın.</div>
 
@@ -1003,7 +1016,62 @@ const firebaseConfig = {
 // uygulamanın oturumu tarayıcıda ayrı saklanır.
 const fbApp = firebase.initializeApp(firebaseConfig, 'hekim');
 const rtdb = fbApp.database();
-const storage = fbApp.storage();
+// ── 📦 Depolama yedek yolu ──────────────────────────────────────────
+// Güvenli modda dosyalar u/<kullanıcı>/… altına yüklenir; bunun için
+// Firebase'de yeni depolama kurallarının yayınlanmış olması gerekir.
+// Yayınlanmadıysa yükleme "izin yok" ile düşer: bu durumda aynı dosya
+// otomatik olarak eski (kurulum öncesi) klasöre yüklenir. Kurallar
+// yayınlanınca birincil yol çalışır, yedek hiç devreye girmez.
+function installStorageFallback(st) {
+  if (!st || st.__fallbackInstalled) return st;
+  st.__fallbackInstalled = true;
+  const denied = e => !!e && (e.code === 'storage/unauthorized' || /does not have permission/i.test(e.message || ''));
+  const origRef = st.ref.bind(st);
+  st.ref = function (path) {
+    const r = origRef(path);
+    const m = typeof path === 'string' ? /^u\/[^/]+\/(.+)$/.exec(path) : null;
+    if (!m) return r;
+    const legacyPath = m[1];
+    const origPut = r.put.bind(r);
+    r.put = function (data, meta) { return new FallbackUploadTask(origPut, () => origRef(legacyPath).put(data, meta), data, meta); };
+    return r;
+  };
+  function FallbackUploadTask(primaryPut, fallbackPut, data, meta) {
+    const self = this;
+    self._ls = []; self.usedFallback = false;
+    self._p = new Promise((res, rej) => { self._res = res; self._rej = rej; });
+    self._p.catch(() => {});
+    const run = (startFn, canFallback) => {
+      const t = startFn(); self._task = t;
+      t.on('state_changed',
+        s => self._ls.forEach(l => l.next && l.next(s)),
+        err => {
+          if (canFallback && denied(err)) {
+            self.usedFallback = true;
+            try { console.warn('Depolama: yeni kurallar yayınlanmamış — dosya eski klasöre yükleniyor'); } catch (e) {}
+            run(fallbackPut, false);
+            return;
+          }
+          self._ls.forEach(l => l.error && l.error(err)); self._rej(err);
+        },
+        () => { self._ls.forEach(l => l.complete && l.complete()); self._res(t.snapshot); });
+    };
+    run(() => primaryPut(data, meta), true);
+  }
+  FallbackUploadTask.prototype.on = function (ev, next, error, complete) {
+    if (next && typeof next === 'object') { error = next.error; complete = next.complete; next = next.next; }
+    this._ls.push({ next, error, complete });
+    return () => {};
+  };
+  Object.defineProperty(FallbackUploadTask.prototype, 'snapshot', { get() { return this._task.snapshot; } });
+  FallbackUploadTask.prototype.then = function (a, b) { return this._p.then(a, b); };
+  FallbackUploadTask.prototype.catch = function (b) { return this._p.catch(b); };
+  FallbackUploadTask.prototype.cancel = function () { return this._task.cancel(); };
+  FallbackUploadTask.prototype.pause = function () { return this._task.pause(); };
+  FallbackUploadTask.prototype.resume = function () { return this._task.resume(); };
+  return st;
+}
+const storage = installStorageFallback(fbApp.storage());
 
 // Dosyalar her kullanıcının kendi klasörüne (u/<uid>/...) yüklenir; depolama
 // kuralları başkasının dosyasını silmeyi/listelemeyi engeller.
@@ -1472,6 +1540,7 @@ function showLoginScreen() {
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('header-session').classList.add('hidden');
   document.body.classList.remove('has-tabbar');
+  _pushActive = false; try { updatePushBanner(); } catch (e) {}
   // Çıkış yapıldığında/oturum sona erdiğinde diğer tüm ekranlar (İşlerim,
   // Gönderdiğim İşler, Başarı ekranı) da kapatılmalı — aksi halde bir
   // sonraki kullanıcı (ya da yeniden giriş yapan aynı hekim) giriş formunun
@@ -1610,6 +1679,7 @@ function enterSession(dr) {
   document.getElementById('header-session').classList.remove('hidden');
   document.body.classList.add('has-tabbar');
   updateInstallButtons();
+  _pushActive = false; setTimeout(() => { updatePushBanner(); enablePush(true); }, 800);
   document.getElementById('session-doctor-name').textContent = currentDoctor.name;
   setActiveNav('h-newjob-btn');
   document.getElementById('login-username').value = '';
@@ -2752,6 +2822,58 @@ window.addEventListener('hashchange', () => {
 });
 updateInstallButtons();
 
+// ═══════════════════════════════════════════════════════
+//  🔔 ANLIK BİLDİRİMLER (Firebase Cloud Messaging)
+//  Hekim bir kez "Bildirimleri aç"a basar; bu cihazın bildirim adresi
+//  db/<ws>/pushTokens/<hekim>/<anahtar> altına kaydedilir. İşin aşaması
+//  değişince sunucu fonksiyonu (functions/index.js) bu adrese bildirim
+//  gönderir — uygulama kapalıyken de gelir. Laboratuvar, Yönetim
+//  Sistemi → Ayarlar → "Hekim bildirimleri"nden anahtarı (VAPID) girene
+//  kadar bant görünmez. iPhone'da bildirim için portal ana ekrana eklenmelidir.
+// ═══════════════════════════════════════════════════════
+let _fcmVapid = '', _pushActive = false, _pushBusy = false;
+function _pushSupported() {
+  try { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!(firebase.messaging && (!firebase.messaging.isSupported || firebase.messaging.isSupported())); } catch (e) { return false; }
+}
+function _tokenKey(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'k' + h.toString(16) + t.length.toString(36); }
+function updatePushBanner() {
+  const bn = document.getElementById('push-banner'); if (!bn) return;
+  let dismissed = false; try { dismissed = localStorage.getItem('hp_push_dismissed') === '1'; } catch (e) {}
+  const denied = 'Notification' in window && Notification.permission === 'denied';
+  const needInstall = _isIOS() && !_isStandalone();
+  const show = !!currentDoctor && !!_fcmVapid && !_pushActive && !dismissed && !denied && (_pushSupported() || needInstall);
+  bn.classList.toggle('hidden', !show);
+  if (show) {
+    document.getElementById('push-banner-text').textContent = needInstall
+      ? '🔔 iPhone\'da bildirim almak için portalı önce ana ekranınıza ekleyin, sonra oradan açın.'
+      : '🔔 İşinizin durumu değişince telefonunuza bildirim gelsin.';
+    document.getElementById('push-banner-btn').textContent = needInstall ? 'Ana ekrana ekle' : 'Bildirimleri aç';
+  }
+}
+function dismissPushBanner() { try { localStorage.setItem('hp_push_dismissed', '1'); } catch (e) {} updatePushBanner(); }
+async function enablePush(silent) {
+  if (!currentDoctor || _pushBusy) return;
+  if (!_fcmVapid) { if (!silent) toast('Laboratuvar bildirim kurulumunu henüz tamamlamadı', 'info'); return; }
+  if (_isIOS() && !_isStandalone()) { if (!silent) promptInstallApp(); return; }
+  if (!_pushSupported()) { if (!silent) toast('Bu tarayıcı anlık bildirimi desteklemiyor (Android\'de Chrome kullanın)', 'error'); return; }
+  let perm = Notification.permission;
+  if (perm === 'default') { if (silent) return; perm = await Notification.requestPermission(); }
+  if (perm !== 'granted') { if (!silent) toast('Bildirim izni verilmedi — tarayıcı ayarlarından bu siteye izin verebilirsiniz', 'error'); updatePushBanner(); return; }
+  _pushBusy = true;
+  try {
+    const reg = _swRegistration || await navigator.serviceWorker.register('./sw.js');
+    await navigator.serviceWorker.ready;
+    const token = await fbApp.messaging().getToken({ vapidKey: _fcmVapid, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('bildirim adresi alınamadı');
+    await rtdb.ref(`${dbRoot}/pushTokens/${String(currentDoctor.id)}/${_tokenKey(token)}`).set({ t: token, at: new Date().toISOString(), ua: navigator.userAgent.slice(0, 300) });
+    _pushActive = true;
+    if (!silent) toast('🔔 Bildirimler açıldı — işinizin durumu değişince haber vereceğiz', 'success');
+  } catch (e) {
+    if (!silent) toast('Bildirimler açılamadı: ' + e.message, 'error');
+  } finally { _pushBusy = false; updatePushBanner(); }
+}
+try { rtdb.ref('public/fcmVapidKey').on('value', s => { const v = s.val(); _fcmVapid = typeof v === 'string' ? v : ''; updatePushBanner(); if (_fcmVapid && currentDoctor) enablePush(true); }, () => {}); } catch (e) {}
+
 function renderMyJobsList() {
   const el = document.getElementById('myjobs-list-container');
   if (!el || !currentDoctor) return;
@@ -3747,6 +3869,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.7.0", "d": "13.12.2026", "t": "Telefona anlık bildirim", "items": ["\"🔔 Bildirimleri aç\": işin aşaması değişince (tasarım → üretim → son kontrol → tamamlandı → teslim) ve siparişiniz işleme alınınca telefonunuza bildirim gelir — portal kapalıyken de. Bildirime dokununca ilgili iş açılır; teslimde doğrudan değerlendirme ekranı.", "iPhone'da bildirim için portalı ana ekrana ekleme adımları gösterilir; izin reddedildiyse tekrar tekrar sorulmaz.", "Dosya yükleme artık Firebase'deki depolama kuralları yayınlanmamış olsa da çalışır: yeni klasöre izin yoksa dosya otomatik olarak eski klasöre yüklenir (kurallar yayınlanınca kendiliğinden yeni klasöre döner)."]},
   {"v": "2.6.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.6.0", "d": "13.12.2026", "t": "Telefon uygulaması, WhatsApp ve QR kısayolları", "items": ["Telefonda alt menü: Yeni İş, İşlerim, Gönderilen, Cari ve WhatsApp tek dokunuşla; uygulama gibi kullanım.", "\"Telefona ekle\": portal ana ekrana DIGICAD Hekim simgesiyle eklenir ve ayrı bir uygulama gibi açılır (Android'de tek dokunuş, iPhone'da adım adım tarif).", "Laboratuvara WhatsApp: üst menüde ve her işin sohbetinde; iş sohbetinden açılınca hasta, iş ve iş numarası mesaja hazır yazılır.", "QR ve linkle gelen kısayollar: davet linki kullanıcı adını hazır doldurur; teslimat mesajındaki link doğrudan işin değerlendirme ekranını, durum mesajındaki link işin sohbetini açar.", "Yeni uygulama simgeleri ve renkleri."]},
   {"v": "2.5.0", "d": "12.12.2026", "t": "Değerlendirme ve tek tuşla yeniden yapım", "items": ["Tamamlanan işlerde \"⭐ Değerlendir\": uyumu 1–5 yıldızla puanlayıp not bırakabilirsiniz.", "Sorun varsa \"Yeniden yapılmasını istiyorum\" seçeneği: neden (renk, kontakt, kapanış, kenar uyumu, kırık, oturmuyor, diğer) ve yeni teslim tarihi seçilir; talep ilk işe bağlı olarak laboratuvara iletilir.", "Listede verdiğiniz puan ve yeniden yapım durumu görünür."]},
