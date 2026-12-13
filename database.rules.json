@@ -352,6 +352,47 @@
               }
             }
           }
+        },
+        "pushTokensLab": {
+          "$tk": {
+            ".write": "auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff' && (!newData.exists() || newData.child('role').val() === 'staff')",
+            ".validate": "newData.hasChildren(['t','at','role'])",
+            "role": {
+              ".validate": "newData.isString() && (newData.val() === 'admin' || newData.val() === 'staff')"
+            },
+            "$other": {
+              ".validate": "false"
+            },
+            "t": {
+              ".validate": "newData.isString() && newData.val().length > 20 && newData.val().length <= 4096"
+            },
+            "at": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "ua": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            }
+          }
+        },
+        "pushTokensTech": {
+          "$tid": {
+            "$tk": {
+              ".write": "auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('roles/'+auth.uid+'/id').val() === $tid",
+              ".validate": "newData.hasChildren(['t','at'])",
+              "$other": {
+                ".validate": "false"
+              },
+              "t": {
+                ".validate": "newData.isString() && newData.val().length > 20 && newData.val().length <= 4096"
+              },
+              "at": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "ua": {
+                ".validate": "newData.isString() && newData.val().length <= 300"
+              }
+            }
+          }
         }
       }
     },

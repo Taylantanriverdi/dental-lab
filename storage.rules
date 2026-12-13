@@ -3,6 +3,8 @@ rules_version = '2';
 //  • Herkes yalnızca kendi klasörüne (u/<uid>/...) yükleyebilir, oradakileri
 //    okuyabilir/silebilir. Başkasının klasörünü listeleyemez/silemez.
 //  • Yönetici ve personel hesapları tüm dosyaları okuyup silebilir.
+//  • Gece yedekleri (backups/) yalnızca yöneticiye açıktır; personel dahil
+//    kimse yazamaz/silemez (yedeği sunucu fonksiyonu yazar).
 //  • Anonim oturumlar hiçbir şey yapamaz. Tek dosya en fazla 500 MB.
 //  (Dosyalar uygulamalarda "indirme bağlantısı" ile açılır; bu bağlantılar
 //   kurallardan bağımsız çalışır ve tahmin edilemez.)
@@ -14,12 +16,18 @@ service firebase.storage {
     function privileged() {
       return signedIn() && request.auth.token.email in __PRIVILEGED_EMAILS__;
     }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email in __ADMIN_EMAILS__;
+    }
     match /u/{uid}/{allPaths=**} {
       allow read, delete: if signedIn() && (request.auth.uid == uid || privileged());
       allow create, update: if signedIn() && request.auth.uid == uid && request.resource.size < 500 * 1024 * 1024;
     }
-    match /{allPaths=**} {
-      allow read, delete: if privileged();
+    match /backups/{allPaths=**} {
+      allow read: if isAdmin();
+    }
+    match /{top}/{allPaths=**} {
+      allow read, delete: if privileged() && top != 'backups';
     }
   }
 }

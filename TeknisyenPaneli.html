@@ -9,6 +9,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -363,6 +364,8 @@ select.of-input{cursor:pointer;font-size:13px}
   .stat-grid{grid-template-columns:repeat(2,1fr);gap:8px}
   .of-tooth-cell{width:auto;flex:1;max-width:28px;height:26px;font-size:9px}
 }
+
+.lab-push-btn.on{background:#EAF5EF !important;border-color:#2E7D5B !important;color:#2E7D5B !important}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -433,6 +436,7 @@ body{background:var(--bg)}
   </div>
   <div class="h-session hidden" id="header-session">
     <span>🔧 <b id="session-tech-name">—</b></span>
+    <button type="button" class="h-logout lab-push-btn" style="display:none" onclick="enableLabPush(false)">🔔 Bildirimleri aç</button>
     <button class="h-logout" onclick="techLogout()">Çıkış Yap</button>
   </div>
 </div>
@@ -1017,6 +1021,58 @@ let techniciansList = [];
 let doctorsList = [];
 let allJobs = [];
 let allPendingJobs = [];
+function LAB_PUSH_TARGET() { return currentTech ? { path: dbRoot + '/pushTokensTech/' + String(currentTech.id) } : null; }
+// ═══════════════════════════════════════════════════════
+//  🔔 BU CİHAZDA BİLDİRİMLER (laboratuvar / teknisyen)
+//  Yeni sipariş, tasarım yüklendi, sabah özeti (laboratuvar) ya da yeni iş /
+//  revizyon (teknisyen) bildirimleri bu cihaza gelir. Anahtar (VAPID) ve
+//  sunucu fonksiyonu Yönetim Sistemi → Ayarlar → Bildirimler / Adım 6.
+// ═══════════════════════════════════════════════════════
+let _lpVapid = '', _lpBusy = false, _lpReg = null;
+function _lpStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+function _lpIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function _lpSupported() { try { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!(firebase.messaging && (!firebase.messaging.isSupported || firebase.messaging.isSupported())); } catch (e) { return false; } }
+function _lpKey(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'k' + h.toString(16) + t.length.toString(36); }
+function _lpFlagKey() { const tg = LAB_PUSH_TARGET(); return tg ? 'lp_on_' + tg.path : ''; }
+function labPushActive() { try { return !!_lpFlagKey() && localStorage.getItem(_lpFlagKey()) === '1' && Notification.permission === 'granted'; } catch (e) { return false; } }
+function updateLabPushUI() {
+  const tg = LAB_PUSH_TARGET();
+  document.querySelectorAll('.lab-push-btn').forEach(b => {
+    const needInstall = _lpIOS() && !_lpStandalone();
+    const show = !!_lpVapid && !!tg && (_lpSupported() || needInstall);
+    b.style.display = show ? '' : 'none';
+    if (!show) return;
+    const on = labPushActive();
+    b.textContent = on ? '🔔 Bildirimler açık' : needInstall ? '🔔 Bildirim: önce ana ekrana ekleyin' : '🔔 Bildirimleri aç';
+    b.classList.toggle('on', on);
+    b.title = on ? 'Bu cihaza bildirim geliyor' : 'Bu cihazda bildirimleri aç';
+  });
+}
+async function enableLabPush(silent) {
+  const tg = LAB_PUSH_TARGET();
+  if (!tg || _lpBusy) return;
+  if (!_lpVapid) { if (!silent) toast('Bildirim kurulumu henüz tamamlanmadı (Ayarlar → Bildirimler)', 'info'); return; }
+  if (_lpIOS() && !_lpStandalone()) { if (!silent) toast('iPhone\'da bildirim için: Safari → Paylaş → Ana Ekrana Ekle, sonra uygulamayı ana ekrandan açın', 'info'); return; }
+  if (!_lpSupported()) { if (!silent) toast('Bu tarayıcı anlık bildirimi desteklemiyor', 'error'); return; }
+  if (!silent && labPushActive()) { toast('🔔 Bu cihazda bildirimler zaten açık', 'info'); return; }
+  let perm = Notification.permission;
+  if (perm === 'default') { if (silent) return; perm = await Notification.requestPermission(); }
+  if (perm !== 'granted') { if (!silent) toast('Bildirim izni verilmedi — tarayıcı ayarlarından bu siteye izin verebilirsiniz', 'error'); updateLabPushUI(); return; }
+  _lpBusy = true;
+  try {
+    const reg = (typeof _swRegistration !== 'undefined' && _swRegistration) || _lpReg || (_lpReg = await navigator.serviceWorker.register('./sw.js'));
+    await navigator.serviceWorker.ready;
+    const token = await fbApp.messaging().getToken({ vapidKey: _lpVapid, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('bildirim adresi alınamadı');
+    await rtdb.ref(`${tg.path}/${_lpKey(token)}`).set(Object.assign({ t: token, at: new Date().toISOString(), ua: navigator.userAgent.slice(0, 300) }, tg.extra || {}));
+    try { localStorage.setItem(_lpFlagKey(), '1'); } catch (e) {}
+    if (!silent) toast('🔔 Bildirimler bu cihazda açıldı', 'success');
+  } catch (e) {
+    if (!silent) toast('Bildirimler açılamadı: ' + e.message, 'error');
+  } finally { _lpBusy = false; updateLabPushUI(); }
+}
+try { rtdb.ref('public/fcmVapidKey').on('value', s => { const v = s.val(); _lpVapid = typeof v === 'string' ? v : ''; updateLabPushUI(); if (_lpVapid && labPushActive()) enableLabPush(true); }, () => {}); } catch (e) {}
+
 let currentTech = null; // { id, name, spec }
 let _doctorsLoaded = false, _techLoaded = false;
 let selectedQColor = '';
@@ -1226,6 +1282,7 @@ let techType = 'ic'; // 'ic' (İç Teknisyen) | 'dis' (Dış Teknisyen)
 
 function enterSession(t) {
   currentTech = { id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password) };
+  setTimeout(() => { updateLabPushUI(); if (labPushActive()) enableLabPush(true); }, 600);
   techType = t.type === 'dis' ? 'dis' : 'ic'; // tip tanımlı değilse varsayılan: İç Teknisyen
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
@@ -2780,6 +2837,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.3.0", "d": "13.12.2026", "t": "Teknisyen bildirimleri", "items": ["Giriş yaptıktan sonra üstteki \"🔔 Bildirimleri aç\" ile size yeni iş atandığında ve tasarımınıza revizyon istendiğinde (not ile) telefonunuza bildirim gelir", "Bildirimler yalnız size atanmış işler için gelir"]},
   {"v": "2.2.3", "d": "13.12.2026", "t": "Uygulama kurulumu", "items": ["Telefona/bilgisayara uygulama olarak kurulabilir: kendi simgesi ve adıyla ana ekranda durur (Android'de Chrome menüsü → Uygulamayı yükle, iPhone'da Safari → Paylaş → Ana Ekrana Ekle).", "Dosya yükleme artık Firebase'deki depolama kuralları yayınlanmamış olsa da çalışır: yeni klasöre izin yoksa dosya otomatik olarak eski klasöre yüklenir (kurallar yayınlanınca kendiliğinden yeni klasöre döner)."]},
   {"v": "2.2.2", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.2.1", "d": "12.12.2026", "t": "Yardım asistanı yönetimden açılıp kapatılır", "items": ["Köşedeki 🤖 yardım butonu artık laboratuvarın kontrolünde: yönetici Yönetim Sistemi → Ayarlar'dan açtığında görünür, kapattığında gizlenir.", "Varsayılan olarak gizli; ayar değişince açık sayfaya anında yansır."]},

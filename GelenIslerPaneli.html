@@ -9,6 +9,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -532,6 +533,8 @@ select.qf-in{appearance:auto}
   .qf .of-row-2{grid-template-columns:1fr 1fr}
 }
 @media (max-width:370px){.qf-t{width:18px}}
+
+.lab-push-btn.on{background:#EAF5EF !important;border-color:#2E7D5B !important;color:#2E7D5B !important}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -644,6 +647,7 @@ body{background:var(--bg)}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-sm scan-open-btn" onclick="openScanner()" title="İş kartındaki QR'ı kamerayla okutup durumu güncelleyin">📷 QR Okut</button>
+      <button type="button" class="btn btn-outline btn-sm lab-push-btn" style="display:none" onclick="enableLabPush(false)">🔔 Bildirimleri aç</button>
       <button class="btn btn-primary btn-sm" onclick="startBlankOrderForm()" title="Bir hekim talebine bağlı olmadan, elden/telefonla gelen bir sipariş için boş form açar">+ Yeni Sipariş Formu</button>
     </div>
   </div>
@@ -2840,6 +2844,58 @@ function openJob3D(jobId, kind, index) {
 }
 window.addEventListener('hashchange', maybeOpenQrJob);
 
+function LAB_PUSH_TARGET() { return { path: dbRoot + '/pushTokensLab', extra: { role: 'staff' } }; }
+// ═══════════════════════════════════════════════════════
+//  🔔 BU CİHAZDA BİLDİRİMLER (laboratuvar / teknisyen)
+//  Yeni sipariş, tasarım yüklendi, sabah özeti (laboratuvar) ya da yeni iş /
+//  revizyon (teknisyen) bildirimleri bu cihaza gelir. Anahtar (VAPID) ve
+//  sunucu fonksiyonu Yönetim Sistemi → Ayarlar → Bildirimler / Adım 6.
+// ═══════════════════════════════════════════════════════
+let _lpVapid = '', _lpBusy = false, _lpReg = null;
+function _lpStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+function _lpIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function _lpSupported() { try { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!(firebase.messaging && (!firebase.messaging.isSupported || firebase.messaging.isSupported())); } catch (e) { return false; } }
+function _lpKey(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'k' + h.toString(16) + t.length.toString(36); }
+function _lpFlagKey() { const tg = LAB_PUSH_TARGET(); return tg ? 'lp_on_' + tg.path : ''; }
+function labPushActive() { try { return !!_lpFlagKey() && localStorage.getItem(_lpFlagKey()) === '1' && Notification.permission === 'granted'; } catch (e) { return false; } }
+function updateLabPushUI() {
+  const tg = LAB_PUSH_TARGET();
+  document.querySelectorAll('.lab-push-btn').forEach(b => {
+    const needInstall = _lpIOS() && !_lpStandalone();
+    const show = !!_lpVapid && !!tg && (_lpSupported() || needInstall);
+    b.style.display = show ? '' : 'none';
+    if (!show) return;
+    const on = labPushActive();
+    b.textContent = on ? '🔔 Bildirimler açık' : needInstall ? '🔔 Bildirim: önce ana ekrana ekleyin' : '🔔 Bildirimleri aç';
+    b.classList.toggle('on', on);
+    b.title = on ? 'Bu cihaza bildirim geliyor' : 'Bu cihazda bildirimleri aç';
+  });
+}
+async function enableLabPush(silent) {
+  const tg = LAB_PUSH_TARGET();
+  if (!tg || _lpBusy) return;
+  if (!_lpVapid) { if (!silent) toast('Bildirim kurulumu henüz tamamlanmadı (Ayarlar → Bildirimler)', 'info'); return; }
+  if (_lpIOS() && !_lpStandalone()) { if (!silent) toast('iPhone\'da bildirim için: Safari → Paylaş → Ana Ekrana Ekle, sonra uygulamayı ana ekrandan açın', 'info'); return; }
+  if (!_lpSupported()) { if (!silent) toast('Bu tarayıcı anlık bildirimi desteklemiyor', 'error'); return; }
+  if (!silent && labPushActive()) { toast('🔔 Bu cihazda bildirimler zaten açık', 'info'); return; }
+  let perm = Notification.permission;
+  if (perm === 'default') { if (silent) return; perm = await Notification.requestPermission(); }
+  if (perm !== 'granted') { if (!silent) toast('Bildirim izni verilmedi — tarayıcı ayarlarından bu siteye izin verebilirsiniz', 'error'); updateLabPushUI(); return; }
+  _lpBusy = true;
+  try {
+    const reg = (typeof _swRegistration !== 'undefined' && _swRegistration) || _lpReg || (_lpReg = await navigator.serviceWorker.register('./sw.js'));
+    await navigator.serviceWorker.ready;
+    const token = await fbApp.messaging().getToken({ vapidKey: _lpVapid, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('bildirim adresi alınamadı');
+    await rtdb.ref(`${tg.path}/${_lpKey(token)}`).set(Object.assign({ t: token, at: new Date().toISOString(), ua: navigator.userAgent.slice(0, 300) }, tg.extra || {}));
+    try { localStorage.setItem(_lpFlagKey(), '1'); } catch (e) {}
+    if (!silent) toast('🔔 Bildirimler bu cihazda açıldı', 'success');
+  } catch (e) {
+    if (!silent) toast('Bildirimler açılamadı: ' + e.message, 'error');
+  } finally { _lpBusy = false; updateLabPushUI(); }
+}
+try { rtdb.ref('public/fcmVapidKey').on('value', s => { const v = s.val(); _lpVapid = typeof v === 'string' ? v : ''; updateLabPushUI(); if (_lpVapid && labPushActive()) enableLabPush(true); }, () => {}); } catch (e) {}
+
 async function toggleJobDelivered(jobId) {
   const j = allJobsList.find(x => x.id === jobId);
   if (!j) { toast('İş bulunamadı', 'error'); return; }
@@ -4058,6 +4114,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.9.0", "d": "13.12.2026", "t": "Laboratuvar bildirimleri", "items": ["Üstteki \"🔔 Bildirimleri aç\" ile bu cihaza yeni sipariş, yeniden yapım talebi ve teknisyenin yüklediği tasarım bildirilir", "Tasarım bildirimine dokununca ilgili iş açılır", "Her sabah 08:30'da günün özeti gelir"]},
   {"v": "2.8.1", "d": "13.12.2026", "t": "Uygulama kurulumu", "items": ["Telefona/bilgisayara uygulama olarak kurulabilir: kendi simgesi ve adıyla ana ekranda durur (Android'de Chrome menüsü → Uygulamayı yükle, iPhone'da Safari → Paylaş → Ana Ekrana Ekle).", "Dosya yükleme artık Firebase'deki depolama kuralları yayınlanmamış olsa da çalışır: yeni klasöre izin yoksa dosya otomatik olarak eski klasöre yüklenir (kurallar yayınlanınca kendiliğinden yeni klasöre döner)."]},
   {"v": "2.8.0", "d": "13.12.2026", "t": "QR ile düzenlenebilir sipariş formu", "items": ["QR okutulunca açılan ekran artık kâğıttaki Sipariş Takip Formu düzeninde: logo, diş şeması, QR ve iş no; hekim, hasta, iş kalemleri, renk, üye sayısı, teslim tarihi, materyal, notlar ve seçilen dişler.", "Form telefondan düzenlenir: hekim değiştirilebilir, dişlere dokunarak seçilir, kalemlerin iş türü ve adedi değişir; \"💾 Değişiklikleri kaydet\" ile tüm kalemlere ve arşivdeki sipariş formuna yazılır. İş türü değişince fiyat hekimin listesinden alınır.", "Kaydedilmemiş değişiklik varken başka biri işi güncellese de yazdıklarınız kaybolmaz; kaydetmeden kapatırken sorulur.", "Onay bekleyen işler de düzenlenebilir; tamamlanmış iş cari hesabı etkilediği için yalnız görüntülenir.", "Durum düğmeleri, dosyalar/3D, mesaj ve WhatsApp formun altında."]},
   {"v": "2.7.1", "d": "13.12.2026", "t": "QR sipariş formunun üzerinde", "items": ["Vakanın QR kodu sipariş formunun sağ üst köşesinde görünür ve yazdırılan formda da yer alır; ayrı kutu kaldırıldı."]},

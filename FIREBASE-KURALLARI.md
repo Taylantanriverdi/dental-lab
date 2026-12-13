@@ -68,15 +68,23 @@ Bu ayar yalnızca sizin sitenizin (taylantanriverdi.github.io) dosyaları **okum
 
 Belirti: bu adım yapılmamışsa 3D görüntüleyici "indirilemedi (… CORS adımı)" der; dosyaya tek tek tıklayıp indirmek ise yine çalışır.
 
-## Adım 6: Hekime otomatik telefon bildirimi (iş aşaması değişince)
+## Adım 6: Telefon bildirimleri ve gece yedeği (sunucu fonksiyonları)
 
-İşin aşaması değişince (tasarım → üretim → son kontrol → tamamlandı → teslim) ve hekimin siparişi işleme alınınca, hekimin telefonuna — uygulama kapalıyken de — bildirim gider. Bildirimi Firebase'de çalışan küçük bir sunucu fonksiyonu gönderir (`functions/` klasörü). Bir kez kurulur, yaklaşık 15 dakika.
+Firebase'de çalışan küçük sunucu fonksiyonları (`functions/` klasörü) uygulamalar kapalıyken de şunları yapar:
 
-**6.1 — Blaze planı.** Sunucu fonksiyonları yalnız Blaze (kullandıkça öde) planında çalışır. Firebase Console → sol alttaki **Spark** → **Upgrade** → **Blaze**. Kart tanımlanır; bu kullanım (ayda birkaç bin bildirim) Google'ın ücretsiz kotasının içinde kalır. İçiniz rahat olsun diye kurulumda **bütçe uyarısı**nı 1 $ olarak ayarlayın.
+- **Hekime:** iş aşaması değişince (tasarım → üretim → son kontrol → tamamlandı → teslim) ve siparişi işleme alınınca bildirim.
+- **Laboratuvara (yönetici ve personel cihazları):** 📨 yeni sipariş, 🔁 yeniden yapım talebi, 🎨 teknisyen tasarım yükledi.
+- **Teknisyene:** 🆕 yeni iş atandı, ✏️ revizyon istendi (not ile).
+- **Sabah özeti:** her gün **08:30**'da (İstanbul saati) laboratuvar cihazlarına: bugün teslim, geciken, teslime hazır, onay bekleyen tasarım ve iş, işlenmemiş sipariş, atanmamış iş sayıları. Hepsi sıfırsa bildirim gönderilmez.
+- **Gece yedeği:** her gece **03:00**'te tüm laboratuvar verisinin yedeği Firebase depolamaya alınır, **30 gün** saklanır, eskiler kendiliğinden silinir.
 
-**6.2 — Bildirim anahtarı (VAPID).** Firebase Console → ⚙️ **Proje ayarları** → **Cloud Messaging** sekmesi → aşağıda **Web yapılandırması → Web Push sertifikaları** → **Generate key pair**. Çıkan uzun anahtarı kopyalayın → Yönetim Sistemi → **Ayarlar → 🔔 Hekim bildirimleri** → yapıştırın → **Kaydet**.
+Bir kez kurulur, yaklaşık 15 dakika.
 
-**6.3 — Sunucu fonksiyonunu yükleyin.** https://console.cloud.google.com → üstten **primer-dental** → sağ üstte **>_ (Cloud Shell)**. Alttaki pencerede sırayla:
+**6.1 — Blaze planı.** Sunucu fonksiyonları yalnız Blaze (kullandıkça öde) planında çalışır. Firebase Console → sol alttaki **Spark** → **Upgrade** → **Blaze**. Kart tanımlanır. Bu kullanım (ayda birkaç bin bildirim ve 30 küçük yedek dosyası) Google'ın ücretsiz kotasının içinde kalır. İçiniz rahat olsun diye kurulumda **bütçe uyarısı**nı 1 $ olarak ayarlayın.
+
+**6.2 — Bildirim anahtarı (VAPID).** Firebase Console → ⚙️ **Proje ayarları** → **Cloud Messaging** sekmesi → aşağıda **Web yapılandırması → Web Push sertifikaları** → **Generate key pair**. Çıkan uzun anahtarı kopyalayın → Yönetim Sistemi → **Ayarlar → 🔔 Telefon bildirimleri** → yapıştırın → **Kaydet**.
+
+**6.3 — Sunucu fonksiyonlarını yükleyin.** https://console.cloud.google.com → üstten **primer-dental** → sağ üstte **>_ (Cloud Shell)**. Alttaki pencerede sırayla:
 
 ```
 git clone https://github.com/taylantanriverdi/dental-lab.git
@@ -85,17 +93,29 @@ npx firebase-tools login --no-localhost
 npx firebase-tools deploy --only functions --project primer-dental
 ```
 
-`login` adımı bir bağlantı verir: açın, aynı Google hesabıyla izin verin, çıkan kodu pencereye yapıştırın. `deploy` ilk seferde bazı Google servislerini açmak için onay isteyebilir — **Y** deyin. 3–5 dakika sürer; sonunda `hekimIsAsamasi` ve `hekimTalepAlindi` fonksiyonları listelenir.
+`login` adımı bir bağlantı verir: açın, aynı Google hesabıyla izin verin, çıkan kodu pencereye yapıştırın. `deploy` bazı Google servislerini (ör. **Cloud Scheduler**, zamanlanmış görevler için) açmak için onay isteyebilir: **Y** deyin. 3–5 dakika sürer; sonunda 5 fonksiyon listelenir: `hekimIsAsamasi`, `hekimTalepAlindi`, `bekleyenIsAtama`, `sabahOzeti`, `geceYedegi`.
 
-Güncelleme gelirse: Cloud Shell'de `cd dental-lab && git pull && npx firebase-tools deploy --only functions --project primer-dental`.
+**Daha önce kurduysanız** (güncelleme): Cloud Shell'de tek satır:
 
-**6.4 — Hekim tarafı.** Hekim, Hekim Portalı'nda üstte çıkan **"🔔 Bildirimleri aç"**a basıp izin verir.
-- Android: Chrome'da çalışır (portalı "Telefona ekle" ile kurmak önerilir).
-- iPhone (iOS 16.4 ve üstü): önce Safari'de **Paylaş → Ana Ekrana Ekle**, sonra portalı ana ekrandaki simgeden açıp "Bildirimleri aç".
+```
+cd dental-lab && git pull && cd functions && npm install && cd .. && npx firebase-tools deploy --only functions --project primer-dental
+```
 
-**6.5 — Deneme.** Gelen İşler Paneli'nde (ya da QR istasyonunda) o hekimin bir işini "Üretimde"ye alın → birkaç saniye içinde hekimin telefonuna "… üretime alındı" bildirimi gelir; dokununca portalda o iş açılır. Ayarlar → Hekim bildirimleri kartında kaç hekimin bildirimleri açtığı görünür.
+**6.4 — Cihazlarda "🔔 Bildirimleri aç".** Bildirim yalnız bunu açan cihazlara gider:
+- **Hekim:** Hekim Portalı'nın üstündeki düğme.
+- **Yönetici:** Yönetim Sistemi → Ayarlar → 🔔 Telefon bildirimleri → "Bu cihaz (yönetici)".
+- **Personel:** Gelen İşler Paneli üstünde, "📷 QR Okut"un yanındaki düğme.
+- **Teknisyen:** Teknisyen Paneli'nde giriş yaptıktan sonra üstteki düğme. Teknisyen yalnız kendi işlerinin bildirimini alır.
 
-Bildirimde hasta adı ve iş türü yer alır; bildirim yalnızca o hekimin kendi cihazlarına gider. Cihaz adresleri `db/<çalışma alanı>/pushTokens` altında tutulur; her hekim yalnız kendi kaydını yazabilir, okuyabilen yalnız yöneticidir.
+Android'de Chrome'da çalışır (uygulamayı "Telefona ekle" ile kurmak önerilir). iPhone'da (iOS 16.4 ve üstü) önce Safari'de **Paylaş → Ana Ekrana Ekle**, sonra uygulamayı ana ekrandaki simgeden açıp "Bildirimleri aç".
+
+**6.5 — Deneme.** Gelen İşler Paneli'nde bir işi "Üretimde"ye alın: birkaç saniye içinde hekimin telefonuna "… üretime alındı" bildirimi gelir. Bir işi bir teknisyene atayın: teknisyenin telefonuna "🆕 Yeni iş" gelir.
+
+**6.6 — Yedekleri görme ve geri yükleme.** Yönetim Sistemi → **Ayarlar → 🗄️ Gece yedekleri (sunucu)** kartında son 30 günün yedekleri tarihleriyle listelenir. Son yedek 1 günden eskiyse kart uyarı verir (fonksiyonlar kurulu değil ya da çalışmıyor demektir).
+Geri yüklemek için: istenen günün **⬇ İndir** düğmesiyle dosyayı indirin → aynı sayfadaki **"Yedek yükle"** ile o dosyayı seçin → onaylayın. Hekimler, işler, ödemeler ve teknisyenler o güne döner; program giriş şifreniz değişmez.
+Yedek dosyalarını Firebase depolamada yalnız yönetici hesapları açabilir. Bunun geçerli olması için Adım 3'teki gibi hem veritabanı hem depolama kurallarını Yönetim Sistemi'nden bir kez daha kopyalayıp yayınlayın.
+
+Bildirimde hasta adı ve iş türü yer alır. Cihaz adresleri `db/<çalışma alanı>/pushTokens` (hekim), `pushTokensLab` (yönetici ve personel) ve `pushTokensTech` (teknisyen) altında tutulur. Herkes yalnız kendi cihaz kaydını yazabilir, okuyabilen yalnız yöneticidir.
 
 ## Kurulumdan sonra kim neye erişebilir
 

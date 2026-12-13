@@ -1,5 +1,6 @@
 const assert = require('assert');
-const { jobMessage, submissionMessage, deliver, stageOf } = require('./notify');
+const { jobMessage, submissionMessage, deliver, stageOf, jobStaffEvents, submissionStaffEvent, morningSummary, routeEvent, istanbulDate, APP } = require('./notify');
+const { runBackup } = require('./backup');
 let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; console.log('PASS', name); });
 (async () => {
   const base = { drId: 101, patient: 'AYŞE K', type: 'Zirkonya Kron', status: 'Bekliyor' };
@@ -19,9 +20,9 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
   await t('deliver: sends to all tokens, removes dead ones', async () => {
     const removed = []; let sentMsgs;
     const deps = {
-      getTokens: async (ws, dr) => { assert.equal(ws, 'digicad'); assert.equal(dr, '101'); return { a: { t: 'tokA' }, b: { t: 'tokB' }, c: { t: '' } }; },
+      getTokens: async (path) => { assert.equal(path, 'db/digicad/pushTokens/101'); return { a: { t: 'tokA' }, b: { t: 'tokB' }, c: { t: '' } }; },
       send: async msgs => { sentMsgs = msgs; return [{ success: true }, { success: false, error: { code: 'messaging/registration-token-not-registered' } }]; },
-      removeToken: async (ws, dr, k) => removed.push(k)
+      removeToken: async (path, k) => removed.push(k)
     };
     const r = await deliver('digicad', jobMessage(base, { ...base, status: 'Üretimde' }, 7), deps);
     assert.equal(r.sent, 1); assert.deepEqual(removed, ['b']); assert.equal(sentMsgs.length, 2);
@@ -29,5 +30,42 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
     assert.ok(Object.values(sentMsgs[0].data).every(v => typeof v === 'string'));
   });
   await t('deliver: no tokens → nothing sent', async () => { const r = await deliver('digicad', { drId: 1, title: 'x', body: 'y', url: 'u', tag: 't' }, { getTokens: async () => null, send: async () => { throw new Error('should not send'); }, removeToken: async () => {} }); assert.equal(r.sent, 0); });
+
+  // ── laboratuvar / teknisyen olayları ──
+  const J = { drId: 101, drName: 'AYŞE', patient: 'HASTA X', type: 'Kron', status: 'Tasarımda', techId: 7, techName: 'Ali', dateout: '2026-12-20' };
+  await t('design submitted → lab', () => { const e = jobStaffEvents({ ...J, designStatus: 'waiting' }, { ...J, designStatus: 'submitted' }, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'lab'); assert.match(e[0].body, /HASTA X — Kron · Ali — onayınızı bekliyor/); assert.equal(e[0].urlFor({ role: 'staff' }), APP.staff + '#job=5'); assert.equal(e[0].urlFor({ role: 'admin' }), APP.admin); });
+  await t('tech assigned → tech', () => { const e = jobStaffEvents({ ...J, techId: null }, J, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'tech'); assert.equal(e[0].techId, 7); assert.match(e[0].body, /teslim 20\.12/); });
+  await t('tech reassigned → new tech', () => { const e = jobStaffEvents(J, { ...J, techId: 8 }, 5); assert.equal(e[0].techId, 8); });
+  await t('approved job created with tech → tech', () => { const e = jobStaffEvents(null, J, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'tech'); });
+  await t('revision → tech with note', () => { const e = jobStaffEvents({ ...J, designStatus: 'submitted' }, { ...J, designStatus: 'revision', designRevisionNote: 'kontakt aç' }, 5); assert.equal(e.length, 1); assert.match(e[0].body, /kontakt aç/); });
+  await t('status change only → no staff event', () => assert.equal(jobStaffEvents(J, { ...J, status: 'Üretimde' }, 5).length, 0));
+  await t('completed job reassigned → no tech event', () => assert.equal(jobStaffEvents({ ...J, status: 'Tamamlandı', techId: null }, { ...J, status: 'Tamamlandı' }, 5).length, 0));
+  await t('new submission → lab', () => { const e = submissionStaffEvent(null, { status: 'Yeni', doctorName: 'AYŞE', patient: 'P', jobType: 'Kron', dateout: '2026-12-22' }, 9); assert.match(e.body, /Dr\. AYŞE: P — Kron · teslim 22\.12/); assert.equal(e.title, '📨 Yeni sipariş'); });
+  await t('remake submission → lab remake title', () => assert.equal(submissionStaffEvent(null, { status: 'Yeni', remakeOf: 3 }, 9).title, '🔁 Yeniden yapım talebi'));
+  await t('submission edit → none', () => assert.equal(submissionStaffEvent({ status: 'Yeni' }, { status: 'Yeni', notes: 'x' }, 9), null));
+  await t('morning summary counts', () => {
+    const ws = { jobs: { 1: { status: 'Üretimde', dateout: '2026-12-13', techId: 1 }, 2: { status: 'Tasarımda', dateout: '2026-12-10', designStatus: 'submitted', techId: 1 }, 3: { status: 'Tamamlandı' }, 4: { status: 'Tamamlandı', deliveredAt: 'x' }, 5: { status: 'Bekliyor', dateout: '2026-12-30' }, 6: { status: 'Üretimde', deleted: true, dateout: '2026-12-01' } }, pendingJobs: { a: {} }, doctorSubmissions: { s: { status: 'Yeni' }, t: { status: 'Aktarıldı' } } };
+    const m = morningSummary(ws, '2026-12-13');
+    assert.match(m.body, /1 iş bugün teslim · 1 geciken · 1 teslime hazır · 1 tasarım onayı · 1 onay bekleyen sipariş · 1 yeni hekim talebi · 1 teknisyensiz iş/); assert.match(m.title, /geciken/);
+  });
+  await t('quiet day → no summary', () => assert.equal(morningSummary({ jobs: { 1: { status: 'Tamamlandı', deliveredAt: 'x' } } }, '2026-12-13'), null));
+  await t('route lab/tech paths', async () => { const paths = []; const d = { getTokens: async p => { paths.push(p); return {}; }, send: async () => [], removeToken: async () => {} }; await routeEvent('digicad', { to: 'lab' }, d); await routeEvent('digicad', { to: 'tech', techId: 7 }, d); assert.deepEqual(paths, ['db/digicad/pushTokensLab', 'db/digicad/pushTokensTech/7']); });
+  await t('lab url per device role', async () => { let msgs; const d = { getTokens: async () => ({ a: { t: 'T1', role: 'admin' }, b: { t: 'T2', role: 'staff' } }), send: async m => { msgs = m; return m.map(() => ({ success: true })); }, removeToken: async () => {} }; await routeEvent('digicad', jobStaffEvents({ ...J, designStatus: 'x' }, { ...J, designStatus: 'submitted' }, 5)[0], d); assert.equal(msgs[0].data.url, APP.admin); assert.equal(msgs[1].data.url, APP.staff + '#job=5'); assert.ok(Object.values(msgs[0].data).every(v => typeof v === 'string')); });
+  await t('istanbul date', () => { assert.equal(istanbulDate(Date.parse('2026-12-12T22:30:00Z')), '2026-12-13'); });
+  // ── gece yedeği ──
+  await t('backup per workspace + index + 30-day cleanup', async () => {
+    const saved = {}, idx = {}, deleted = [], unindexed = [];
+    const files = ['backups/digicad/2026-11-01.json', 'backups/digicad/2026-11-20.json', 'backups/digicad/2026-12-13.json'];
+    const r = await runBackup('2026-12-13', {
+      readDb: async () => ({ digicad: { jobs: { 1: {}, 2: {} }, doctors: { 9: {} } }, bos: null }),
+      save: async (p, text) => { saved[p] = JSON.parse(text); return 'https://dl/' + p; },
+      listFiles: async () => files, deleteFile: async p => deleted.push(p),
+      setIndex: async (ws, d, rec) => { idx[ws + '/' + d] = rec; }, removeIndex: async (ws, d) => unindexed.push(d)
+    });
+    assert.equal(r.length, 1); const b = saved['backups/digicad/2026-12-13.json'];
+    assert.ok(b.jobs && b.doctors && b._yedek.tarih === '2026-12-13'); // "Yedek yükle" ile uyumlu: doctors + jobs üstte
+    assert.equal(idx['digicad/2026-12-13'].jobs, 2); assert.match(idx['digicad/2026-12-13'].url, /^https:/);
+    assert.deepEqual(deleted, ['backups/digicad/2026-11-01.json']); assert.deepEqual(unindexed, ['2026-11-01']);
+  });
   console.log(n, 'tests passed');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

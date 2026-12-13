@@ -23,7 +23,9 @@ self.addEventListener('push', event => {
   try { p = event.data ? event.data.json() : {}; } catch (e) { p = { data: { body: event.data && event.data.text() } }; }
   const d = Object.assign({}, p.notification || {}, p.data || {});
   // iOS ve Chrome her push için görünür bir bildirim ister — her zaman göster.
-  event.waitUntil(show(d.title, { body: d.body || 'İşinizle ilgili bir güncelleme var', tag: d.tag || undefined, data: { url: d.url || '' } }));
+  const opts = { body: d.body || 'İşinizle ilgili bir güncelleme var', tag: d.tag || undefined, data: { url: d.url || '' } };
+  if (d.icon) { opts.icon = d.icon; opts.badge = d.icon; }
+  event.waitUntil(show(d.title, opts));
 });
 
 // Bildirime dokununca: ilgili adresi aç (açık pencere varsa onu kullan)
