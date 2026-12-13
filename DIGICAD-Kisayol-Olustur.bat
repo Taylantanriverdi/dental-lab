@@ -49,7 +49,7 @@ foreach ($a in $apps) {
   if ($browser) {
     $lnk = $shell.CreateShortcut((Join-Path $desktop "$($a.Name).lnk"))
     $lnk.TargetPath = $browser
-    $lnk.Arguments = "--app=$url"
+    $lnk.Arguments = "--app=$url --start-maximized"
     $lnk.WorkingDirectory = Split-Path $browser
     $lnk.Description = $a.Name
     if ($ico) { $lnk.IconLocation = "$ico,0" }
