@@ -1861,6 +1861,7 @@ function renderList() {
       <td data-label="Dosya">${fileCount ? fileCount + ' dosya' : '—'}</td>
       <td data-label="Teknisyen" title="${escHtml(techCell.replace(/<[^>]+>/g,''))}">${techCell}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
+        ${v3dSubBtnHtml(s, linkedJobs).replace('margin-left:4px;padding:3px 8px', '')}
         <button type="button" class="btn btn-outline btn-sm" title="${fileCount ? 'Tarama dosyalarını indir' : 'Bu talepte tarama dosyası yok'}" ${fileCount ? '' : 'disabled'} onclick="downloadAllSubmissionFiles(${s.id})">📦 Tarama</button>
         <button type="button" class="btn btn-outline btn-sm" title="${designFileCount ? 'Tasarım dosyalarını indir (' + designFileCount + ')' : 'Henüz yüklenmiş tasarım dosyası yok'}" ${designFileCount ? '' : 'disabled'} onclick="downloadAllSubmissionDesignFiles(${s.id})">🎨 Tasarım</button>
         <button type="button" class="btn btn-outline btn-sm" title="${primaryJobId ? 'Bu iş hakkında mesajlaş' : 'Önce Sipariş Formuna aktarılmalı'}" ${primaryJobId ? '' : 'disabled'} onclick="openJobChatModal(${primaryJobId})">💬 Mesaj</button>
@@ -2034,6 +2035,7 @@ function _processingFileCell(j, kind) {
   const inputId = `${isScan?'scan':'design'}-upload-${j.id}`;
   return `<div style="display:flex;flex-direction:column;gap:4px;align-items:stretch;min-width:120px">
     ${count ? `<button type="button" class="btn btn-outline btn-sm" title="İndir" onclick="${downloadFn}(${j.id})">${isScan?'📦':'🎨'} ${count} indir</button>` : ''}
+    ${isScan ? v3dBtnHtml(j).replace('margin-left:4px', 'margin:0') : ''}
     <button type="button" class="btn btn-outline btn-sm" title="Yükle" onclick="document.getElementById('${inputId}').click()">📤 ${count ? 'Ekle' : 'Yükle'}</button>
     <input type="file" id="${inputId}" multiple style="display:none" onchange="${uploadFn}(${j.id}, this.files)">
   </div>`;
@@ -2284,7 +2286,7 @@ function renderCompletedList() {
       <td data-label="İş">${j.type ? escHtml(j.type) : '<span style="color:var(--text-soft)">—</span>'}${j.designSource === 'doctor' ? ' <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>' : ''}</td>
       <td data-label="Teknisyen">${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="Teslim">${fmtDate(j.dateout)}</td>
-      <td data-label="Tarama">${scanCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tarama dosyalarını indir" onclick="downloadAllJobFilesDirect(${j.id})">📦 ${scanCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td data-label="Tarama">${scanCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tarama dosyalarını indir" onclick="downloadAllJobFilesDirect(${j.id})">📦 ${scanCount}</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="Tasarım">${designCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tasarım dosyalarını indir" onclick="downloadAllJobDesignFilesDirect(${j.id})">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
         ${j.deliveredAt
@@ -2913,6 +2915,20 @@ function qrFilesSection(j) {
         ${f.url ? (isExtLink(f) ? (linkFetched(files, f.url) ? '<span style="font-size:12px;color:#2E7D5B;font-weight:700">✓ indirildi</span>' : `<button type="button" class="btn btn-primary btn-sm" onclick="fetchLinkToCase('${(allPendingJobsList || []).includes(j) ? 'pendingJobs' : 'jobs'}', ${Number(j.id)}, ${escHtml(JSON.stringify(String(f.url)))}, this)">⬇ Yazılıma al</button>`) + ` <a class="btn btn-outline btn-sm" href="${safeUrl(f.url)}" target="_blank" rel="noopener" aria-label="${escHtml(f.name || '')} aç">Aç ↗</a>` : `<a class="btn btn-outline btn-sm" href="${safeUrl(f.url)}" target="_blank" rel="noopener" download aria-label="${escHtml(f.name || '')} indir">⬇</a>`) : ''}</div>`).join('')}
     </div>`;
   }).join('');
+}
+function v3dBtnHtml(j) {
+  const n = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
+  return n ? ` <button type="button" class="btn btn-primary btn-sm" style="margin-left:4px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();openJob3D(${Number(j.id)})">🦷 3D</button>` : '';
+}
+// Hekim talebi için: talebin taramaları + bağlı işlerin tasarımları
+function v3dSubFiles(s, linkedJobs) { return v3dJobFiles({ files: s.files || [], designFiles: (linkedJobs || getLinkedJobsFor(s)).flatMap(j => Array.isArray(j.designFiles) ? j.designFiles : Object.values(j.designFiles || {})) }); }
+function v3dSubBtnHtml(s, linkedJobs) {
+  const n = v3dSubFiles(s, linkedJobs).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
+  return n ? ` <button type="button" class="btn btn-primary btn-sm" style="margin-left:4px;padding:3px 8px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();openSub3D(${Number(s.id)})">🦷 3D</button>` : '';
+}
+function openSub3D(id) {
+  const s = submissions.find(x => Number(x.id) === Number(id)); if (!s) return;
+  Viewer3D.open(v3dSubFiles(s), `${s.patient || '—'} · ${(s.jobTypes && s.jobTypes[0] && s.jobTypes[0].type) || s.jobType || ''}`);
 }
 function openJob3D(jobId, kind, index) {
   const t = findQrTarget(jobId); if (!t) return;
@@ -4191,6 +4207,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.14.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["Gelen İşler (hekim talepleri), İşleme Alınanlar ve Tamamlananlar listelerinde tek tıkla \"🦷 3D\"", "Dosya listesi nesne biçiminde kaydedilmiş işlerde 3D önizlemenin listeyi bozması önlendi"]},
   {"v": "2.13.0", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["3D önizleme ZIP dosyalarını da açar: içindeki STL/PLY/OBJ'ler (alt klasörler ve iç içe ZIP dahil) çene/kapanış olarak tanınıp birlikte gösterilir", "Hekimin WeTransfer/Drive/Dropbox bağlantısında \"⬇ Yazılıma al\": dosya sunucuda indirilip vakanın dosyalarına eklenir, bağlantı \"✓ indirildi\" olur (sunucu fonksiyonunun güncellenmesi gerekir)"]},
   {"v": "2.12.0", "d": "13.12.2026", "t": "exocad tarzı 3D önizleme ve hekim bağlantıları", "items": ["3D önizleme exocad'deki gibi: vakanın üst çene, alt çene, kapanış ve tasarım dosyaları tek ekranda, birbirine hizalı açılır", "Parçalar dosya adından tanınır (UpperJaw/LowerJaw/Bite/Preparation/Antagonist, üst/alt çene) ve farklı renklerle gösterilir; kapanış yarı saydam", "Görünüm düğmeleri: Ön, Sağ, Sol, Üst çene okluzal, Alt çene okluzal (okluzal görünümde karşı çene gizlenir)", "Her parça tek dokunuşla gizlenir/gösterilir, ◐ ile saydam yapılır; ön taraf ve yukarı yön otomatik bulunur", "Daha iyi derinlik için koyu arka plan ve yönlü ışık", "Hekimin gönderdiği WeTransfer/Drive bağlantıları dosya listesinde \"🔗\" ile görünür, \"Aç ↗\" ile açılır"]},
   {"v": "2.11.0", "d": "13.12.2026", "t": "Çoklu materyal seçimi", "items": ["Sipariş formunda materyal artık birden fazla seçilebilir (örn. Zirconia + Seramik Kompozit)", "Yeni materyal seçeneği: SERAMİK KOMPOZİT", "Yazdırılan formda seçilen tüm materyaller işaretli çıkar"]},
@@ -4946,7 +4963,10 @@ function refreshAfterLinkFetch(coll, id) {
   }, 800);
 }
 function v3dJobFiles(j) {
-  return (j.files || []).concat((j.designFiles || []).map(f => Object.assign({}, f, { kind: 'design' })));
+  // Kayıt bazen liste yerine nesne olarak gelebilir ({0:…,2:…}) — her durumda listeye çevir
+  const arr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(x => x && typeof x === 'object') : []);
+  if (!j) return [];
+  return arr(j.files).concat(arr(j.designFiles).map(f => Object.assign({}, f, { kind: 'design' })));
 }
 
 

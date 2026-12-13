@@ -1869,7 +1869,7 @@ function renderJobsByStage() {
     }
     const scanCell = !accepted
       ? `<span style="color:var(--text-soft);font-size:10.5px;font-style:italic">Önce işi kabul edin</span>`
-      : (fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'scan')">📦 ${fileCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>');
+      : (fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'scan')">📦 ${fileCount} dosya</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>');
     const rowStyle = declined ? ' style="background:#f3f4f6;opacity:.8"'
       : (requiresAcceptance && !accepted) ? ' style="background:#fffbeb"'
       : (j.designStatus === 'revision') ? ' style="background:#fff5f5"' : '';
@@ -1982,7 +1982,7 @@ function renderCompletedJobs() {
       <td data-label="İş">${escHtml(j.type||'-')}${j.orderGroupId ? ` <span title="Bu, aynı siparişin ${escHtml(j.orderGroupTotal||'')} kaleminden biri" style="font-size:9px;color:var(--primary);font-weight:700">🔗</span>` : ''}${jobInfoBlockHtml(j)}</td>
       <td data-label="Teslim">${fmtDate(j.dateout)}</td>
       <td data-label="${dateHeader}">${escHtml(completedStr)}</td>
-      <td data-label="Tarama">${fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'scan')">📦 ${fileCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td data-label="Tarama">${fileCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'scan')">📦 ${fileCount} dosya</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="Tasarım">
         <div style="display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:170px">
           ${designCount ? `<button class="btn btn-sm btn-outline" onclick="openFileManager(${jid}, 'design')">🎨 ${designCount} dosya</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}
@@ -2769,7 +2769,14 @@ const Viewer3D = (() => {
 // 3D önizleme: vakanın tüm taramaları ve tasarımları birlikte (exocad gibi hizalı) açılır
 function isExtLink(f) { return !!(f && f.url && /^🔗/.test(String(f.name || ''))); }
 function v3dJobFiles(j) {
-  return (j.files || []).concat((j.designFiles || []).map(f => Object.assign({}, f, { kind: 'design' })));
+  // Kayıt bazen liste yerine nesne olarak gelebilir ({0:…,2:…}) — her durumda listeye çevir
+  const arr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(x => x && typeof x === 'object') : []);
+  if (!j) return [];
+  return arr(j.files).concat(arr(j.designFiles).map(f => Object.assign({}, f, { kind: 'design' })));
+}
+function v3dBtnHtml(j) {
+  const n = j ? v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length : 0;
+  return n ? ` <button type="button" class="btn btn-sm btn-primary" style="margin-top:4px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();openJob3D(${Number(j.id)})">🦷 3D</button>` : '';
 }
 function openJob3D(jobId) {
   const j = allJobs.find(x => x.id === jobId);
@@ -3492,6 +3499,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.7.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["İş listesinde dosya düğmesinin yanında tek tıkla \"🦷 3D\""]},
   {"v": "2.6.0", "d": "13.12.2026", "t": "exocad tarzı 3D önizleme", "items": ["Tarama/tasarım dosyaları penceresinde \"🦷 3D görüntüle\": üst çene, alt çene, kapanış ve tasarım exocad'deki gibi tek ekranda, hizalı açılır", "Her dosyanın yanında \"3D\" düğmesi; ZIP içindeki STL/PLY/OBJ dosyaları da açılır", "Görünüm düğmeleri (Ön, Sağ, Sol, Üst/Alt çene okluzal), parça gizleme ve ◐ saydamlık"]},
   {"v": "2.5.0", "d": "13.12.2026", "t": "Çoklu materyal seçimi", "items": ["Sipariş formunda materyal artık birden fazla seçilebilir (örn. Zirconia + Seramik Kompozit)", "Yeni materyal seçeneği: SERAMİK KOMPOZİT", "Yazdırılan formda seçilen tüm materyaller işaretli çıkar"]},
   {"v": "2.4.0", "d": "13.12.2026", "t": "Beni hatırla", "items": ["Giriş ekranında \"Beni hatırla\" (varsayılan açık): işaretliyse bu cihaz şifre sormadan açılır; işaretsizse pencere kapanınca oturum biter", "Tarayıcı artık şifreyi kendi şifre yöneticisine kaydetmeyi teklif eder; Enter ile giriş yapılır"]},
