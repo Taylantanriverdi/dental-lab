@@ -649,7 +649,7 @@ body{background:var(--bg)}
     </div>
     <div class="field">
       <label class="f-label">Şifre</label>
-      <input type="password" id="login-password" class="inp" placeholder="••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doctorLogin()">
+      <input type="password" id="login-password" class="inp" placeholder="••••••" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doctorLogin()">
     </div>
     <button class="btn btn-primary" onclick="doctorLogin()" id="login-btn">Giriş Yap</button>
     <div class="login-hint">Kullanıcı adı ve şifreniz yoksa laboratuvarınızla iletişime geçip Hekim Portalı girişi tanımlanmasını isteyin.</div>
@@ -1097,6 +1097,36 @@ function authEmail(kind, id) { return `${kind}${id}.${WORKSPACE}@${AUTH_MAIL_DOM
 // Firebase en az 6 karakter ister; mevcut kısa şifreler bozulmasın diye tüm
 // uygulamalar şifreye aynı sabit eki ekler (Yönetim Sistemi'yle BİREBİR aynı).
 function authPw(pw) { return String(pw) + '#DgC'; }
+
+// Giriş şifresi adayları: yazıldığı gibi, baştaki/sondaki boşluksuz ve
+// telefonun otomatik büyük harf yaptığı ilk harf küçültülmüş hâli.
+function loginPwCandidates(p) {
+  const out = [p];
+  const t = String(p).trim(); if (t && out.indexOf(t) < 0) out.push(t);
+  const f = t.charAt(0); const lo = f.toLocaleLowerCase('tr-TR');
+  if (f && f !== lo) { const v = lo + t.slice(1); if (out.indexOf(v) < 0) out.push(v); }
+  return out;
+}
+async function signInWithCandidates(email, p) {
+  let last = null;
+  for (const c of loginPwCandidates(p)) {
+    try { const cred = await fbAuth.signInWithEmailAndPassword(email, authPw(c)); return { cred, pw: c }; }
+    catch (e) {
+      last = e;
+      const code = e && e.code || '';
+      if (code !== 'auth/invalid-credential' && code !== 'auth/wrong-password' && code !== 'auth/invalid-login-credentials') throw e;
+    }
+  }
+  throw last;
+}
+function authErrText(code, fallback) {
+  if (code === 'auth/too-many-requests') return 'Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.';
+  if (code === 'auth/network-request-failed') return 'İnternet bağlantısı yok.';
+  if (code === 'auth/user-disabled') return 'Hesap devre dışı bırakılmış. Laboratuvarla iletişime geçin.';
+  if (code === 'auth/operation-not-allowed') return 'Firebase\'de E-posta/Şifre girişi kapalı (yönetici: Firebase Console → Authentication → Sign-in method → Email/Password → Etkinleştir).';
+  if (code === 'auth/user-not-found') return 'Hesap henüz oluşturulmamış. Yönetim Sistemi → Ayarlar → Güvenlik kartında "Hesapları eşitle"ye basın.';
+  return fallback;
+}
 function loginKey(u) { return normUser(u).replace(/[.#$\[\]\/]/g, '_'); }
 
 let SECURE = false;
@@ -1653,14 +1683,12 @@ async function secureDoctorLogin(u, p) {
     const drId = idSnap.val();
     if (drId === null || drId === undefined) { fail('Kullanıcı adı veya şifre hatalı.'); return; }
     _lastLoginPw = p;
-    await fbAuth.signInWithEmailAndPassword(authEmail('d', drId), authPw(p));
+    const r = await signInWithCandidates(authEmail('d', drId), p);
+    _lastLoginPw = r.pw;
     _authBusy = false; // devamını onAuthStateChanged → loadSecureDoctor yapar
   } catch (err) {
     const code = err && err.code || '';
-    if (code === 'auth/too-many-requests') fail('Çok fazla hatalı deneme. Birkaç dakika sonra tekrar deneyin.');
-    else if (code === 'auth/network-request-failed') fail('İnternet bağlantısı yok.');
-    else if (code === 'auth/user-disabled') fail('Hesabınız devre dışı bırakılmış. Laboratuvarla iletişime geçin.');
-    else fail('Kullanıcı adı veya şifre hatalı.');
+    fail(authErrText(code, 'Kullanıcı adı veya şifre hatalı.'));
   }
 }
 
@@ -3869,6 +3897,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.7.1", "d": "13.12.2026", "t": "Giriş düzeltmesi", "items": ["Şifredeki fazladan boşluk ve telefonun otomatik büyük harfi girişi artık engellemiyor"]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "Telefona anlık bildirim", "items": ["\"🔔 Bildirimleri aç\": işin aşaması değişince (tasarım → üretim → son kontrol → tamamlandı → teslim) ve siparişiniz işleme alınınca telefonunuza bildirim gelir — portal kapalıyken de. Bildirime dokununca ilgili iş açılır; teslimde doğrudan değerlendirme ekranı.", "iPhone'da bildirim için portalı ana ekrana ekleme adımları gösterilir; izin reddedildiyse tekrar tekrar sorulmaz.", "Dosya yükleme artık Firebase'deki depolama kuralları yayınlanmamış olsa da çalışır: yeni klasöre izin yoksa dosya otomatik olarak eski klasöre yüklenir (kurallar yayınlanınca kendiliğinden yeni klasöre döner)."]},
   {"v": "2.6.1", "d": "13.12.2026", "t": "Ayrı oturumlar", "items": ["Oturumlar artık uygulama başına ayrı: aynı tarayıcıda Yönetim Sistemi, Gelen İşler Paneli, Teknisyen Paneli ve Hekim Portalı birlikte açıkken birine giriş yapmak diğerinin oturumunu kapatmıyor (\"Oturum sona erdi\" hatası giderildi).", "Bu güncellemeden sonra her uygulamada bir kez yeniden giriş yapmanız gerekir."]},
   {"v": "2.6.0", "d": "13.12.2026", "t": "Telefon uygulaması, WhatsApp ve QR kısayolları", "items": ["Telefonda alt menü: Yeni İş, İşlerim, Gönderilen, Cari ve WhatsApp tek dokunuşla; uygulama gibi kullanım.", "\"Telefona ekle\": portal ana ekrana DIGICAD Hekim simgesiyle eklenir ve ayrı bir uygulama gibi açılır (Android'de tek dokunuş, iPhone'da adım adım tarif).", "Laboratuvara WhatsApp: üst menüde ve her işin sohbetinde; iş sohbetinden açılınca hasta, iş ve iş numarası mesaja hazır yazılır.", "QR ve linkle gelen kısayollar: davet linki kullanıcı adını hazır doldurur; teslimat mesajındaki link doğrudan işin değerlendirme ekranını, durum mesajındaki link işin sohbetini açar.", "Yeni uygulama simgeleri ve renkleri."]},
