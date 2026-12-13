@@ -678,13 +678,22 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .v3d-btn{width:40px;height:40px;border-radius:11px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:17px;cursor:pointer}
 .v3d-stage{position:relative;flex:1;min-height:0}
 .v3d-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-.v3d-msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;white-space:pre-line;padding:24px;font-size:13.5px;color:#172A2E;pointer-events:none}
+.v3d-msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;white-space:pre-line;padding:24px;font-size:13.5px;color:#EEF1EF;pointer-events:none}
 .v3d-files{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px;background:#fff;border-top:1px solid #D5DEDB}
 .v3d-chip{display:flex;align-items:center;gap:7px;border:1.5px solid #D5DEDB;background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;cursor:pointer;color:#5b6b6e;max-width:100%}
 .v3d-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3d-chip.on{color:#172A2E;border-color:#0E6B6B}
 .v3d-chip .sw{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1px solid rgba(0,0,0,.2)}
 .v3d-chip:not(.on) .sw{opacity:.3}
+.v3d-views{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:3px;background:rgba(23,42,46,.88);padding:4px;border-radius:12px;max-width:calc(100% - 20px);overflow-x:auto;z-index:2;scrollbar-width:none}
+.v3d-view{border:0;background:transparent;color:#cfe0e2;font:inherit;font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.v3d-view.on{background:#0E6B6B;color:#fff}
+.v3d-view:focus-visible,.v3d-tr:focus-visible,.v3d-chip:focus-visible{outline:2px solid #C8963E;outline-offset:2px}
+.v3d-lab{display:flex;flex-direction:column;min-width:0;line-height:1.15;text-align:left}
+.v3d-lab b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+.v3d-lab small{font-size:10.5px;color:#7d8c8f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.v3d-tr{border:1px solid #D5DEDB;background:#fff;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;color:#5b6b6e;flex:none;padding:0;line-height:1}
+.v3d-tr.on{background:#172A2E;color:#fff;border-color:#172A2E}
 
 /* 📎 Sipariş Formu taramaları · 🏷️ vaka QR */
 .of-files-card{max-width:720px;margin:14px auto 0}
@@ -5738,8 +5747,8 @@ function openFileManager(jobId, fileType) {
 }
 function openFm3D(i) {
   const found = _findJobOrPending(_fmJobId); if (!found) return;
-  const j = found.record; const files = _fmFileType === 'scan' ? (j.files || []) : (j.designFiles || []);
-  Viewer3D.open(i == null ? files : [files[i]], `${j.patient || '—'} · ${j.type || ''}`);
+  const j = found.record;
+  Viewer3D.open(v3dJobFiles(j), `${j.patient || '—'} · ${j.type || ''}`);
 }
 function closeFileManager() {
   closeModal('file-manager-modal');
@@ -5801,7 +5810,7 @@ async function downloadAllJobDesignFiles(jobId) {
   const found = _findJobOrPending(jobId);
   const j = found ? found.record : null;
   if (!j) { toast('İş bulunamadı!', 'error'); return; }
-  const files = Array.isArray(j.designFiles) ? j.designFiles : [];
+  const files = openExtLinksFirst(Array.isArray(j.designFiles) ? j.designFiles : []);
   if (!files.length) { toast('Bu işte indirilecek tasarım dosyası yok', 'info'); return; }
   if (typeof JSZip === 'undefined') { toast('ZIP kütüphanesi yüklenemedi', 'error'); return; }
 
@@ -9037,12 +9046,13 @@ function renderOrderFiles() {
   if (!rows.length) { el.innerHTML = ''; return; }
   el.innerHTML = rows.map(({ f, src }, i) => {
     const k = src ? null : _ofFiles.indexOf(f);
-    return `<div class="of-file"><span aria-hidden="true">${Viewer3D.isViewable(f.name) ? '🦷' : '📄'}</span>
+    return `<div class="of-file"><span aria-hidden="true">${isExtLink(f) ? '' : Viewer3D.isViewable(f.name) ? '🦷' : '📄'}</span>
       <span class="nm" title="${escHtml(f.name || '')}">${escHtml(f.name || 'dosya')}</span>
       ${src ? '<span class="src">Hekimden</span>' : ''}
       ${f.uploading ? `<span class="bar" aria-label="Yükleniyor %${f.progress || 0}"><i style="width:${f.progress || 0}%"></i></span>` : ''}
       ${f.error ? `<span class="st" style="color:var(--danger)">yüklenemedi</span>${f.file ? `<button type="button" class="fm-3d" onclick="retryOrderFile(${k})">↻ Tekrar dene</button>` : ''}<button type="button" class="fm-3d" style="border-color:#C8963E;color:#8a5a12" onclick="showStorageHelp()">Neden?</button>` : `<span class="st">${f.size ? (f.size / 1048576).toFixed(1) + ' MB' : ''}</span>`}
-      ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" class="fm-3d" onclick="Viewer3D.open([${src ? `_ofSourceFiles()[${i}]` : `_ofFiles[${k}]`}], 'Sipariş formu')">3D</button>` : ''}
+      ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" class="fm-3d" onclick="Viewer3D.open(_ofSourceFiles().concat(_ofFiles), 'Sipariş formu')">3D</button>` : ''}
+      ${isExtLink(f) ? `<a class="fm-3d" href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="text-decoration:none">Aç ↗</a>` : ''}
       ${src ? '' : `<button type="button" class="fm-file-del" onclick="removeOrderFile(${k})" aria-label="${escHtml(f.name || '')} kaldır">✕</button>`}</div>`;
   }).join('');
 }
@@ -10898,7 +10908,7 @@ function renderDoctorSubmissions() {
     const teethStr = teeth.length ? `${jawLabel}: ${teeth.join(', ')}` : jawLabel;
     const files = Array.isArray(s.files) ? s.files : [];
     const filesHtml = files.length
-      ? files.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="badge-spec" style="text-decoration:none;display:inline-block;margin:2px 3px 0 0" title="${escHtml(f.name)}">📎 ${escHtml((f.name||'dosya').length>14 ? f.name.slice(0,14)+'…' : f.name)}</a>`).join('')
+      ? files.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="badge-spec" style="text-decoration:none;display:inline-block;margin:2px 3px 0 0" title="${escHtml(f.name)}">${isExtLink(f) ? '' : '📎 '}${escHtml((f.name||'dosya').length>14 ? f.name.slice(0,14)+'…' : f.name)}</a>`).join('')
       : '<span style="color:var(--text-soft);font-size:11px">—</span>';
     const jobTypeList = Array.isArray(s.jobTypes) && s.jobTypes.length
       ? s.jobTypes
@@ -11029,7 +11039,7 @@ function _buildSubmissionInfoText(s) {
 async function downloadAllSubmissionFiles(id) {
   const s = DB.doctorSubmissions && DB.doctorSubmissions[id];
   if (!s) { toast('Kayıt bulunamadı!', 'error'); return; }
-  const files = Array.isArray(s.files) ? s.files : [];
+  const files = openExtLinksFirst(Array.isArray(s.files) ? s.files : []);
   if (!files.length) { toast('Bu talepte indirilecek dosya yok', 'info'); return; }
   if (typeof JSZip === 'undefined') { toast('ZIP kütüphanesi yüklenemedi — internet bağlantınızı kontrol edin', 'error'); return; }
 
@@ -11107,7 +11117,7 @@ async function downloadAllJobFiles(jobId) {
   const found = _findJobOrPending(jobId);
   const j = found ? found.record : null;
   if (!j) { toast('İş bulunamadı!', 'error'); return; }
-  const files = Array.isArray(j.files) ? j.files : [];
+  const files = openExtLinksFirst(Array.isArray(j.files) ? j.files : []);
   if (!files.length) { toast('Bu işte indirilecek tarama dosyası yok', 'info'); return; }
   if (typeof JSZip === 'undefined') { toast('ZIP kütüphanesi yüklenemedi — internet bağlantınızı kontrol edin', 'error'); return; }
 
@@ -14893,6 +14903,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.12.0", "d": "13.12.2026", "t": "exocad tarzı 3D önizleme ve hekim bağlantıları", "items": ["3D önizleme exocad'deki gibi: vakanın üst çene, alt çene, kapanış ve tasarım dosyaları tek ekranda, birbirine hizalı açılır", "Parçalar dosya adından tanınır (UpperJaw/LowerJaw/Bite/Preparation/Antagonist, üst/alt çene) ve farklı renklerle gösterilir; kapanış yarı saydam", "Görünüm düğmeleri: Ön, Sağ, Sol, Üst çene okluzal, Alt çene okluzal (okluzal görünümde karşı çene gizlenir)", "Her parça tek dokunuşla gizlenir/gösterilir, ◐ ile saydam yapılır; ön taraf ve yukarı yön otomatik bulunur", "Daha iyi derinlik için koyu arka plan ve yönlü ışık", "Hekimin gönderdiği WeTransfer/Drive bağlantıları dosya listesinde \"🔗\" ile görünür, \"Aç ↗\" ile açılır", "\"Tümünü İndir\" bağlantıları atlar ve bunu bildirir"]},
   {"v": "2.11.0", "d": "13.12.2026", "t": "Çoklu materyal seçimi", "items": ["Sipariş formunda materyal artık birden fazla seçilebilir (örn. Zirconia + Seramik Kompozit)", "Yeni materyal seçeneği: SERAMİK KOMPOZİT", "Yazdırılan formda seçilen tüm materyaller işaretli çıkar"]},
   {"v": "2.10.2", "d": "13.12.2026", "t": "Personel hesabını onar", "items": ["Ayarlar → Güvenlik: \"🛠 Personel hesabını onar\" düğmesi; personel girişinin şifresini ve yetkisini yeniden ayarlar"]},
   {"v": "2.10.1", "d": "13.12.2026", "t": "Personel şifresi görünür", "items": ["Ayarlar → Güvenlik kartında Gelen İşler Paneli'nin giriş şifresi açıkça yazıyor (tıklayınca tamamı seçilir)"]},
@@ -15047,7 +15058,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 // ═══════════════════════════════════════════════════════
 const Viewer3D = (() => {
   const EXT_RE = /\.(stl|ply|obj)$/i;
-  const TINTS = [[0.93, 0.89, 0.80], [0.72, 0.82, 0.86], [0.80, 0.88, 0.76], [0.90, 0.78, 0.80], [0.85, 0.82, 0.92]];
   let gl = null, canvas = null, prog = null, meshes = [], cam = null, raf = 0, ui = null, _abort = null;
 
   const isViewable = name => EXT_RE.test(String(name || ''));
@@ -15220,12 +15230,36 @@ const Viewer3D = (() => {
   const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
   const trans = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 
+  // ── Parça türleri (exocad'deki gibi dosya adından tanınır) ──
+  const ROLES = {
+    upper:  { label: 'Üst çene',    tint: [0.94, 0.90, 0.82], o: 1 },
+    lower:  { label: 'Alt çene',    tint: [0.84, 0.87, 0.90], o: 2 },
+    prep:   { label: 'Preparasyon', tint: [0.94, 0.90, 0.82], o: 3 },
+    antag:  { label: 'Antagonist',  tint: [0.84, 0.87, 0.90], o: 4 },
+    bite:   { label: 'Kapanış',     tint: [0.45, 0.68, 0.86], o: 5, alpha: 0.5 },
+    design: { label: 'Tasarım',     tint: [0.98, 0.86, 0.52], o: 6 },
+    other:  { label: 'Model',       tint: [0.80, 0.88, 0.76], o: 7 }
+  };
+  const OTHER_TINTS = [[0.80, 0.88, 0.76], [0.90, 0.78, 0.80], [0.85, 0.82, 0.92], [0.72, 0.82, 0.86]];
+  function roleOf(f) {
+    const n = String(f.name || '').toLocaleLowerCase('tr-TR').replace(/ü/g, 'u').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o');
+    const w = (re) => re.test(n);
+    if (w(/bite|buccal|kapanis|occlusion|okluzyon|registr|kapanis/)) return 'bite';
+    if (f.kind === 'design' || w(/design|tasarim|restor|crown|kron|bridge|kopru|cad[_\- ]?out/)) return 'design';
+    if (w(/antag/)) return 'antag';
+    if (w(/prep/)) return 'prep';
+    if (w(/upper|maxil|(^|[^a-z])ust([^a-z]|cene|$)|ustcene|(^|[_\-. ])u\.(stl|ply|obj)$/)) return 'upper';
+    if (w(/lower|mandib|(^|[^a-z])alt([^a-z]|cene|$)|altcene|(^|[_\-. ])l\.(stl|ply|obj)$/)) return 'lower';
+    return 'other';
+  }
+
   const VS = `attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat4 mvp;uniform mat4 mv;varying vec3 vn;varying vec3 vc;
     void main(){gl_Position=mvp*vec4(p,1.0);vn=(mv*vec4(n,0.0)).xyz;vc=c;}`;
-  const FS = `precision mediump float;varying vec3 vn;varying vec3 vc;uniform vec3 tint;uniform float useCol;
-    void main(){vec3 N=normalize(vn);float d=abs(N.z);float rim=pow(1.0-d,2.0);
-    vec3 base=mix(tint,vc,useCol);float s=pow(d,28.0)*0.25;
-    vec3 col=base*(0.28+0.72*d)+vec3(s)+vec3(0.05)*rim;gl_FragColor=vec4(col,1.0);}`;
+  const FS = `precision mediump float;varying vec3 vn;varying vec3 vc;uniform vec3 tint;uniform float useCol;uniform float alpha;
+    void main(){vec3 N=normalize(vn);if(N.z<0.0)N=-N;
+    float k=max(dot(N,normalize(vec3(-0.35,0.5,0.8))),0.0);float f=max(dot(N,normalize(vec3(0.55,-0.25,0.8))),0.0);
+    vec3 base=mix(tint,vc,useCol);vec3 H=normalize(normalize(vec3(-0.35,0.5,0.8))+vec3(0.0,0.0,1.0));float s=pow(max(dot(N,H),0.0),40.0)*0.35;
+    vec3 col=base*(0.18+0.66*k+0.24*f)+vec3(s);gl_FragColor=vec4(col,alpha);}`;
 
   function initGL() {
     gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true }) || canvas.getContext('experimental-webgl');
@@ -15235,11 +15269,12 @@ const Viewer3D = (() => {
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(prog); gl.useProgram(prog);
     gl.enable(gl.DEPTH_TEST);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   function upload(data, tint) {
     const mk = arr => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
-    return { pb: mk(data.pos), nb: mk(normalsFor(data.pos)), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col };
+    return { pb: mk(data.pos), nb: mk(normalsFor(data.pos)), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col, alpha: 1 };
   }
 
   function bounds() {
@@ -15249,43 +15284,120 @@ const Viewer3D = (() => {
     return { c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1e-3, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
   }
 
-  function resetView() {
+  // ── Yön tahmini: hangi taraf yukarı (üst çene), hangisi ön (kesiciler) ──
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let R = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  function detectFrame() {
+    const all = meshes.filter(m => m.role !== 'design');
+    const use = all.length ? all : meshes;
+    if (!use.length) return;
+    const cen = ms => { let s = [0, 0, 0], n = 0; ms.forEach(m => { s = [s[0] + m.cen[0] * m.tris, s[1] + m.cen[1] * m.tris, s[2] + m.cen[2] * m.tris]; n += m.tris; }); return n ? scl(s, 1 / n) : null; };
+    const U = cen(use.filter(m => m.role === 'upper')), L = cen(use.filter(m => m.role === 'lower'));
+    let up = null;
+    if (U && L && Math.hypot(...sub(U, L)) > 1e-6) up = nrm(sub(U, L));
+    if (!up) {
+      // Tek çene: en ince eksen yukarıdır (diş arkı yatay düzlemde yayılır)
+      let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      use.forEach(m => { for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], m.bmin[k]); mx[k] = Math.max(mx[k], m.bmax[k]); } });
+      const ext = [0, 1, 2].map(k => mx[k] - mn[k]); const k = ext.indexOf(Math.min(...ext));
+      up = [0, 0, 0]; up[k] = 1;
+      // Diş uçları ortalamadan uzağa bakar: alt çenede yukarı, üst çenede aşağı
+      const c = cen(use), mid = (mn[k] + mx[k]) / 2;
+      const teethSide = c[k] < mid ? 1 : -1;   // taban tarafında kütle fazla, dişler öbür tarafta
+      const onlyUpper = use.every(m => m.role === 'upper' || m.role === 'bite');
+      up[k] = onlyUpper ? -teethSide : teethSide;
+    }
+    // Yatay düzlemde iki eksen: dünyadaki eksenlerin düzleme izdüşümü
+    const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => sub(a, scl(up, dot(a, up)))).sort((a, b) => Math.hypot(...b) - Math.hypot(...a));
+    const e1 = nrm(axes[0]); const e2 = nrm(crs(up, e1));
+    // Örnek noktalar ile genişlik/derinlik ve ön yön
+    const pts = [];
+    use.forEach(m => { const p = m.sample; for (let i = 0; i < p.length; i += 3) pts.push([p[i], p[i + 1], p[i + 2]]); });
+    const stat = e => { let mn = Infinity, mx = -Infinity, s = 0; pts.forEach(p => { const v = dot(p, e); if (v < mn) mn = v; if (v > mx) mx = v; s += v; }); return { ext: mx - mn, shift: s / Math.max(1, pts.length) - (mn + mx) / 2 }; };
+    const s1 = stat(e1), s2 = stat(e2);
+    // Ark: genişlik derinlikten büyüktür; ağırlık merkezi kesicilere (öne) kaymıştır
+    let depth = s1.ext < s2.ext ? e1 : e2; const sd = s1.ext < s2.ext ? s1 : s2;
+    const front = sd.shift >= 0 ? depth : scl(depth, -1);
+    const right = nrm(crs(up, front));
+    R = [right[0], up[0], front[0], 0, right[1], up[1], front[1], 0, right[2], up[2], front[2], 0, 0, 0, 0, 1];
+  }
+
+  const VIEWS = {
+    front: { yaw: 0, pitch: 0.22, label: 'Ön' },
+    right: { yaw: Math.PI / 2, pitch: 0.15, label: 'Sağ' },
+    left:  { yaw: -Math.PI / 2, pitch: 0.15, label: 'Sol' },
+    upper: { yaw: 0, pitch: -Math.PI / 2 + 0.001, label: 'Üst çene okluzal', hide: ['lower', 'antag', 'bite'] },
+    lower: { yaw: 0, pitch: Math.PI / 2 - 0.001, label: 'Alt çene okluzal', hide: ['upper', 'bite'] }
+  };
+  let _anim = 0;
+  function fit() {
     const b = bounds();
-    // Dar (dikey) telefon ekranında da modelin tamamı sığsın: dikey ve yatay
-    // görüş açısından küçük olanına göre uzaklık hesaplanır.
     const asp = canvas && canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 1;
     const fovV = 0.75, fovH = 2 * Math.atan(Math.tan(fovV / 2) * asp);
-    const fit = b.r / Math.sin(Math.min(fovV, fovH) / 2) * 1.08;
-    cam = { yaw: 0, pitch: -0.35, dist: fit, c: b.c, r: b.r, px: 0, py: 0 };
-    draw();
+    return { c: b.c, r: b.r, dist: b.r / Math.sin(Math.min(fovV, fovH) / 2) * 1.08 };
   }
+  function setView(name, instant) {
+    const v = VIEWS[name] || VIEWS.front;
+    // Okluzal görünümde karşı çene ve kapanış gizlenir; ön/yan görünümde tümü görünür
+    meshes.forEach(m => { m.visible = !(v.hide && v.hide.includes(m.role)); });
+    syncChips();
+    const f = fit();
+    const from = cam ? Object.assign({}, cam) : null;
+    const to = { yaw: v.yaw, pitch: v.pitch, dist: f.dist, c: f.c, r: f.r, px: 0, py: 0 };
+    cancelAnimationFrame(_anim);
+    if (!from || instant) { cam = to; draw(); return; }
+    // en kısa yoldan dön
+    let dy = to.yaw - from.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const t0 = performance.now(), T = 320;
+    const step = now => {
+      const t = Math.min(1, (now - t0) / T), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      cam = { yaw: from.yaw + dy * e, pitch: from.pitch + (to.pitch - from.pitch) * e, dist: from.dist + (to.dist - from.dist) * e,
+        c: [0, 1, 2].map(k => from.c[k] + (to.c[k] - from.c[k]) * e), r: to.r, px: from.px * (1 - e), py: from.py * (1 - e) };
+      draw();
+      if (t < 1) _anim = requestAnimationFrame(step);
+    };
+    _anim = requestAnimationFrame(step);
+  }
+  function resetView() { setView('front'); }
 
   function draw() {
     if (!gl || !cam) return;
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
+      if (!gl || !cam) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
-      gl.clearColor(0.93, 0.95, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clearColor(0.27, 0.33, 0.37, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const P = persp(0.75, w / Math.max(1, h), cam.r * 0.02, cam.dist + cam.r * 6);
       let MV = trans(-cam.c[0], -cam.c[1], -cam.c[2]);
+      MV = mul(R, MV);
       MV = mul(rotY(cam.yaw), MV); MV = mul(rotX(cam.pitch), MV);
       MV = mul(trans(cam.px, cam.py, -cam.dist), MV);
       gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mvp'), false, new Float32Array(mul(P, MV)));
       gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mv'), false, new Float32Array(MV));
       const lp = gl.getAttribLocation(prog, 'p'), ln = gl.getAttribLocation(prog, 'n'), lc = gl.getAttribLocation(prog, 'c');
-      meshes.forEach(m => {
-        if (!m.visible) return;
+      const one = m => {
         gl.bindBuffer(gl.ARRAY_BUFFER, m.pb); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.enableVertexAttribArray(ln); gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
         if (m.cb) { gl.bindBuffer(gl.ARRAY_BUFFER, m.cb); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 3, gl.FLOAT, false, 0, 0); }
         else { gl.disableVertexAttribArray(lc); gl.vertexAttrib3f(lc, 1, 1, 1); }
         gl.uniform3fv(gl.getUniformLocation(prog, 'tint'), m.tint);
-        gl.uniform1f(gl.getUniformLocation(prog, 'useCol'), m.hasCol ? 1 : 0);
+        gl.uniform1f(gl.getUniformLocation(prog, 'useCol'), m.hasCol && m.useCol !== false ? 1 : 0);
+        gl.uniform1f(gl.getUniformLocation(prog, 'alpha'), m.alpha);
         gl.drawArrays(gl.TRIANGLES, 0, m.count);
-      });
+      };
+      // Önce opak parçalar, sonra saydamlar (derinlik yazmadan)
+      gl.disable(gl.BLEND); gl.depthMask(true);
+      meshes.forEach(m => { if (m.visible && m.alpha >= 1) one(m); });
+      gl.enable(gl.BLEND); gl.depthMask(false);
+      meshes.forEach(m => { if (m.visible && m.alpha < 1) one(m); });
+      gl.depthMask(true); gl.disable(gl.BLEND);
     });
   }
 
@@ -15335,16 +15447,26 @@ const Viewer3D = (() => {
 
   function fmtMB(b) { return b ? (b / 1048576).toFixed(1) + ' MB' : ''; }
 
-  // files: [{name,url,size}], title: string
+
+  function syncChips() {
+    if (!ui) return;
+    ui.querySelectorAll('.v3d-chip').forEach(b => {
+      const m = meshes[+b.dataset.i]; if (!m) return;
+      b.classList.toggle('on', m.visible); b.setAttribute('aria-pressed', m.visible);
+      const t = b.querySelector('.v3d-tr'); if (t) { t.classList.toggle('on', m.alpha < 1); t.setAttribute('aria-pressed', m.alpha < 1); }
+    });
+  }
+
+  // files: [{name,url,size,kind?}], title: string
   async function open(files, title) {
     files = (files || []).filter(f => f && f.url && isViewable(f.name));
     if (!files.length) return;
     close();
     ui = document.createElement('div');
     ui.className = 'v3d'; ui.setAttribute('role', 'dialog'); ui.setAttribute('aria-modal', 'true'); ui.setAttribute('aria-label', '3D tarama görüntüleyici');
-    ui.innerHTML = `<div class="v3d-top"><div class="v3d-t"><b></b><small>Döndür: sürükle · Yakınlaştır: iki parmak / tekerlek · Sıfırla: çift dokun</small></div>
+    ui.innerHTML = `<div class="v3d-top"><div class="v3d-t"><b></b><small>Döndür: sürükle · Kaydır: sağ tık / Shift · Yakınlaştır: tekerlek / iki parmak</small></div>
       <button type="button" class="v3d-btn" data-act="reset" aria-label="Görünümü sıfırla">⟲</button><button type="button" class="v3d-btn" data-act="close" aria-label="Kapat">✕</button></div>
-      <div class="v3d-stage"><canvas></canvas><div class="v3d-msg" aria-live="polite"></div></div>
+      <div class="v3d-stage"><canvas></canvas><div class="v3d-views" role="toolbar" aria-label="Görünüm"></div><div class="v3d-msg" aria-live="polite"></div></div>
       <div class="v3d-files"></div>`;
     ui.querySelector('.v3d-t b').textContent = title || '3D tarama';
     document.body.appendChild(ui);
@@ -15359,51 +15481,90 @@ const Viewer3D = (() => {
     bindInput();
     const filesEl = ui.querySelector('.v3d-files');
     _abort = new AbortController();
-    meshes = [];
+    meshes = []; R = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const errors = [];
+    // Önce tümü indirilir, sonra birlikte gösterilir (hizalı açılsın)
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
-      setMsg(`${f.name} indiriliyor… ${fmtMB(f.size)}`);
+      setMsg(`${f.name} indiriliyor… ${fmtMB(f.size)}${files.length > 1 ? `  (${i + 1}/${files.length})` : ''}`);
       try {
-        const buf = await fetchWithProgress(f.url, p => setMsg(`${f.name} indiriliyor… %${Math.round(p * 100)}`), _abort.signal);
+        const buf = await fetchWithProgress(f.url, p => setMsg(`${f.name} indiriliyor… %${Math.round(p * 100)}${files.length > 1 ? `  (${i + 1}/${files.length})` : ''}`), _abort.signal);
         if (!ui) return;
         setMsg(`${f.name} hazırlanıyor…`);
         await new Promise(r => setTimeout(r, 0));
         const data = parse(f.name, buf);
-        const m = upload(data, TINTS[i % TINTS.length]);
-        m.name = f.name;
-        let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-        for (let k = 0; k < data.pos.length; k += 3) for (let a = 0; a < 3; a++) { const v = data.pos[k + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
-        m.bmin = mn; m.bmax = mx; m.tris = data.pos.length / 9;
+        const role = roleOf(f);
+        const tint = role === 'other' ? OTHER_TINTS[meshes.filter(m => m.role === 'other').length % OTHER_TINTS.length] : ROLES[role].tint;
+        const m = upload(data, tint);
+        m.name = f.name; m.role = role; m.alpha = ROLES[role].alpha || 1;
+        let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], cs = [0, 0, 0];
+        const P = data.pos, N = P.length / 3;
+        for (let k = 0; k < P.length; k += 3) for (let a = 0; a < 3; a++) { const v = P[k + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; cs[a] += v; }
+        m.bmin = mn; m.bmax = mx; m.tris = P.length / 9; m.cen = [cs[0] / N, cs[1] / N, cs[2] / N];
+        const stride = Math.max(1, Math.floor(N / 4000)), smp = [];
+        for (let v = 0; v < N; v += stride) smp.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+        m.sample = smp;
         meshes.push(m);
-        if (meshes.length === 1) resetView(); else draw();
       } catch (e) {
         if (e.name === 'AbortError') return;
         errors.push(`${f.name}: ${/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'indirilemedi (internet bağlantısı ya da sunucu izin ayarı — kılavuzdaki CORS adımı)' : e.message}`);
       }
     }
     if (!ui) return;
+    meshes.sort((a, b) => ROLES[a.role].o - ROLES[b.role].o);
     setMsg(errors.length ? errors.join('\n') : '');
-    if (meshes.length) resetView();
-    filesEl.innerHTML = meshes.map((m, i) => `<button type="button" class="v3d-chip on" data-i="${i}" aria-pressed="true"><span class="sw" style="background:${m.hasCol ? 'conic-gradient(#e6c9b0,#d98c9b,#f3efe6,#e6c9b0)' : 'rgb(' + m.tint.map(x => Math.round(x * 255)).join(',') + ')'}"></span></button>`).join('');
-    filesEl.querySelectorAll('.v3d-chip').forEach((b, i) => {
-      const lab = document.createElement('span'); lab.textContent = `${meshes[i].name} · ${meshes[i].tris.toLocaleString('tr-TR')} üçgen`; b.appendChild(lab);
-      b.onclick = () => { meshes[i].visible = !meshes[i].visible; b.classList.toggle('on', meshes[i].visible); b.setAttribute('aria-pressed', meshes[i].visible); draw(); };
+    if (meshes.length) { detectFrame(); setView('front', true); }
+    const hasU = meshes.some(m => m.role === 'upper' || m.role === 'prep'), hasL = meshes.some(m => m.role === 'lower' || m.role === 'antag');
+    const vb = ui.querySelector('.v3d-views');
+    vb.innerHTML = Object.keys(VIEWS).filter(k => (k !== 'upper' || hasU && hasL) && (k !== 'lower' || hasU && hasL))
+      .map(k => `<button type="button" class="v3d-view" data-v="${k}">${VIEWS[k].label}</button>`).join('');
+    vb.querySelectorAll('.v3d-view').forEach(b => b.onclick = () => {
+      vb.querySelectorAll('.v3d-view').forEach(x => x.classList.toggle('on', x === b)); setView(b.dataset.v);
     });
+    const fv = vb.querySelector('[data-v=front]'); if (fv) fv.classList.add('on');
+    const sw = m => m.hasCol ? 'conic-gradient(#e6c9b0,#d98c9b,#f3efe6,#e6c9b0)' : `rgb(${m.tint.map(x => Math.round(x * 255)).join(',')})`;
+    const sameRole = r => meshes.filter(m => m.role === r).length > 1;
+    filesEl.innerHTML = meshes.map((m, i) => `<div class="v3d-chip on" data-i="${i}" role="button" tabindex="0" aria-pressed="true"><span class="sw" style="background:${sw(m)}"></span><span class="v3d-lab"></span><button type="button" class="v3d-tr" title="Saydam yap" aria-label="Saydam yap" aria-pressed="false">◐</button></div>`).join('');
+    filesEl.querySelectorAll('.v3d-chip').forEach((b, i) => {
+      const m = meshes[i];
+      const lab = b.querySelector('.v3d-lab');
+      const r = ROLES[m.role];
+      lab.innerHTML = '<b></b><small></small>';
+      lab.querySelector('b').textContent = m.role === 'other' || sameRole(m.role) ? (m.role === 'other' ? m.name : `${r.label} · ${m.name}`) : r.label;
+      lab.querySelector('small').textContent = m.role === 'other' ? `${m.tris.toLocaleString('tr-TR')} üçgen` : `${m.name}`;
+      lab.title = `${m.name} · ${m.tris.toLocaleString('tr-TR')} üçgen`;
+      const toggle = () => { m.visible = !m.visible; syncChips(); draw(); };
+      b.onclick = e => { if (e.target.closest('.v3d-tr')) return; toggle(); };
+      b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+      b.querySelector('.v3d-tr').onclick = () => { m.alpha = m.alpha < 1 ? 1 : 0.45; if (!m.visible) m.visible = true; syncChips(); draw(); };
+    });
+    syncChips();
     ui.querySelector('[data-act=close]').focus();
   }
 
   function close() {
     if (_abort) { try { _abort.abort(); } catch (e) {} _abort = null; }
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); cancelAnimationFrame(_anim);
     if (gl) { meshes.forEach(m => { [m.pb, m.nb, m.cb].forEach(b => b && gl.deleteBuffer(b)); }); const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); }
     gl = null; meshes = []; cam = null;
     if (ui) { ui.remove(); ui = null; document.body.style.overflow = ''; }
     window.removeEventListener('resize', draw);
   }
 
-  return { open, close, isViewable, _parse: parse };
+  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
 })();
+// 3D önizleme: vakanın tüm taramaları ve tasarımları birlikte (exocad gibi hizalı) açılır
+// Hekimin yapıştırdığı WeTransfer/Drive vb. bağlantılar dosya listesinde "🔗 …" adıyla durur
+function isExtLink(f) { return !!(f && f.url && /^🔗/.test(String(f.name || ''))); }
+function openExtLinksFirst(files) {
+  const links = (files || []).filter(isExtLink);
+  if (links.length) toast(`🔗 ${links.length} bağlantı zip'e eklenemez — dosya listesinden "Aç ↗" ile indirin`, 'info');
+  return (files || []).filter(f => !isExtLink(f));
+}
+function v3dJobFiles(j) {
+  return (j.files || []).concat((j.designFiles || []).map(f => Object.assign({}, f, { kind: 'design' })));
+}
+
 
 </script>
 </body>
