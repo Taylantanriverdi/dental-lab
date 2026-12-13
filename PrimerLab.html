@@ -706,6 +706,37 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .case-qr-item{display:flex;gap:12px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;flex:1;min-width:240px}
 .case-qr-item svg{width:96px;height:96px;flex-shrink:0}
 .fm-3d{border:1px solid var(--primary);color:var(--primary);background:#fff;border-radius:8px;padding:4px 9px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0}
+
+/* 📱 Telefonda hekim/teknisyen ayrıntısı: tam ekran üst pencere, geri tuşu kapatır */
+.sheet-bar{display:none}
+@media (max-width:900px){
+  .person-layout{grid-template-columns:minmax(0,1fr) !important}
+  .person-sheet{position:fixed !important;inset:0;z-index:1500;margin:0 !important;border-radius:0 !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-width:none !important;box-shadow:none !important;padding-top:0 !important}
+  #dr-details.person-sheet{padding:0 16px 24px !important}
+  .person-sheet .sheet-bar{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5;margin:0 -16px 14px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#172A2E;color:#fff}
+  #tech-detail-card.person-sheet .sheet-bar{margin:0}
+  .person-sheet .sheet-bar button{border:0;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:14px;font-weight:700;padding:9px 14px;cursor:pointer;flex-shrink:0}
+  .person-sheet .sheet-bar b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.sheet-open{overflow:hidden}
+  body.sheet-open .mobile-toggle{display:none !important}
+  /* düğmeler: iki sütunlu, parmakla rahat basılır */
+  .person-sheet .btn-group{display:grid !important;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .person-sheet .btn-group .btn{width:100%;justify-content:center;min-height:42px;font-size:13px;margin:0 !important}
+  #dr-details.person-sheet > div:nth-child(2){flex-direction:column;align-items:stretch !important;gap:12px}
+  #tech-detail-card.person-sheet .tech-hero > div:first-child{flex-direction:column;align-items:stretch !important}
+  #tech-detail-card.person-sheet .tech-hero-stats{grid-template-columns:1fr 1fr !important}
+  .person-sheet .detail-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .person-sheet .detail-tab{flex-shrink:0}
+  .person-sheet table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+
+@media (max-width:900px){
+  .pl-add:not(.adding) > :not(.add-title):not(.list-head):not([id$="-list-nav"]){display:none !important}
+  .pl-add > hr{display:none}
+  .pl-add .add-title{cursor:pointer;justify-content:center;padding:12px;border:1.5px dashed var(--primary);border-radius:12px;color:var(--primary);margin-bottom:16px}
+  .pl-add.adding .add-title{border-style:solid;background:#E6F1F0}
+  .person-sheet button[onclick="closeTechDetail()"]{display:none !important}
+}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -1327,10 +1358,10 @@ body{background:var(--bg)}
 
     <section id="page-doctors" class="section">
       <div class="page-header"><div class="page-title"><h2>Hekim Yönetimi</h2></div></div>
-      <div style="display:grid;grid-template-columns:280px 1fr;gap:20px">
+      <div class="person-layout" style="display:grid;grid-template-columns:280px 1fr;gap:20px">
         <div>
-          <div class="card">
-            <div class="card-title">➕ Yeni Hekim</div>
+          <div class="card pl-add">
+            <div class="card-title add-title" onclick="if(_isNarrow())this.parentElement.classList.toggle('adding')">➕ Yeni Hekim</div>
             <div class="form-group"><label>Hekim Adı</label><input type="text" id="d-name" placeholder="Dr. Ad Soyad" class="inp inp-w100" onkeydown="if(event.key==='Enter')saveDoctor()"></div>
             <div class="form-group"><label>Telefon (İsteğe Bağlı)</label><input type="text" id="d-phone" placeholder="0555 000 00 00" class="inp inp-w100"></div>
             <div class="form-group"><label>Mail Adresi (İsteğe Bağlı)</label><input type="email" id="d-email" placeholder="hekim@gmail.com" class="inp inp-w100"></div>
@@ -1343,11 +1374,12 @@ body{background:var(--bg)}
             </div>
             <button class="btn btn-primary" style="width:100%" onclick="saveDoctor()">➕ Hekim Ekle</button>
             <hr class="divider">
-            <div class="card-title" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">👨‍⚕️ Hekimler <button class="btn btn-outline btn-sm" style="font-size:11px" onclick="printPortalCards(drArr().map(d => d.id))" title="Portal kullanıcı adı olan tüm hekimler için QR'lı giriş kartı yazdır">🖨️ Portal kartları</button></div>
+            <div class="card-title list-head" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">👨‍⚕️ Hekimler <button class="btn btn-outline btn-sm" style="font-size:11px" onclick="printPortalCards(drArr().map(d => d.id))" title="Portal kullanıcı adı olan tüm hekimler için QR'lı giriş kartı yazdır">🖨️ Portal kartları</button></div>
             <div id="dr-list-nav"></div>
           </div>
         </div>
         <div class="card" id="dr-details" style="display:none">
+          <div class="sheet-bar"><button type="button" onclick="closePersonSheet()" aria-label="Geri">← Geri</button><b></b></div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
             <div>
               <h3 id="dr-detail-title" style="font-size:16px"></h3>
@@ -1861,10 +1893,10 @@ body{background:var(--bg)}
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:300px 1fr;gap:20px">
+      <div class="person-layout" style="display:grid;grid-template-columns:300px 1fr;gap:20px">
         <div>
-          <div class="card">
-            <div class="card-title">➕ Yeni Teknisyen</div>
+          <div class="card pl-add">
+            <div class="card-title add-title" onclick="if(_isNarrow())this.parentElement.classList.toggle('adding')">➕ Yeni Teknisyen</div>
             <div class="form-group"><label>Ad Soyad</label><input type="text" id="t-name" placeholder="Teknisyen Adı" class="inp inp-w100" onkeydown="if(event.key==='Enter')saveTech()"></div>
             <div class="form-group"><label>Uzmanlık Alanı</label>
               <select id="t-spec" class="inp inp-w100">
@@ -1887,7 +1919,7 @@ body{background:var(--bg)}
             <div class="form-group"><label>🔑 Teknisyen Portalı Şifresi</label><input type="text" id="t-password" placeholder="örn. 1234" class="inp inp-w100" autocomplete="off"></div>
             <button class="btn btn-primary" style="width:100%" onclick="saveTech()">➕ Teknisyen Ekle</button>
             <hr class="divider">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div class="list-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
               <div class="card-title" style="margin:0">🔧 Teknisyenler</div>
               <input type="text" id="tech-search" placeholder="Ara..." class="inp" style="width:110px;font-size:12px;padding:4px 8px" oninput="renderTechNav()">
             </div>
@@ -1905,6 +1937,7 @@ body{background:var(--bg)}
           </div>
 
           <div class="card" id="tech-detail-card" style="display:none;padding:0;overflow:hidden">
+            <div class="sheet-bar"><button type="button" onclick="closePersonSheet()" aria-label="Geri">← Geri</button><b></b></div>
             <div class="tech-hero">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;position:relative;z-index:1">
                 <div style="display:flex;align-items:center;gap:14px">
@@ -4886,6 +4919,7 @@ function renderQualityPage() {
 }
 
 function showPage(id, el) {
+  if (_personSheet) closePersonSheet();
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const pg = document.getElementById('page-' + id);
@@ -6018,7 +6052,7 @@ function deleteDoctor() {
   if (!confirm(`"${dr.name}" kalıcı olarak silinecek.`)) return;
   delete DB.doctors[dr.id];
   DB.mailFilters = DB.mailFilters.filter(f => f !== dr.email);
-  DB.activeDr = null; document.getElementById('dr-details').style.display = 'none';
+  DB.activeDr = null; document.getElementById('dr-details').style.display = 'none'; closePersonSheet();
   saveDB(); renderDrNav(); toast('🗑️ Hekim silindi','info');
 }
 function renderDrNav() {
@@ -6051,6 +6085,32 @@ function toggleDrPassVisibility() {
   if (el.innerText === '••••') el.innerText = el.dataset.pass || '(boş)';
   else el.innerText = '••••';
 }
+// ═══════════════════════════════════════════════════════
+//  📱 Telefonda hekim/teknisyen ayrıntısı tam ekran üst pencerede açılır.
+//  Telefonun "geri" tuşu (ve ← Geri) pencereyi kapatır, listeye dönülür.
+// ═══════════════════════════════════════════════════════
+var _personSheet = null;
+function _isNarrow() { return window.matchMedia('(max-width:900px)').matches; }
+function openPersonSheet(kind, title) {
+  if (!_isNarrow()) return;
+  const el = document.getElementById(kind === 'dr' ? 'dr-details' : 'tech-detail-card'); if (!el) return;
+  const b = el.querySelector('.sheet-bar b'); if (b) b.textContent = title || '';
+  el.classList.add('person-sheet'); document.body.classList.add('sheet-open');
+  el.scrollTop = 0;
+  if (_personSheet !== kind) { try { history.pushState({ personSheet: kind }, ''); } catch (e) {} }
+  _personSheet = kind;
+  setTimeout(() => { const btn = el.querySelector('.sheet-bar button'); if (btn) btn.focus(); }, 50);
+}
+function closePersonSheet(fromPop) {
+  if (!_personSheet) return;
+  const k = _personSheet; _personSheet = null;
+  document.querySelectorAll('.person-sheet').forEach(x => x.classList.remove('person-sheet'));
+  document.body.classList.remove('sheet-open');
+  if (!fromPop && history.state && history.state.personSheet === k) { try { history.back(); } catch (e) {} }
+}
+window.addEventListener('popstate', () => { if (_personSheet) closePersonSheet(true); });
+window.addEventListener('resize', () => { if (_personSheet && !_isNarrow()) closePersonSheet(); });
+
 function selectDr(id) {
   DB.activeDr = id;
   const dr = drArr().find(d => d.id===id); if (!dr) return;
@@ -6063,6 +6123,7 @@ function selectDr(id) {
   });
   document.getElementById('dr-details').style.display = 'block';
   document.getElementById('dr-detail-title').innerText = dr.name;
+  openPersonSheet('dr', dr.name);
   document.getElementById('dr-detail-phone').innerText = dr.phone ? '📞 '+dr.phone : '';
   document.getElementById('dr-detail-email').innerText = dr.email ? '✉️ '+dr.email : '';
   const loginEl = document.getElementById('dr-detail-login');
@@ -8211,6 +8272,7 @@ function openTechDetail(id) {
   const t = techArr().find(x => x.id===id); if (!t) return;
   document.getElementById('tech-perf-card').style.display = 'none';
   document.getElementById('tech-detail-card').style.display = 'block';
+  { const _t = (DB.technicians || {})[id] || (typeof techArr === 'function' ? techArr().find(x => String(x.id) === String(id)) : null); openPersonSheet('tech', _t && _t.name ? _t.name : 'Teknisyen'); }
   renderTechDetailHero();
   renderTechNav();
   switchTechTab('jobs');
@@ -8256,6 +8318,7 @@ function renderTechDetailHero() {
 }
 
 function closeTechDetail() {
+  closePersonSheet();
   activeTechId = null;
   document.getElementById('tech-detail-card').style.display = 'none';
   document.getElementById('tech-perf-card').style.display = 'block';
@@ -14730,6 +14793,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.9.1", "d": "13.12.2026", "t": "Telefonda kişi ayrıntısı üst pencerede", "items": ["Telefonda Hekimler ve Teknisyenler: kişiye dokununca ayrıntılar tam ekran üst pencerede açılır (artık sağa kaydırmak gerekmez). Telefonun geri tuşu ya da üstteki \"← Geri\" pencereyi kapatıp listeye döndürür.", "Pencere içindeki düğmeler (Portal daveti, Düzenle, PDF, Sil…) telefonda iki sütunlu, parmakla rahat basılır; sekmeler yana kayar.", "Telefonda \"Yeni Hekim / Yeni Teknisyen\" formu bir düğmenin arkasına katlandı; liste sayfanın başında görünür.", "Bilgisayardaki yan yana görünüm değişmedi."]},
   {"v": "2.9.0", "d": "13.12.2026", "t": "Hekim bildirimleri ve uygulama kurulumu", "items": ["Ayarlar → \"🔔 Hekim bildirimleri\": Web Push anahtarı girilir; kaç hekimin bildirimleri açtığı görünür. Bildirimleri Firebase'de çalışan sunucu fonksiyonu gönderir (kurulum: FIREBASE-KURALLARI.md → Adım 6).", "Telefona/bilgisayara uygulama olarak kurulabilir: kendi simgesi ve adıyla ana ekranda durur (Android'de Chrome menüsü → Uygulamayı yükle, iPhone'da Safari → Paylaş → Ana Ekrana Ekle).", "Dosya yükleme artık Firebase'deki depolama kuralları yayınlanmamış olsa da çalışır: yeni klasöre izin yoksa dosya otomatik olarak eski klasöre yüklenir (kurallar yayınlanınca kendiliğinden yeni klasöre döner)."]},
   {"v": "2.8.2", "d": "13.12.2026", "t": "Dosya yükleme izni yardımı", "items": ["Dosya yükleme izni hatasında (Firebase'deki depolama kuralları eskiyse) yardımcı pencere açılır: \"Kuralları kopyala\", doğrudan Storage → Rules sayfasını açan \"Firebase'de aç\" ve \"Yüklemeyi test et\" düğmeleri.", "Yüklenemeyen dosyada \"↻ Tekrar dene\": kurallar yayınlandıktan sonra dosyayı yeniden seçmeden yükler.", "Ayarlar → Güvenlik'e \"🧪 Dosya yüklemeyi test et\" ve \"Storage kurallarını Firebase'de aç\" eklendi.", "Kopyalanan depolama kurallarına giriş yapmış yöneticinin e-postası her zaman eklenir."]},
   {"v": "2.8.1", "d": "13.12.2026", "t": "QR sipariş formunun üzerinde", "items": ["Vakanın QR kodu artık Sipariş Takip Formu'nun sağ üst köşesinde: kayıttan önce yer tutucu, \"Onaya Gönder\"den sonra QR ve iş numarası. Ayrı pencere açılmıyor.", "Yazdırılan sipariş formunda da aynı QR yer alır (geçmiş formlar yeniden yazdırılırken de).", "\"🏷️ QR kart\" düğmesi kutu etiketini doğrudan yazdırır."]},
