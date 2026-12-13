@@ -550,7 +550,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 
 /* Materyal radio listesi */
 .mat-row{display:flex;align-items:center;gap:7px;cursor:pointer;padding:1px 0}
-.mat-row input[type="radio"]{width:14px;height:14px;accent-color:#1C2B2D;cursor:pointer;margin:0}
+.mat-row input[type="radio"],.mat-row input[type="checkbox"]{width:14px;height:14px;accent-color:#1C2B2D;cursor:pointer;margin:0}
 .mat-row span{font-size:11.5px;font-weight:600;letter-spacing:.3px}
 
 /* DISPATCH */
@@ -10007,7 +10007,13 @@ function autoTechQuickPrice() {
 //  Yeni gelen iş için kağıt formun dijital karşılığı
 //  Onay Bekleyen İşler'e otomatik gönderir
 // ═══════════════════════════════════════════════════════
-const ORDER_MATERIALS = ['ZIRCONIA', 'METAL DESTEKLİ PORSELEN', 'EMAX', 'LAMİNE', 'PMMA', 'TITANIUM'];
+const ORDER_MATERIALS = ['ZIRCONIA', 'METAL DESTEKLİ PORSELEN', 'EMAX', 'LAMİNE', 'SERAMİK KOMPOZİT', 'PMMA', 'TITANIUM'];
+// Materyal çoklu seçilebilir; metin olarak "ZIRCONIA + EMAX" biçiminde saklanır.
+const MAT_SEP = ' + ';
+function matSplit(s) { return String(s || '').split(/\s*[+,]\s*/).map(x => x.trim()).filter(Boolean); }
+function matHas(s, m) { return matSplit(s).indexOf(m) >= 0; }
+function readMats(name) { return Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map(i => i.value).join(MAT_SEP); }
+
 let _orderSelectedTeeth = new Set(); // FDI numaraları
 let _orderUpHandlersBound = false; // Sipariş Formu'ndaki büyük harf dönüştürücülerin bir kez bağlandığını takip eder
 
@@ -10040,11 +10046,11 @@ function renderOrderForm() {
     renderOrderJobTypeLines();
   }
 
-  // Materyal listesi (radio)
+  // Materyal listesi (çoklu seçim)
   const matList = document.getElementById('of-material-list');
   if (matList && !matList.children.length) {
     matList.innerHTML = ORDER_MATERIALS.map(m =>
-      `<label class="mat-row"><input type="radio" name="of-material" value="${escHtml(m)}"><span>${escHtml(m)}</span></label>`
+      `<label class="mat-row"><input type="checkbox" name="of-material" value="${escHtml(m)}"><span>${escHtml(m)}</span></label>`
     ).join('');
   }
 
@@ -10239,8 +10245,7 @@ function _readOrderForm() {
   const qty        = parseInt(document.getElementById('of-qty').value) || 1;
   const dateout    = document.getElementById('of-dateout').value || '';
   const notes      = (document.getElementById('of-notes').value || '').trim().toUpperCase();
-  const matInput   = document.querySelector('input[name="of-material"]:checked');
-  const material   = matInput ? matInput.value : '';
+  const material   = readMats('of-material');
   const price      = jobTypeLines.length ? jobTypeLines[0].price : 0;
   const currency   = jobTypeLines.length ? jobTypeLines[0].currency : 'TRY';
   const teeth      = Array.from(_orderSelectedTeeth).sort((a,b) => a-b);
@@ -10524,7 +10529,7 @@ function printOrderForm(formId) {
   const drawNumRow = (nums) => nums.map(n => `<td style="width:30px;text-align:center;padding:1px;font-size:8px;color:#888">${n}</td>`).join('');
 
   const matList = ORDER_MATERIALS.map(m => {
-    const checked = f.material === m;
+    const checked = matHas(f.material, m);
     return `<div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:6px">
       <span style="display:inline-block;width:14px;height:14px;border:1.5px solid #1C2B2D;text-align:center;line-height:12px;font-size:12px">${checked?'✓':''}</span>
       ${escHtml(m)}
@@ -14888,6 +14893,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.11.0", "d": "13.12.2026", "t": "Çoklu materyal seçimi", "items": ["Sipariş formunda materyal artık birden fazla seçilebilir (örn. Zirconia + Seramik Kompozit)", "Yeni materyal seçeneği: SERAMİK KOMPOZİT", "Yazdırılan formda seçilen tüm materyaller işaretli çıkar"]},
   {"v": "2.10.2", "d": "13.12.2026", "t": "Personel hesabını onar", "items": ["Ayarlar → Güvenlik: \"🛠 Personel hesabını onar\" düğmesi; personel girişinin şifresini ve yetkisini yeniden ayarlar"]},
   {"v": "2.10.1", "d": "13.12.2026", "t": "Personel şifresi görünür", "items": ["Ayarlar → Güvenlik kartında Gelen İşler Paneli'nin giriş şifresi açıkça yazıyor (tıklayınca tamamı seçilir)"]},
   {"v": "2.10.0", "d": "13.12.2026", "t": "Gece yedeği ve laboratuvar bildirimleri", "items": ["Her gece 03:00'te sunucu tüm verinin yedeğini alır; son 30 gün saklanır. Ayarlar → \"🗄️ Gece yedekleri\" kartından indirilir, \"Yedek yükle\" ile geri yüklenir", "Son yedek 1 günden eskiyse kart uyarı verir", "Ayarlar → \"🔔 Telefon bildirimleri\" → \"Bu cihaz (yönetici)\": yeni sipariş, yeniden yapım talebi ve yüklenen tasarım bu cihaza bildirilir", "Her sabah 08:30'da özet bildirimi: bugün teslim, geciken, teslime hazır, onay bekleyen işler", "Yedek geri yüklenince program giriş şifresi değişmez", "Sunucu yedekleri yalnız yönetici hesaplarına açık (depolama kurallarını yeniden yayınlayın)"]},
