@@ -914,7 +914,13 @@ function authErrText(code, fallback) {
 
 let SECURE = false;
 let _storageAuthReady = false;
-fbAuth.onAuthStateChanged(user => {
+// Oturum olayları, güvenli mod bilgisi gelene kadar bekletilir. Aksi halde
+// tarayıcının hatırladığı oturum sayfa açılışında atlanıyor; aynı hesapla
+// yeniden giriş Firebase'de yeni bir olay üretmediği için doğru şifre de
+// "hiçbir şey olmuyor" gibi görünüyordu.
+let _secureKnown; const _secureReady = new Promise(r => { _secureKnown = r; });
+fbAuth.onAuthStateChanged(async user => {
+  await _secureReady;
   _storageAuthReady = !!user && (!SECURE || !user.isAnonymous);
   if (SECURE) {
     if (user && !user.isAnonymous) verifyStaffRole(user);
@@ -925,6 +931,7 @@ try { const m = sessionStorage.getItem('gip_lock_msg'); if (m) { sessionStorage.
 (async function bootstrapPanel() {
   try { SECURE = (await rtdb.ref('public/secureMode').once('value')).val() === true; }
   catch (e) { SECURE = true; }
+  _secureKnown();
   if (SECURE) {
     document.getElementById('lock-dots').style.display = 'none';
     document.querySelector('#lock-screen .numpad').style.display = 'none';
@@ -944,28 +951,40 @@ async function staffSecureLogin() {
   btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
   document.getElementById('lock-msg').innerText = '';
   try {
-    await signInWithCandidates(STAFF_EMAIL, pw);
+    const r = await signInWithCandidates(STAFF_EMAIL, pw);
     inp.value = '';
+    // Aynı hesap zaten hatırlanıyorsa Firebase yeni olay göndermez — doğrudan doğrula
+    await verifyStaffRole(r.cred.user || fbAuth.currentUser);
   } catch (err) {
     const code = err && err.code || '';
     document.getElementById('lock-msg').innerText = '❌ ' + authErrText(code, 'Hatalı şifre! Personel şifresi, 4 haneli program şifresi değildir — Yönetim Sistemi → Ayarlar → Güvenlik kartında yazar.');
   }
   btn.disabled = false; btn.textContent = 'Giriş Yap';
 }
-async function verifyStaffRole(user) {
-  try {
-    const role = (await rtdb.ref('roles/' + user.uid).once('value')).val();
-    if (!role || role.role !== 'staff' || role.ws !== WORKSPACE) {
-      await fbAuth.signOut();
-      document.getElementById('lock-msg').innerText = '❌ Bu hesap personel paneli için yetkili değil.';
-      return;
-    }
-    _unlocked = true;
-    document.getElementById('lock-screen').style.display = 'none';
-    startApp();
-  } catch (e) {
-    document.getElementById('lock-msg').innerText = '❌ Sunucuya bağlanılamadı.';
-  }
+let _verifyingStaff = null;
+function verifyStaffRole(user) {
+  if (_unlocked || !user) return Promise.resolve();
+  if (_verifyingStaff) return _verifyingStaff;
+  _verifyingStaff = (async () => {
+    try {
+      const role = (await rtdb.ref('roles/' + user.uid).once('value')).val();
+      if (_unlocked) return;
+      if (!role || role.role !== 'staff' || role.ws !== WORKSPACE) {
+        await fbAuth.signOut();
+        document.getElementById('lock-msg').innerText = '❌ Şifre doğru ama personel hesabının yetkisi eksik. Yönetim Sistemi → Ayarlar → Güvenlik → "🛠 Personel hesabını onar"a basıp tekrar deneyin.';
+        return;
+      }
+      _unlocked = true;
+      document.getElementById('lock-screen').style.display = 'none';
+      startApp();
+    } catch (e) {
+      const c = String(e && (e.code || e.message) || '');
+      document.getElementById('lock-msg').innerText = /permission/i.test(c)
+        ? '❌ Şifre doğru ama veritabanı izin vermedi. Yönetim Sistemi → Ayarlar → Güvenlik kartından veritabanı kurallarını kopyalayıp Firebase\'de yeniden yayınlayın.'
+        : '❌ Sunucuya bağlanılamadı (' + c.slice(0, 60) + ').';
+    } finally { _verifyingStaff = null; }
+  })();
+  return _verifyingStaff;
 }
 function lockPanel(msg) {
   // Güvenli modda oturum kapanınca verileri ekrandan kaldırmak için sayfa yenilenir
@@ -4142,6 +4161,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.9.2", "d": "13.12.2026", "t": "Doğru şifreyle girilememe hatası düzeltildi", "items": ["Daha önce giriş yapılmış cihazlarda doğru şifre girildiğinde panelin açılmaması düzeltildi", "Hatırlanan oturum varsa panel şifre sormadan açılır", "Şifre doğru olup yetki ya da veritabanı kuralı eksikse ne yapılacağı ekranda yazar"]},
   {"v": "2.9.1", "d": "13.12.2026", "t": "Giriş düzeltmesi", "items": ["Şifrenin başında/sonunda boşluk ya da telefonun otomatik büyük harf yaptığı ilk harf girişi artık engellemiyor", "Hatalı şifrede, doğru şifrenin nerede yazdığı gösteriliyor (Yönetim Sistemi → Ayarlar → Güvenlik)"]},
   {"v": "2.9.0", "d": "13.12.2026", "t": "Laboratuvar bildirimleri", "items": ["Üstteki \"🔔 Bildirimleri aç\" ile bu cihaza yeni sipariş, yeniden yapım talebi ve teknisyenin yüklediği tasarım bildirilir", "Tasarım bildirimine dokununca ilgili iş açılır", "Her sabah 08:30'da günün özeti gelir"]},
   {"v": "2.8.1", "d": "13.12.2026", "t": "Uygulama kurulumu", "items": ["Telefona/bilgisayara uygulama olarak kurulabilir: kendi simgesi ve adıyla ana ekranda durur (Android'de Chrome menüsü → Uygulamayı yükle, iPhone'da Safari → Paylaş → Ana Ekrana Ekle).", "Dosya yükleme artık Firebase'deki depolama kuralları yayınlanmamış olsa da çalışır: yeni klasöre izin yoksa dosya otomatik olarak eski klasöre yüklenir (kurallar yayınlanınca kendiliğinden yeni klasöre döner)."]},
