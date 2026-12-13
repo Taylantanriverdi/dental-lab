@@ -831,6 +831,7 @@ body{background:var(--bg)}
     </div>
     <div style="padding:14px 18px;max-height:60vh;overflow-y:auto" id="fm-file-list"></div>
     <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end">
+      <button class="btn btn-primary btn-sm" id="fm-3d-btn" style="margin-right:auto">🦷 3D görüntüle</button>
       <button class="btn btn-outline btn-sm" id="fm-download-all-btn">📦 Tümünü İndir</button>
     </div>
   </div>
@@ -1178,6 +1179,7 @@ body{background:var(--bg)}
         <label>🎨 Tasarım Dosyaları <span style="font-weight:400;color:var(--text-soft)">(teknisyen tarafından yüklendi)</span></label>
         <div id="edit-design-files-list" style="display:flex;flex-direction:column;gap:6px"></div>
         <button type="button" class="btn btn-sm btn-outline" id="edit-design-download-btn" onclick="downloadAllJobDesignFiles(editingJobId)" style="margin-top:8px">📦 Tümünü İndir</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="open3DById(editingJobId)" style="margin-top:8px">🦷 3D görüntüle</button>
       </div>
       <div class="form-group" id="edit-implant-note-group" style="display:none">
         <label>🦷 İmplant Parçaları <span style="font-weight:400;color:var(--text-soft)">(teknisyen notu)</span></label>
@@ -3187,6 +3189,7 @@ function showDesignReadyNotification(job) {
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <button class="btn btn-sm btn-primary" onclick="openDesignReview(${Number(job.id)});this.closest('.completion-notif').remove()">🔍 İncele</button>
         <button class="btn btn-sm btn-outline" onclick="downloadAllJobDesignFiles(${Number(job.id)});this.closest('.completion-notif').remove()">📦 İndir → Üretime Al</button>
+        ${v3dBtnHtml(job, 'btn btn-sm btn-primary')}
       </div>
     </div>
     <button class="cn-close" onclick="this.closest('.completion-notif').remove()" title="Kapat">✕</button>
@@ -5101,7 +5104,7 @@ function renderJobs(resetFilter) {
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
       <td>${scanCount ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'scan')">📦 ${scanCount}</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
+      <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>${v3dBtnIfNoScan(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
       <td>${j.status === 'Tamamlama Onayı'
         ? `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">
              <span class="badge badge-pending-done" style="text-align:center">📨 Tamamlama Onayı</span>
@@ -5160,7 +5163,7 @@ function renderDoneJobs() {
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td>${fmtDate(j.dateout)}</td>
       <td>${scanCount ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'scan')">📦 ${scanCount}</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
+      <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>${v3dBtnIfNoScan(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
       <td>${deliveryButtonHtml(j)}</td>
       <td><div class="btn-group">
         <button class="btn btn-sm btn-outline btn-icon" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
@@ -5670,7 +5673,8 @@ function renderEditFilesList() {
       <span>${icon}</span>
       <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
       ${f.uploading ? `<span style="font-size:10px;color:var(--text-soft)">${f.progress||0}%</span>` : ''}
-      ${f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">Görüntüle</a>` : ''}
+      ${f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">İndir</a>` : ''}
+      ${f.url && Viewer3D.isViewable(f.name) && editingJobId != null ? `<button type="button" onclick="open3DById(editingJobId)" style="font-size:11px;font-weight:700;color:#fff;background:var(--primary);border:0;border-radius:6px;padding:3px 8px;cursor:pointer">🦷 3D</button>` : ''}
       <button type="button" onclick="removeEditFile(${i})" title="Kaldır" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;padding:2px 4px">✕</button>
     </div>`;
   }).join('');
@@ -5694,7 +5698,8 @@ function renderEditDesignFilesList(j) {
       <span>🎨</span>
       <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
       ${f.uploadedBy ? `<span style="font-size:10px;color:var(--text-soft)">${escHtml(f.uploadedBy)}</span>` : ''}
-      <a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">Görüntüle</a>
+      <a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">İndir</a>
+      ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" onclick="open3DById(${Number(j.id)})" style="font-size:11px;font-weight:700;color:#fff;background:var(--primary);border:0;border-radius:6px;padding:3px 8px;cursor:pointer">🦷 3D</button>` : ''}
     </div>`).join('');
 
   // Teknisyenin tasarım yüklerken düştüğü implant parçaları notu (varsa)
@@ -5776,6 +5781,12 @@ function renderFileManager() {
         ${f.url && Viewer3D.isViewable(f.name) ? `<button class="fm-3d" onclick="openFm3D(${i})">🦷 3D</button>` : ''}
         <button class="fm-file-del" onclick="deleteJobFile(${_fmJobId}, '${_fmFileType}', ${i})">🗑️ Sil</button>
       </div>`).join('');
+  }
+  const fm3d = document.getElementById('fm-3d-btn');
+  if (fm3d) {
+    const jj = (_findJobOrPending(_fmJobId) || {}).record;
+    const n3 = jj ? v3dJobFiles(jj).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length : 0;
+    fm3d.style.display = n3 ? '' : 'none'; fm3d.textContent = `🦷 3D görüntüle (${n3})`; fm3d.onclick = () => open3DById(_fmJobId);
   }
   const downloadBtn = document.getElementById('fm-download-all-btn');
   downloadBtn.style.display = files.length ? '' : 'none';
@@ -8753,7 +8764,7 @@ function dCard(j, assigned) {
         ${j.acceptedByTech ? `✅ Teknisyen kabul etti${j.acceptedAt ? ' · ' + new Date(j.acceptedAt).toLocaleDateString('tr-TR') : ''}` : '⏳ Teknisyen henüz kabul etmedi'}
       </div>` : ''}
       ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#E1EFEC);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>${v3dBtnHtml(j, 'ab')}` : ''}
-      ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>` : ''}
+      ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>${v3dBtnIfNoScan(j)}` : ''}
     </div>`;
   }
   return `<div class="d-card ${cls}" onclick="openAssignModal(${j.id})">
@@ -8776,7 +8787,7 @@ function dCard(j, assigned) {
     ${designStateChips(j)}
     ${j.mailRef ? '<div style="font-size:9px;color:var(--accent);margin-top:4px">📧 Mailden geldi</div>' : ''}
     ${Array.isArray(j.files) && j.files.length ? `<button class="ab" style="margin-top:4px;background:var(--primary-light,#E1EFEC);color:var(--primary)" onclick="event.stopPropagation();openFileManager(${j.id}, 'scan')">📦 ${j.files.length} dosya indir</button>${v3dBtnHtml(j, 'ab')}` : ''}
-      ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>` : ''}
+      ${Array.isArray(j.designFiles) && j.designFiles.length ? `<button class="ab" style="margin-top:4px;background:#fdf4ff;color:#a21caf" onclick="event.stopPropagation();openFileManager(${j.id}, 'design')">🎨 ${j.designFiles.length} tasarım indir</button>${v3dBtnIfNoScan(j)}` : ''}
   </div>`;
 }
 
@@ -10833,7 +10844,7 @@ function renderFilesPage() {
         <td>${hasDesign
           ? `<span class="badge badge-done">🎨 ${fileCount} dosya — hazır</span>`
           : `<span class="badge badge-wait">⏳ Tasarım bekleniyor</span>`}${designStateChips(j)}</td>
-        <td>${hasDesign ? `<button class="btn btn-primary btn-sm" title="Tasarımı indir; kontrol bekliyorsa onaylanıp Üretime alınır" onclick="openFileManager(${j.id}, 'design')">📦 İndir → Üretime Al</button>` : ''}</td>
+        <td>${hasDesign ? `<button class="btn btn-primary btn-sm" title="Tasarımı indir; kontrol bekliyorsa onaylanıp Üretime alınır" onclick="openFileManager(${j.id}, 'design')">📦 İndir → Üretime Al</button>${v3dBtnHtml(j)}` : ''}</td>
       </tr>`;
     });
     el.innerHTML = h + '</tbody></table>';
@@ -10849,7 +10860,7 @@ function renderFilesPage() {
         <td>${escHtml(j.type||'-')}</td>
         <td>${escHtml(j.techName||'-')}</td>
         <td>${j.designDownloadedAt ? new Date(j.designDownloadedAt).toLocaleString('tr-TR') : '-'} <span style="color:var(--text-soft);font-size:11px">(${fileCount} dosya)</span></td>
-        <td><button class="btn btn-outline btn-sm" onclick="openFileManager(${j.id}, 'design')">📦 Tekrar İndir</button></td>
+        <td><button class="btn btn-outline btn-sm" onclick="openFileManager(${j.id}, 'design')">📦 Tekrar İndir</button>${v3dBtnHtml(j)}</td>
       </tr>`;
     });
     el.innerHTML = h + '</tbody></table>';
@@ -10935,7 +10946,7 @@ function renderDoctorSubmissions() {
           <button class="btn btn-sm btn-success" title="İptali onayla — bu iş ve talep kalıcı olarak silinir" onclick="approveCancelRequest(${s.id})">✅ İptali Onayla</button>
           <button class="btn btn-sm btn-outline" title="İptal talebini reddet — iş olduğu gibi kalır" onclick="rejectCancelRequest(${s.id})">❌ Reddet</button>
         </div><br>` : ''}
-        ${files.length ? `<button class="btn btn-sm btn-outline" title="Tüm dosyaları hekim/hasta adıyla bir klasöre indir" onclick="downloadAllSubmissionFiles(${s.id})">📦 Tümünü İndir</button>` : ''}
+        ${files.length ? `<button class="btn btn-sm btn-outline" title="Tüm dosyaları hekim/hasta adıyla bir klasöre indir" onclick="downloadAllSubmissionFiles(${s.id})">📦 Tümünü İndir</button>${v3dSubBtnHtml(s)}` : ''}
         ${s.status !== 'Aktarıldı'
           ? `<button class="btn btn-sm btn-primary" title="Sipariş Formu'na aktar" onclick="importDoctorSubmissionToOrderForm(${s.id})">📝 Forma Aktar</button>`
           : `<span class="badge-spec" style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0" title="Bu talep zaten Sipariş Formu'na aktarılıp onaya gönderildi">✅ İşleme Alındı</span>`}
@@ -11477,7 +11488,7 @@ function renderIncomingApprovalList() {
       <td>${fmtDate(p.dateout)}</td>
       <td>${colorChip}</td>
       <td>${Array.isArray(p.files) && p.files.length ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${p.id}, 'scan')">📦 ${p.files.length}</button>${v3dBtnHtml(p)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td>${Array.isArray(p.designFiles) && p.designFiles.length ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${p.id}, 'design')">🎨 ${p.designFiles.length}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td>${Array.isArray(p.designFiles) && p.designFiles.length ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${p.id}, 'design')">🎨 ${p.designFiles.length}</button>${v3dBtnIfNoScan(p)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td style="max-width:180px;font-size:11px;color:var(--text-soft)">${escHtml(p.note || '')}${p.rejectReason ? `<div style="color:var(--danger);margin-top:3px">Red: ${escHtml(p.rejectReason)}</div>` : ''}</td>
       <td style="font-size:10px;color:var(--text-soft)">${submitted}</td>
       <td>${statusBadge}</td>
@@ -14906,6 +14917,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.15.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: dosya penceresi, iş düzenleme (tarama ve tasarım), tasarım tamamlandı bildirimi, tasarım sütunları, Dosyalar sayfası, Hekimden Gelenler", "Aynı satırda tarama düğmesinde 3D varsa tasarım tarafında tekrar gösterilmez"]},
   {"v": "2.14.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["Gelen İş Onayı, Devam Eden ve Tamamlanan İşler listelerinde tarama düğmesinin yanında tek tıkla \"🦷 3D\"", "Dosya listesi nesne biçiminde kaydedilmiş işlerde 3D önizlemenin listeyi bozması önlendi"]},
   {"v": "2.13.0", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["3D önizleme ZIP dosyalarını da açar: içindeki STL/PLY/OBJ'ler (alt klasörler ve iç içe ZIP dahil) çene/kapanış olarak tanınıp birlikte gösterilir", "Hekimin WeTransfer/Drive/Dropbox bağlantısında \"⬇ Yazılıma al\": dosya sunucuda indirilip vakanın dosyalarına eklenir, bağlantı \"✓ indirildi\" olur (sunucu fonksiyonunun güncellenmesi gerekir)"]},
   {"v": "2.12.0", "d": "13.12.2026", "t": "exocad tarzı 3D önizleme ve hekim bağlantıları", "items": ["3D önizleme exocad'deki gibi: vakanın üst çene, alt çene, kapanış ve tasarım dosyaları tek ekranda, birbirine hizalı açılır", "Parçalar dosya adından tanınır (UpperJaw/LowerJaw/Bite/Preparation/Antagonist, üst/alt çene) ve farklı renklerle gösterilir; kapanış yarı saydam", "Görünüm düğmeleri: Ön, Sağ, Sol, Üst çene okluzal, Alt çene okluzal (okluzal görünümde karşı çene gizlenir)", "Her parça tek dokunuşla gizlenir/gösterilir, ◐ ile saydam yapılır; ön taraf ve yukarı yön otomatik bulunur", "Daha iyi derinlik için koyu arka plan ve yönlü ışık", "Hekimin gönderdiği WeTransfer/Drive bağlantıları dosya listesinde \"🔗\" ile görünür, \"Aç ↗\" ile açılır", "\"Tümünü İndir\" bağlantıları atlar ve bunu bildirir"]},
@@ -15664,6 +15676,20 @@ function v3dBtnHtml(j, cls) {
   const n = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
   if (!n) return '';
   return ` <button type="button" class="${cls || 'btn btn-sm btn-primary'} v3d-quick" style="margin-left:4px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();open3DById(${Number(j.id)})">🦷 3D</button>`;
+}
+// Tarama düğmesi zaten 3D içeriyorsa aynı satırda ikinci kez gösterme
+function v3dBtnIfNoScan(j, cls) {
+  const scans = Array.isArray(j && j.files) ? j.files : Object.values((j && j.files) || {});
+  return scans.some(f => f && f.url && Viewer3D.isViewable(f.name)) ? '' : v3dBtnHtml(j, cls);
+}
+function v3dSubBtnHtml(s) {
+  const n = v3dJobFiles({ files: s.files }).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
+  return n ? ` <button type="button" class="btn btn-sm btn-primary v3d-quick" title="Taramaları 3D göster" onclick="event.stopPropagation();open3DSub(${Number(s.id)})">🦷 3D</button>` : '';
+}
+function open3DSub(id) {
+  const s = (DB.doctorSubmissions || {})[id] || Object.values(DB.doctorSubmissions || {}).find(x => x && Number(x.id) === Number(id));
+  if (!s) return;
+  Viewer3D.open(v3dJobFiles({ files: s.files }), `${s.patient || '—'}`);
 }
 function open3DById(id) {
   const f = _findJobOrPending(Number(id));

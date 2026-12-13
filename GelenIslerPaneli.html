@@ -2035,7 +2035,7 @@ function _processingFileCell(j, kind) {
   const inputId = `${isScan?'scan':'design'}-upload-${j.id}`;
   return `<div style="display:flex;flex-direction:column;gap:4px;align-items:stretch;min-width:120px">
     ${count ? `<button type="button" class="btn btn-outline btn-sm" title="İndir" onclick="${downloadFn}(${j.id})">${isScan?'📦':'🎨'} ${count} indir</button>` : ''}
-    ${isScan ? v3dBtnHtml(j).replace('margin-left:4px', 'margin:0') : ''}
+    ${(isScan ? v3dBtnHtml(j) : v3dBtnIfNoScan(j)).replace('margin-left:4px', 'margin:0')}
     <button type="button" class="btn btn-outline btn-sm" title="Yükle" onclick="document.getElementById('${inputId}').click()">📤 ${count ? 'Ekle' : 'Yükle'}</button>
     <input type="file" id="${inputId}" multiple style="display:none" onchange="${uploadFn}(${j.id}, this.files)">
   </div>`;
@@ -2287,7 +2287,7 @@ function renderCompletedList() {
       <td data-label="Teknisyen">${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="Teslim">${fmtDate(j.dateout)}</td>
       <td data-label="Tarama">${scanCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tarama dosyalarını indir" onclick="downloadAllJobFilesDirect(${j.id})">📦 ${scanCount}</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td data-label="Tasarım">${designCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tasarım dosyalarını indir" onclick="downloadAllJobDesignFilesDirect(${j.id})">🎨 ${designCount}</button>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td data-label="Tasarım">${designCount ? `<button type="button" class="btn btn-outline btn-sm" title="Tasarım dosyalarını indir" onclick="downloadAllJobDesignFilesDirect(${j.id})">🎨 ${designCount}</button>${v3dBtnIfNoScan(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
         ${j.deliveredAt
           ? `<button type="button" class="btn btn-outline btn-sm" style="color:#15803d;border-color:#86efac;background:#f0fdf4" title="Teslim eden: ${escHtml(j.deliveredBy||'-')} — geri almak için tıklayın" onclick="toggleJobDelivered(${Number(j.id)})">✓ Teslim: ${fmtLocalDay(j.deliveredAt)}</button>`
@@ -2921,6 +2921,10 @@ function v3dBtnHtml(j) {
   return n ? ` <button type="button" class="btn btn-primary btn-sm" style="margin-left:4px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();openJob3D(${Number(j.id)})">🦷 3D</button>` : '';
 }
 // Hekim talebi için: talebin taramaları + bağlı işlerin tasarımları
+function v3dBtnIfNoScan(j) {
+  const scans = Array.isArray(j && j.files) ? j.files : Object.values((j && j.files) || {});
+  return scans.some(f => f && f.url && Viewer3D.isViewable(f.name)) ? '' : v3dBtnHtml(j);
+}
 function v3dSubFiles(s, linkedJobs) { return v3dJobFiles({ files: s.files || [], designFiles: (linkedJobs || getLinkedJobsFor(s)).flatMap(j => Array.isArray(j.designFiles) ? j.designFiles : Object.values(j.designFiles || {})) }); }
 function v3dSubBtnHtml(s, linkedJobs) {
   const n = v3dSubFiles(s, linkedJobs).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
@@ -3120,7 +3124,7 @@ function openDetailModal(id, silentRefresh) {
       files.length
         ? files.map(f => isExtLink(f) ? linkChipHtml(f, files, 'doctorSubmissions', s.id, 'file-chip', 'border:1px solid var(--border);font:inherit') : `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="file-chip">📎 ${escHtml(f.name)}</a>`).join(' ') +
           `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-outline btn-sm" onclick="downloadAllSubmissionFiles(${s.id})">📦 Tümünü Klasöre İndir</button>
+            <button class="btn btn-outline btn-sm" onclick="downloadAllSubmissionFiles(${s.id})">📦 Tümünü Klasöre İndir</button>${v3dSubBtnHtml(s)}
             <button class="btn btn-outline btn-sm" onclick="document.getElementById('detail-scan-upload').click()">📤 Dosya Ekle</button>
           </div>`
         : `<span style="color:var(--text-soft)">Henüz dosya yok</span>
@@ -3137,7 +3141,7 @@ function openDetailModal(id, silentRefresh) {
         <div class="detail-row"><div class="dr-label">Tasarım Dosyaları</div><div class="dr-val">${
           designFiles.length
             ? designFiles.map(f => `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" class="file-chip">🎨 ${escHtml(f.name)}</a>`).join(' ') +
-              `<div style="margin-top:8px"><button class="btn btn-outline btn-sm" onclick="downloadAllSubmissionDesignFiles(${s.id})">📦 Tümünü Klasöre İndir</button></div>`
+              `<div style="margin-top:8px"><button class="btn btn-outline btn-sm" onclick="downloadAllSubmissionDesignFiles(${s.id})">📦 Tümünü Klasöre İndir</button>${v3dSubBtnHtml(s)}</div>`
             : '<span style="color:var(--text-soft)">Teknisyen henüz tasarım dosyası yüklemedi</span>'
         }</div></div>`;
     })()}
@@ -4207,6 +4211,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.15.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: talep ayrıntısı (tarama ve tasarım), tamamlanan ve işleme alınan işlerin tasarım sütunu"]},
   {"v": "2.14.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["Gelen İşler (hekim talepleri), İşleme Alınanlar ve Tamamlananlar listelerinde tek tıkla \"🦷 3D\"", "Dosya listesi nesne biçiminde kaydedilmiş işlerde 3D önizlemenin listeyi bozması önlendi"]},
   {"v": "2.13.0", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["3D önizleme ZIP dosyalarını da açar: içindeki STL/PLY/OBJ'ler (alt klasörler ve iç içe ZIP dahil) çene/kapanış olarak tanınıp birlikte gösterilir", "Hekimin WeTransfer/Drive/Dropbox bağlantısında \"⬇ Yazılıma al\": dosya sunucuda indirilip vakanın dosyalarına eklenir, bağlantı \"✓ indirildi\" olur (sunucu fonksiyonunun güncellenmesi gerekir)"]},
   {"v": "2.12.0", "d": "13.12.2026", "t": "exocad tarzı 3D önizleme ve hekim bağlantıları", "items": ["3D önizleme exocad'deki gibi: vakanın üst çene, alt çene, kapanış ve tasarım dosyaları tek ekranda, birbirine hizalı açılır", "Parçalar dosya adından tanınır (UpperJaw/LowerJaw/Bite/Preparation/Antagonist, üst/alt çene) ve farklı renklerle gösterilir; kapanış yarı saydam", "Görünüm düğmeleri: Ön, Sağ, Sol, Üst çene okluzal, Alt çene okluzal (okluzal görünümde karşı çene gizlenir)", "Her parça tek dokunuşla gizlenir/gösterilir, ◐ ile saydam yapılır; ön taraf ve yukarı yön otomatik bulunur", "Daha iyi derinlik için koyu arka plan ve yönlü ışık", "Hekimin gönderdiği WeTransfer/Drive bağlantıları dosya listesinde \"🔗\" ile görünür, \"Aç ↗\" ile açılır"]},
