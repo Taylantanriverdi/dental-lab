@@ -4239,6 +4239,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.11.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
   {"v": "2.11.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir"]},
   {"v": "2.11.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.10.0", "d": "14.12.2026", "t": "💄 Makyaj kuyruğu", "items": ["Makyajcı rolündeki teknisyen için \"💄 Makyaj\" sekmesi: kazıması biten TÜM işler teslim tarihine göre", "Makyaja başla → Bitti: iş otomatik Son kontrole (yönetici onayı) gider; kim/ne zaman kaydedilir", "↩ Kazımaya geri: çatlak / uyum / renk sorununda iş sebebiyle kazıma sırasına döner, kazımacı sebebi görür", "QR okutma ve arama; makyaja yeni iş gelince bildirim; doğrudan link: ?mod=makyaj"]},
@@ -4360,6 +4361,54 @@ const APP_INFO = {
   if (APP_INFO.block && mount) mount.insertBefore(btn, mount.firstChild);
   else if (mount) mount.appendChild(btn);
   else { btn.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;background:#172A2E;color:#fff'; document.body.appendChild(btn); }
+})();
+</script>
+<script>
+// ── Otomatik güncelleme ─────────────────────────────────────────────
+// Telefonda ana ekrana eklenmiş uygulamalar (özellikle iPhone) sayfayı
+// yeniden yüklemediği için eski sürümde kalabiliyordu. Uygulama açılınca,
+// öne getirilince ve 15 dakikada bir sitedeki sürüme bakar; yenisi varsa
+// kendini yeniler. Açık bir form / pencere varsa veri kaybolmasın diye
+// beklemeye alır ve küçük bir "🔄 Yeni sürüm — yenile" düğmesi gösterir.
+(function () {
+  if (typeof APP_INFO === 'undefined' || !APP_INFO.versions || !APP_INFO.versions[0]) return;
+  const cur = String(APP_INFO.versions[0].v);
+  const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  let busy = false, last = 0, pending = null, pill = null;
+  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search' && a.value); };
+  const busyUi = () => !!document.querySelector('.modal-overlay.open, .modal.open, .v3d, .mill-modal.open, #detail-modal.open, .scanner-overlay.open, #scanner-modal.open') || typing();
+  function go() {
+    const u = new URL(location.href);
+    u.searchParams.set('v', pending);
+    location.replace(u.toString());
+  }
+  function showPill() {
+    if (pill) return;
+    pill = document.createElement('button');
+    pill.type = 'button';
+    pill.textContent = `🔄 Yeni sürüm (v${pending}) — yenile`;
+    pill.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;border:0;border-radius:999px;padding:11px 18px;background:#0E6B6B;color:#fff;font:600 14px/1 inherit;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';
+    pill.onclick = go;
+    document.body.appendChild(pill);
+  }
+  function apply() { if (!pending) return; if (document.visibilityState === 'visible' && busyUi()) { showPill(); setTimeout(apply, 30000); return; } go(); }
+  async function check(force) {
+    if (busy || pending || (!force && Date.now() - last < 5 * 60000)) return;
+    busy = true; last = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) {
+        const m = (await r.text()).match(/"versions"\s*:\s*\[\s*\{\s*"v"\s*:\s*"([\d.]+)"/);
+        if (m && newer(m[1], cur)) { pending = m[1]; apply(); }
+      }
+    } catch (e) { /* çevrimdışı: sonra tekrar denenir */ }
+    busy = false;
+  }
+  window.dgCheckUpdate = check;
+  setTimeout(() => check(true), 4000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', () => check());
+  setInterval(() => check(true), 15 * 60000);
 })();
 </script>
 </body>

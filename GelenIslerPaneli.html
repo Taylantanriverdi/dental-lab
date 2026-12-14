@@ -610,7 +610,8 @@ body{background:var(--bg)}
     <div class="lock-logo">🦷</div>
     <div class="lock-title">Gelen İşler Paneli</div>
     <div class="lock-sub">DIGICAD Dental Laboratuvarı — Personel Girişi<br>Laboratuvar şifrenizi girin</div>
-    <div class="dots" id="lock-dots">
+    <div id="lock-wait" style="padding:14px 0 18px;color:var(--text-soft);font-size:14px">⏳ Bağlanıyor…</div>
+    <div class="dots" id="lock-dots" style="display:none">
       <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
     </div>
     <form id="lock-secure" style="display:none;margin-bottom:10px" onsubmit="event.preventDefault();staffSecureLogin()" autocomplete="on">
@@ -621,7 +622,7 @@ body{background:var(--bg)}
       <button type="submit" id="lock-login-btn" class="num-btn" style="width:100%;height:auto;padding:13px;font-size:15px">Giriş Yap</button>
     </form>
     <div id="lock-msg"></div>
-    <div class="numpad">
+    <div class="numpad" style="display:none">
       <button class="num-btn" onclick="numPress('1')">1</button>
       <button class="num-btn" onclick="numPress('2')">2</button>
       <button class="num-btn" onclick="numPress('3')">3</button>
@@ -635,6 +636,14 @@ body{background:var(--bg)}
       <button class="num-btn" onclick="numPress('0')">0</button>
       <button class="num-btn" onclick="numBackspace()">⌫</button>
     </div>
+    <script>
+      // Önceki açılıştaki giriş türünü hemen göster (bağlantı beklenirken yanlış ekran yanıp sönmesin)
+      (function () { var m = null; try { m = localStorage.getItem('gip_secure_mode'); } catch (e) {}
+        if (m === '1') { document.getElementById('lock-wait').style.display = 'none'; document.getElementById('lock-secure').style.display = 'block';
+          document.querySelector('#lock-screen .lock-sub').innerHTML = 'DIGICAD Dental Laboratuvarı — Personel Girişi<br>Personel şifresini girin'; }
+        else if (m === '0') { document.getElementById('lock-wait').style.display = 'none'; document.getElementById('lock-dots').style.display = ''; document.querySelector('#lock-screen .numpad').style.display = ''; }
+      })();
+    </script>
   </div>
 </div>
 
@@ -1070,6 +1079,8 @@ function credUse(c, userInputId, passInputId, loginFn, submit) {
   try { SECURE = (await rtdb.ref('public/secureMode').once('value')).val() === true; }
   catch (e) { SECURE = true; }
   _secureKnown();
+  try { localStorage.setItem('gip_secure_mode', SECURE ? '1' : '0'); } catch (e) {}
+  document.getElementById('lock-wait').style.display = 'none';
   if (SECURE) {
     document.getElementById('lock-dots').style.display = 'none';
     document.querySelector('#lock-screen .numpad').style.display = 'none';
@@ -1078,6 +1089,8 @@ function credUse(c, userInputId, passInputId, loginFn, submit) {
     setTimeout(() => document.getElementById('lock-password').focus(), 100);
     setTimeout(() => credOnLoginScreen(null, 'lock-password', staffSecureLogin, 'lock-secure'), 0);
   } else {
+    document.getElementById('lock-dots').style.display = '';
+    document.querySelector('#lock-screen .numpad').style.display = '';
     fbAuth.signInAnonymously().catch(err => console.error('Depolama girişi başarısız:', err));
     rtdb.ref(dbRoot + '/pass').once('value').then(snap => { dbPass = snap.val() || '0000'; }).catch(() => {});
   }
@@ -4482,6 +4495,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.19.0", "d": "14.12.2026", "t": "Açılış ekranı ve otomatik güncelleme", "items": ["Açılışta bir an görünüp kaybolan 4 haneli tuş takımı kaldırıldı: bağlantı kurulurken \"Bağlanıyor…\" yazar, sonraki açılışlarda doğrudan şifre ekranı gelir", "Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir.", "Önceden yazdırılan formlar: üstteki \"🖨 Yazdırılanlar\", İş Takibi satırındaki \"🖨 Form\" ve QR iş penceresindeki \"🖨 Formu tekrar yazdır\""]},
   {"v": "2.18.0", "d": "14.12.2026", "t": "Sipariş formunu tekrar yazdırma", "items": ["Üstte \"🖨 Yazdırılanlar\": son 4 ayda gönderilen sipariş takip formları; arama, \"yalnız yazdırılmış olanlar\" süzgeci, kaç kez ve en son ne zaman yazdırıldığı", "Her formda \"🖨 Tekrar yazdır\": ilk çıktının aynısı (hekim, hasta, tüm kalemler, dişler, renk, materyal, QR)", "İş Takibi satırında \"🖨 Form\", Tamamlananlarda \"🖨\", QR ile açılan iş penceresinde \"🖨 Formu tekrar yazdır\"", "Form kaydı olmayan eski işlerde form, işin kendi bilgilerinden hazırlanır"]},
   {"v": "2.17.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir"]},
   {"v": "2.17.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
@@ -5255,6 +5269,54 @@ function v3dJobFiles(j) {
 <script>
 // Telefona kurulabilir uygulama (paylaşılan service worker)
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+</script>
+<script>
+// ── Otomatik güncelleme ─────────────────────────────────────────────
+// Telefonda ana ekrana eklenmiş uygulamalar (özellikle iPhone) sayfayı
+// yeniden yüklemediği için eski sürümde kalabiliyordu. Uygulama açılınca,
+// öne getirilince ve 15 dakikada bir sitedeki sürüme bakar; yenisi varsa
+// kendini yeniler. Açık bir form / pencere varsa veri kaybolmasın diye
+// beklemeye alır ve küçük bir "🔄 Yeni sürüm — yenile" düğmesi gösterir.
+(function () {
+  if (typeof APP_INFO === 'undefined' || !APP_INFO.versions || !APP_INFO.versions[0]) return;
+  const cur = String(APP_INFO.versions[0].v);
+  const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  let busy = false, last = 0, pending = null, pill = null;
+  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search' && a.value); };
+  const busyUi = () => !!document.querySelector('.modal-overlay.open, .modal.open, .v3d, .mill-modal.open, #detail-modal.open, .scanner-overlay.open, #scanner-modal.open') || typing();
+  function go() {
+    const u = new URL(location.href);
+    u.searchParams.set('v', pending);
+    location.replace(u.toString());
+  }
+  function showPill() {
+    if (pill) return;
+    pill = document.createElement('button');
+    pill.type = 'button';
+    pill.textContent = `🔄 Yeni sürüm (v${pending}) — yenile`;
+    pill.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;border:0;border-radius:999px;padding:11px 18px;background:#0E6B6B;color:#fff;font:600 14px/1 inherit;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';
+    pill.onclick = go;
+    document.body.appendChild(pill);
+  }
+  function apply() { if (!pending) return; if (document.visibilityState === 'visible' && busyUi()) { showPill(); setTimeout(apply, 30000); return; } go(); }
+  async function check(force) {
+    if (busy || pending || (!force && Date.now() - last < 5 * 60000)) return;
+    busy = true; last = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) {
+        const m = (await r.text()).match(/"versions"\s*:\s*\[\s*\{\s*"v"\s*:\s*"([\d.]+)"/);
+        if (m && newer(m[1], cur)) { pending = m[1]; apply(); }
+      }
+    } catch (e) { /* çevrimdışı: sonra tekrar denenir */ }
+    busy = false;
+  }
+  window.dgCheckUpdate = check;
+  setTimeout(() => check(true), 4000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', () => check());
+  setInterval(() => check(true), 15 * 60000);
+})();
 </script>
 </body>
 </html>
