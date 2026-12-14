@@ -873,7 +873,8 @@ const firebaseConfig = {
 // oturum TÜM sekmelerde ortaktı — bir sekmede personel girişi yapılınca diğer
 // sekmedeki yönetici oturumu kapanıyordu (ve tersi). Ad farklı olunca her
 // uygulamanın oturumu tarayıcıda ayrı saklanır.
-const fbApp = firebase.initializeApp(firebaseConfig, 'teknisyen');
+// Kazıma / Makyaj istasyonu ayrı oturum tutar: aynı cihazdaki normal Teknisyen Paneli girişini etkilemez
+const fbApp = firebase.initializeApp(firebaseConfig, (MILL_MODE ? 'teknisyen-kazima' : FINISH_MODE ? 'teknisyen-makyaj' : 'teknisyen'));
 const rtdb = fbApp.database();
 // ── 📦 Depolama yedek yolu ──────────────────────────────────────────
 // Güvenli modda dosyalar u/<kullanıcı>/… altına yüklenir; bunun için
@@ -1324,6 +1325,13 @@ function startLists() {
           if (_loadingDone && !currentTech) { enterSession(staffStationTech()); }
           return;
         }
+        if (role && role.role === 'staff' && role.ws === WORKSPACE) {
+          // Kazıma linkinde açılmış personel oturumu: normal Teknisyen Paneli'nde kullanılmaz
+          await fbAuth.signOut();
+          document.getElementById('loading-overlay').style.display = 'none';
+          showLoginScreen();
+          return;
+        }
         if (!role || role.role !== 'tech' || role.ws !== WORKSPACE) {
           await fbAuth.signOut();
           document.getElementById('loading-overlay').style.display = 'none';
@@ -1461,7 +1469,7 @@ function forceTechLogout(msg) {
 // • Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır.
 //   "Çıkış Yap" denmişse yalnız doldurur, "Giriş Yap"a basmanızı bekler.
 // • Chrome / Edge'de ayrıca tarayıcının şifre kasasına da kaydedilir.
-const CRED_APP = 'DIGICAD Teknisyen Paneli';
+const CRED_APP = 'DIGICAD Teknisyen Paneli' + (MILL_MODE ? ' - Kazıma' : FINISH_MODE ? ' - Makyaj' : '');
 const CRED_OK = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.get);
 const _VAULT_LS = 'dg_vault_' + CRED_APP, _OUT_LS = 'dg_out_' + CRED_APP;
 function credLastUser() { try { return localStorage.getItem('dg_last_user_' + CRED_APP) || ''; } catch (e) { return ''; } }
@@ -1523,11 +1531,15 @@ function credForget() {
   try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {}
 }
 let _credTried = false;
+// "personel" girişi yalnız Kazıma / Makyaj linkinde geçerli: normal Teknisyen
+// Paneli'nde bu cihazda kayıtlı personel şifresi kendiliğinden kullanılmaz.
+function credAllowed(user) { return !(String(user || '').trim().toLocaleLowerCase('tr-TR') === 'personel' && !staffStationAllowed()); }
 async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
   const u = userInputId && document.getElementById(userInputId);
-  const last = credLastUser();
+  const last = credAllowed(credLastUser()) ? credLastUser() : '';
   if (u && !u.value && last) u.value = last;
-  const saved = await vaultLoad();
+  let saved = await vaultLoad();
+  if (saved && !credAllowed(saved.u)) saved = null;
   const host = btnHostId && document.getElementById(btnHostId);
   if (host && saved && !document.getElementById('cred-forget')) {
     const a = document.createElement('button');
@@ -1551,12 +1563,15 @@ async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
   if (!pf || pf.offsetParent === null) return;
   let out = false; try { out = localStorage.getItem(_OUT_LS) === '1'; } catch (e) {}
   let cred = saved;
-  if (!cred && !out) { const c = await credGet('silent'); if (c) cred = { u: c.id, p: c.password }; }
+  if (!cred && !out) { const c = await credGet('silent'); if (c && credAllowed(c.id)) cred = { u: c.id, p: c.password }; }
   if (cred) credUse(cred, userInputId, passInputId, loginFn, !out);
   else if (u && u.value && window.matchMedia('(pointer:fine)').matches) pf.focus();
 }
 function credUse(c, userInputId, passInputId, loginFn, submit) {
   const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
+  if (!credAllowed(c.u)) return;
+  // Kullanıcının yazdığı farklı bir adın üstüne yazma
+  if (u && u.value && c.u && u.value.trim().toLocaleLowerCase('tr-TR') !== String(c.u).trim().toLocaleLowerCase('tr-TR')) return;
   if (u && c.u) u.value = c.u;
   if (p && !p.value) p.value = c.p;
   if (submit) { try { loginFn(); } catch (e) {} }
@@ -1581,6 +1596,7 @@ async function techLogin() {
   document.getElementById('login-error').style.display = 'none';
   if (!u || !p) { showLoginError('Kullanıcı adı ve şifre zorunludur.'); return; }
   if (u === STAFF_STATION_ID && staffStationAllowed()) { await staffStationLogin(p); return; }
+  if (u === STAFF_STATION_ID) { showLoginError('"personel" girişi yalnız Kazıma / Makyaj linkinde geçerlidir. Teknisyen olarak kendi kullanıcı adınızla girin.'); return; }
   if (SECURE) {
     const btn = document.getElementById('login-btn');
     btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
@@ -4726,6 +4742,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.13.3", "d": "14.12.2026", "t": "Giriş ekranı düzeltmesi", "items": ["Normal Teknisyen Paneli'nde kullanıcı adı alanının sürekli \"personel\"e dönüp silinmesi düzeltildi: Kazıma linkinde kaydedilen personel şifresi artık normal panelde kendiliğinden kullanılmaz", "Kazıma / Makyaj linki ile normal Teknisyen Paneli aynı cihazda birbirinden bağımsız oturum ve kayıtlı şifre tutar — birinde giriş/çıkış diğerini etkilemez", "Yazdığınız kullanıcı adının üstüne kayıtlı şifre yazılmaz", "Normal panelde \"personel\" yazılırsa açıklayıcı uyarı çıkar"]},
   {"v": "2.13.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
   {"v": "2.13.1", "d": "14.12.2026", "t": "Üzerine gelince 3D önizleme", "items": ["Bilgisayarda \"🦷 3D\" düğmesinin üzerine fareyle gelince yanında küçük 3D önizleme açılır (yavaşça döner, tasarım yerine oturtulmuş); fare uzaklaşınca kapanır", "Tıklayınca büyük görüntüleyici açılır — önizlemede indirilen dosyalar yeniden indirilmez, anında açılır", "Telefon ve tablette (fare olmayan cihazlarda) önceki gibi dokununca açılır"]},
   {"v": "2.13.0", "d": "14.12.2026", "t": "Tasarım taramaya oturur (3D)", "items": ["3D önizlemede tasarım (kron/köprü) taramadaki doğru yerine otomatik oturtulur: hekimin ağız içi taraması ile exocad tasarımı farklı koordinatta olsa bile kronun iç yüzü preparasyona oturtulur", "Otomatik bulunamazsa: \"✋ Taşı\" ile tasarımı dişin üstüne sürükleyip \"📌 Oturt\"a basın — tam yerine kendiliğinden yerleşir; \"↺ Dosyadaki konum\" ile eski hâline döner", "Bulunan konum bu cihazda hatırlanır; tasarım zaten doğru yerdeyse hiç oynatılmaz"]},
