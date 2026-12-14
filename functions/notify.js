@@ -80,7 +80,7 @@ function deliver(ws, msg, deps) { return msg ? deliverTo(`db/${ws}/pushTokens/${
 
 // ── Laboratuvar (yönetici + personel) ve teknisyen bildirimleri ─────────
 const BASE = 'https://taylantanriverdi.github.io/dental-lab/';
-const APP = { admin: BASE + 'PrimerLab.html', staff: BASE + 'GelenIslerPaneli.html', tech: BASE + 'TeknisyenPaneli.html', mill: BASE + 'TeknisyenPaneli.html?mod=kazima' };
+const APP = { admin: BASE + 'PrimerLab.html', staff: BASE + 'GelenIslerPaneli.html', tech: BASE + 'TeknisyenPaneli.html', mill: BASE + 'TeknisyenPaneli.html?mod=kazima', finish: BASE + 'TeknisyenPaneli.html?mod=makyaj' };
 const ICON = { lab: 'icons/personel-192.png', tech: 'icons/teknisyen-192.png', mill: 'icons/kazima-192.png' };
 function labUrl(hash) { return v => (v && v.role === 'admin' ? APP.admin : APP.staff + (hash || '')); }
 function fmtTR(d) { return /^\d{4}-\d{2}-\d{2}/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : ''; }
@@ -100,6 +100,11 @@ function jobStaffEvents(before, after, jobId) {
     const due = fmtTR(after.dateout);
     const mat = (after.orderForm && after.orderForm.material) || '';
     out.push({ to: 'mill', title: '⚙️ Kazımaya yeni iş', body: `${who(after)}${mat ? ' · ' + mat : ''}${after.toothColor ? ' ' + after.toothColor : ''}${due ? ' · teslim ' + due : ''}`, tag: `mill-${jobId}`, url: APP.mill + `#job=${jobId}`, icon: ICON.mill });
+  }
+  // Kazıması bitip makyaja geçti → makyajcılara
+  if (after.status === 'Makyajda' && b.status !== 'Makyajda' && before) {
+    const due = fmtTR(after.dateout);
+    out.push({ to: 'finish', title: '💄 Makyaja yeni iş', body: `${who(after)}${after.toothColor ? ' · ' + after.toothColor : ''}${due ? ' · teslim ' + due : ''}`, tag: `fin-${jobId}`, url: APP.finish + `#job=${jobId}`, icon: ICON.tech });
   }
   if (after.status !== 'Tamamlandı' && after.techId != null) {
     // Teknisyene yeni iş (yeni atama ya da onaylanıp doğrudan atanmış iş)
@@ -136,13 +141,17 @@ function morningSummary(ws, today) {
     ready: jobs.filter(j => j.status === 'Tamamlandı' && !j.deliveredAt).length,
     pending: Object.values((ws && ws.pendingJobs) || {}).filter(p => p && !p.deleted).length,
     fresh: Object.values((ws && ws.doctorSubmissions) || {}).filter(x => x && x.status === 'Yeni').length,
-    unassigned: open.filter(j => j.techId == null && j.status !== 'Tamamlama Onayı').length
+    unassigned: open.filter(j => j.techId == null && j.status !== 'Tamamlama Onayı').length,
+    mill: open.filter(j => j.status === 'Üretimde').length,
+    finish: open.filter(j => j.status === 'Makyajda').length
   };
   const parts = [];
   if (c.due) parts.push(`${c.due} iş bugün teslim`);
   if (c.late) parts.push(`${c.late} geciken`);
   if (c.ready) parts.push(`${c.ready} teslime hazır`);
   if (c.design) parts.push(`${c.design} tasarım onayı`);
+  if (c.mill) parts.push(`${c.mill} kazımada`);
+  if (c.finish) parts.push(`${c.finish} makyajda`);
   if (c.approve) parts.push(`${c.approve} tamamlama onayı`);
   if (c.pending) parts.push(`${c.pending} onay bekleyen sipariş`);
   if (c.fresh) parts.push(`${c.fresh} yeni hekim talebi`);
@@ -156,10 +165,11 @@ function routeEvent(ws, ev, deps) {
   if (!ev) return Promise.resolve({ sent: 0 });
   if (ev.to === 'lab') return deliverTo(`db/${ws}/pushTokensLab`, ev, deps);
   if (ev.to === 'tech') return deliverTo(`db/${ws}/pushTokensTech/${ev.techId}`, ev, deps);
-  if (ev.to === 'mill') {
-    // "Kazımacı" bayrağı olan tüm teknisyenlerin cihazlarına
+  if (ev.to === 'mill' || ev.to === 'finish') {
+    // "Kazımacı" / "Makyajcı" bayrağı olan tüm teknisyenlerin cihazlarına
+    const flag = ev.to;
     return Promise.resolve(deps.getTokens(`db/${ws}/technicians`)).then(techs => {
-      const ids = Object.values(techs || {}).filter(t => t && t.mill === true && t.id != null).map(t => t.id);
+      const ids = Object.values(techs || {}).filter(t => t && t[flag] === true && t.id != null).map(t => t.id);
       return Promise.all(ids.map(id => deliverTo(`db/${ws}/pushTokensTech/${id}`, ev, deps)))
         .then(rs => ({ sent: rs.reduce((n, r) => n + ((r && r.sent) || 0), 0) }));
     });

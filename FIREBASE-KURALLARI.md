@@ -76,6 +76,8 @@ Firebase'de çalışan küçük sunucu fonksiyonları (`functions/` klasörü) u
 - **Laboratuvara (yönetici ve personel cihazları):** 📨 yeni sipariş, 🔁 yeniden yapım talebi, 🎨 teknisyen tasarım yükledi.
 - **Teknisyene:** 🆕 yeni iş atandı, ✏️ revizyon istendi (not ile).
 - **Kazımacılara:** ⚙️ tasarımı onaylanıp üretime geçen her iş (kazıma kuyruğuna düştüğünde).
+- **Makyajcılara:** 💄 kazıması biten her iş (makyaj kuyruğuna düştüğünde).
+- Sabah özetinde kazımada ve makyajda bekleyen iş sayıları da yer alır.
 - **Sabah özeti:** her gün **08:30**'da (İstanbul saati) laboratuvar cihazlarına: bugün teslim, geciken, teslime hazır, onay bekleyen tasarım ve iş, işlenmemiş sipariş, atanmamış iş sayıları. Hepsi sıfırsa bildirim gönderilmez.
 - **Bağlantıdan indirme:** hekimin gönderdiği WeTransfer / Google Drive / Dropbox bağlantısında **"⬇ Yazılıma al"**a basınca dosya sunucuda indirilir ve vakanın dosyalarına eklenir (en fazla 2 GB). OneDrive bağlantıları ve Drive klasörleri otomatik indirilemez; bunlar yeni sekmede açılır.
 - **Gece yedeği:** her gece **03:00**'te tüm laboratuvar verisinin yedeği Firebase depolamaya alınır, **30 gün** saklanır, eskiler kendiliğinden silinir.
@@ -119,7 +121,7 @@ Yedek dosyalarını Firebase depolamada yalnız yönetici hesapları açabilir. 
 
 Bildirimde hasta adı ve iş türü yer alır. Cihaz adresleri `db/<çalışma alanı>/pushTokens` (hekim), `pushTokensLab` (yönetici ve personel) ve `pushTokensTech` (teknisyen) altında tutulur. Herkes yalnız kendi cihaz kaydını yazabilir, okuyabilen yalnız yöneticidir.
 
-## Adım 7: Kazıma Paneli (kazıma / CAM personeli)
+## Adım 7: Kazıma ve Makyaj kuyrukları (kazıma / CAM ve makyaj personeli)
 
 Kazıma personeli, tasarımı onaylanıp **Üretimde**'ye geçen tüm işleri tek ekranda görür. Her işi sırasıyla **Makineye al → (Sinter) → Bitti** olarak işaretler; bitince iş kendiliğinden **Makyajda**'ya geçer. Hiçbir iş listeden kaybolmaz, her adım kim / ne zaman / hangi makine olarak kaydedilir.
 
@@ -128,6 +130,8 @@ Kazıma personeli, tasarımı onaylanıp **Üretimde**'ye geçen tüm işleri te
 3. **Sunucu fonksiyonlarını güncelleyin** (Adım 6.3'teki güncelleme satırı) — kazımaya yeni iş düşünce telefon bildirimi için.
 4. **Link:** `https://taylantanriverdi.github.io/dental-lab/TeknisyenPaneli.html?mod=kazima` (ana sayfadaki "Kazıma Paneli" kartı). Kazımacı kendi teknisyen kullanıcı adı ve şifresiyle girer, telefonda "Bildirimleri aç"a basar. Masaüstü kısayolu oluşturucu da artık Kazıma Paneli kısayolunu ekler.
 5. **QR okuyucu:** USB / el tipi QR okuyucu bilgisayara takılıysa, iş kartındaki QR'ı okutmak yeterli: iş bulunur ve sıradaki adım açılır.
+
+**💄 Makyaj kuyruğu** aynı şekilde çalışır: Teknisyenler'de kişiye **💄 Makyajcı** rolünü verip **Kaydet**'e basın (bu rol önceden işaretliyse de bir kez Kaydet'e basın). Makyajcı, Teknisyen Paneli'nde **💄 Makyaj** sekmesinde kazıması biten tüm işleri görür: **Makyaja başla → Bitti** dediğinde iş **Son kontrol**e (yönetici onayı) gider. Çatlak / uyum sorunu varsa **↩ Kazımaya geri** ile iş sebebiyle birlikte kazıma sırasına döner. Doğrudan link: `TeknisyenPaneli.html?mod=makyaj`.
 
 Kazımacının yetkisi kuralla sınırlıdır: yalnız **Üretimde** olan işlerin kazıma bilgisini yazabilir ve işi yalnız **Makyajda**'ya geçirebilir; fiyat, hekim, teknisyen ataması gibi alanlara dokunamaz, cari / ödeme bilgilerini göremez.
 
@@ -139,6 +143,7 @@ Kazımacının yetkisi kuralla sınırlıdır: yalnız **Üretimde** olan işler
 | Hekim | Sadece kendi kaydı, işleri, talepleri, sohbetleri. Cari görünürlüğü açıksa kendi ödemeleri | Sadece kendi yeni talebi. Onay öncesi kendi talebinde hasta adı, not, dosya ve iptal talebi. Kendi iş sohbetine "hekim" olarak mesaj |
 | Personel (Gelen İşler Paneli) | İşler, onay bekleyenler, hekim talepleri, hekim listesi (şifresiz), sohbetler, sipariş formları | İşler, onay bekleyenler, talepler, sohbetler |
 | Teknisyen | Sadece kendisine atanmış işler ve onların sohbetleri, kendi gönderdiği sipariş formları, hekim listesi (şifresiz) | Kendi işinde durum (Tamamlandı hariç), tasarım dosyaları, implant notu; kendi iş girişi |
+| Makyajcı (💄 rolü olan teknisyen) | Teknisyenin okuyabildikleri + tüm işler (makyaj kuyruğu için) | Yalnız **Makyajda** olan işlerde makyaj adımları; işi Son kontrol'e gönderme ya da kazımaya geri gönderme |
 | Kazımacı (⚙️ rolü olan teknisyen) | Teknisyenin okuyabildikleri + tüm işler (kazıma kuyruğu için) | Teknisyenin yazabildikleri + yalnız **Üretimde** olan işlerde kazıma adımları; işi yalnız Makyajda'ya geçirme |
 | Yönetici | Her şey | Her şey |
 

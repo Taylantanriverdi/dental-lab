@@ -38,7 +38,8 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
   await t('tech reassigned → new tech', () => { const e = jobStaffEvents(J, { ...J, techId: 8 }, 5); assert.equal(e[0].techId, 8); });
   await t('approved job created with tech → tech', () => { const e = jobStaffEvents(null, J, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'tech'); });
   await t('revision → tech with note', () => { const e = jobStaffEvents({ ...J, designStatus: 'submitted' }, { ...J, designStatus: 'revision', designRevisionNote: 'kontakt aç' }, 5); assert.equal(e.length, 1); assert.match(e[0].body, /kontakt aç/); });
-  await t('status change only → no lab/tech event', () => assert.equal(jobStaffEvents(J, { ...J, status: 'Makyajda' }, 5).length, 0));
+  await t('status change only → no lab/tech event', () => assert.equal(jobStaffEvents(J, { ...J, status: 'Tamamlama Onayı' }, 5).length, 0));
+  await t('→Makyajda → only finish event', () => { const e = jobStaffEvents({ ...J, status: 'Üretimde' }, { ...J, status: 'Makyajda' }, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'finish'); assert.match(e[0].url, /mod=makyaj#job=5$/); });
   await t('→Üretimde → only mill event', () => { const e = jobStaffEvents(J, { ...J, status: 'Üretimde' }, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'mill'); });
   await t('completed job reassigned → no tech event', () => assert.equal(jobStaffEvents({ ...J, status: 'Tamamlandı', techId: null }, { ...J, status: 'Tamamlandı' }, 5).length, 0));
   await t('new submission → lab', () => { const e = submissionStaffEvent(null, { status: 'Yeni', doctorName: 'AYŞE', patient: 'P', jobType: 'Kron', dateout: '2026-12-22' }, 9); assert.match(e.body, /Dr\. AYŞE: P — Kron · teslim 22\.12/); assert.equal(e.title, '📨 Yeni sipariş'); });
@@ -47,7 +48,7 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
   await t('morning summary counts', () => {
     const ws = { jobs: { 1: { status: 'Üretimde', dateout: '2026-12-13', techId: 1 }, 2: { status: 'Tasarımda', dateout: '2026-12-10', designStatus: 'submitted', techId: 1 }, 3: { status: 'Tamamlandı' }, 4: { status: 'Tamamlandı', deliveredAt: 'x' }, 5: { status: 'Bekliyor', dateout: '2026-12-30' }, 6: { status: 'Üretimde', deleted: true, dateout: '2026-12-01' } }, pendingJobs: { a: {} }, doctorSubmissions: { s: { status: 'Yeni' }, t: { status: 'Aktarıldı' } } };
     const m = morningSummary(ws, '2026-12-13');
-    assert.match(m.body, /1 iş bugün teslim · 1 geciken · 1 teslime hazır · 1 tasarım onayı · 1 onay bekleyen sipariş · 1 yeni hekim talebi · 1 teknisyensiz iş/); assert.match(m.title, /geciken/);
+    assert.match(m.body, /1 iş bugün teslim · 1 geciken · 1 teslime hazır · 1 tasarım onayı · 1 kazımada · 1 onay bekleyen sipariş · 1 yeni hekim talebi · 1 teknisyensiz iş/); assert.match(m.title, /geciken/);
   });
   await t('quiet day → no summary', () => assert.equal(morningSummary({ jobs: { 1: { status: 'Tamamlandı', deliveredAt: 'x' } } }, '2026-12-13'), null));
   await t('route lab/tech paths', async () => { const paths = []; const d = { getTokens: async p => { paths.push(p); return {}; }, send: async () => [], removeToken: async () => {} }; await routeEvent('digicad', { to: 'lab' }, d); await routeEvent('digicad', { to: 'tech', techId: 7 }, d); assert.deepEqual(paths, ['db/digicad/pushTokensLab', 'db/digicad/pushTokensTech/7']); });
@@ -86,5 +87,11 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
   };
   N.routeEvent('digicad', ev, deps).then(r => {
     check('mill event delivered only to mill techs (8, 10)', JSON.stringify(sentTo.sort()) === JSON.stringify(['tok-10', 'tok-8']) && r.sent === 2);
+    const fe = N.jobStaffEvents({ status: 'Üretimde', techId: 9 }, { status: 'Makyajda', techId: 9, patient: 'A' }, 78).find(e => e.to === 'finish');
+    sentTo.length = 0;
+    const d2 = Object.assign({}, deps, { getTokens: async p => p.endsWith('/technicians') ? { 8: { id: 8, mill: true }, 11: { id: 11, finish: true } } : { k1: { t: 'tok-' + p.split('/').pop() } } });
+    return N.routeEvent('digicad', fe, d2).then(r2 => check('finish event only to makeup techs (11)', JSON.stringify(sentTo) === JSON.stringify(['tok-11']) && r2.sent === 1));
   });
+  const ms = N.morningSummary({ jobs: { 1: { status: 'Üretimde', dateout: '2099-01-01' }, 2: { status: 'Makyajda', dateout: '2099-01-01' } } }, '2026-12-14');
+  check('morning summary counts milling + makeup', ms && /1 kazımada/.test(ms.body) && /1 makyajda/.test(ms.body));
 }

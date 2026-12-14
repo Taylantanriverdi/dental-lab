@@ -406,7 +406,7 @@ select.of-input{cursor:pointer;font-size:13px}
 .mill-alert{text-align:left;border-radius:11px;padding:10px 13px;font:inherit;font-size:13.5px;cursor:pointer;border:1.5px solid}
 .mill-alert.red{background:#FBECEA;border-color:#E9B6B1;color:#8E2A23}
 .mill-alert.amber{background:#FBF3E4;border-color:#E8CFA0;color:#7A5717}
-#mill-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+#mill-list,#fin-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
 .mill-group{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding:12px;border-radius:14px;background:#E7ECEA}
 .mill-group-h{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .mill-group-h span{font-size:12px;color:var(--text-soft);margin-left:6px}.mill-group-a{display:flex;gap:6px;flex-wrap:wrap}
@@ -439,9 +439,9 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mill-lbl .inp{font-size:15px;padding:11px 12px}
 .mill-reasons{display:flex;flex-direction:column;gap:6px;font-size:14px}.mill-reasons label{display:flex;gap:8px;align-items:center;cursor:pointer}
 .mill-dlg-a{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
-#view-mill,#mill-list,.mill-group,.mill-card{min-width:0}
+#view-mill,#view-finish,#mill-list,#fin-list,.mill-group,.mill-card{min-width:0}
 .mill-card-h{min-width:0}.mill-pt{min-width:0;overflow-wrap:anywhere}.mill-meta,.mill-note,.mill-info{overflow-wrap:anywhere}
-@media(max-width:600px){#mill-list,.mill-group{grid-template-columns:minmax(0,1fr)}.mill-group{padding:8px}.mill-issue-btn{margin-left:0}
+@media(max-width:600px){#mill-list,#fin-list,.mill-group{grid-template-columns:minmax(0,1fr)}.mill-group{padding:8px}.mill-issue-btn{margin-left:0}
   .mill-card-h{flex-wrap:wrap}.mill-segs{gap:5px}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
 </style>
 
@@ -492,6 +492,7 @@ body{background:var(--bg)}
 <script>
   // Kazıma Paneli linki (TeknisyenPaneli.html?mod=kazima): ayrı ad, simge ve uygulama
   var MILL_MODE = /[?&]mod=kazima\b/.test(location.search);
+  var FINISH_MODE = /[?&]mod=makyaj\b/.test(location.search);
   if (MILL_MODE) {
     document.title = 'Kazıma Paneli | DIGICAD Dental Laboratuvar';
     document.querySelector('link[rel="manifest"]').setAttribute('href', 'kazima.webmanifest');
@@ -557,6 +558,22 @@ body{background:var(--bg)}
       <button class="page-tab-btn active" id="tab-dashboard" onclick="switchTechPage('dashboard')">📋 İşlerim</button>
       <button class="page-tab-btn" id="tab-orderform" onclick="switchTechPage('orderform')">📝 Sipariş Formu</button>
       <button class="page-tab-btn hidden" id="tab-mill" onclick="switchTechPage('mill')">⚙️ Kazıma<span id="mill-tab-count"></span></button>
+      <button class="page-tab-btn hidden" id="tab-finish" onclick="switchTechPage('finish')">💄 Makyaj<span id="fin-tab-count"></span></button>
+    </div>
+
+    <!-- 💄 MAKYAJ (yalnız Makyajcı rolü) -->
+    <div id="view-finish" class="hidden">
+      <div class="mill-top">
+        <input id="fin-scan" class="mill-scan" type="search" autocomplete="off" placeholder="📷 İş kartındaki QR'ı okutun ya da hasta / hekim / iş no arayın" aria-label="QR okut veya ara" onkeydown="finScanInput(event)" oninput="finSearchInput(this)">
+      </div>
+      <div class="mill-segs" style="margin-bottom:12px">
+        <button type="button" class="mill-seg fin-seg" data-f="queue" onclick="finShow('queue')">Sırada <b id="fin-c-queue">0</b></button>
+        <button type="button" class="mill-seg fin-seg" data-f="work" onclick="finShow('work')">Makyajda <b id="fin-c-work">0</b></button>
+        <button type="button" class="mill-seg fin-seg" data-f="done" onclick="finShow('done')">Bugün biten <b id="fin-c-done">0</b></button>
+        <button type="button" class="mill-seg fin-seg" data-f="all" onclick="finShow('all')">Tümü</button>
+      </div>
+      <div id="fin-alerts" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
+      <div id="fin-list" class="mill-grid"></div>
     </div>
 
     <!-- ⚙️ KAZIMA (yalnız Kazımacı rolü) -->
@@ -1377,6 +1394,7 @@ function forceTechLogout(msg) {
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
   currentTech = null;
   stopMillData();
+  stopFinishData();
   stopLiveData(); stopJobChatListener(); stopChatDataListener();
   document.getElementById('job-chat-modal').classList.add('hidden');
   if (SECURE) {
@@ -1442,7 +1460,7 @@ async function techLogin() {
 let techType = 'ic'; // 'ic' (İç Teknisyen) | 'dis' (Dış Teknisyen)
 
 function enterSession(t) {
-  currentTech = { id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password), mill: t.mill === true || (Array.isArray(t.roles) && t.roles.includes('Kazımacı')) };
+  currentTech = { id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password), mill: t.mill === true || (Array.isArray(t.roles) && t.roles.includes('Kazımacı')), finish: t.finish === true || (Array.isArray(t.roles) && t.roles.includes('Makyajcı')) };
   setTimeout(() => { updateLabPushUI(); if (labPushActive()) enableLabPush(true); }, 600);
   techType = t.type === 'dis' ? 'dis' : 'ic'; // tip tanımlı değilse varsayılan: İç Teknisyen
   initNotificationSystem();
@@ -1467,6 +1485,11 @@ function enterSession(t) {
   } else if (MILL_MODE) {
     toast('Bu hesapta ⚙️ Kazımacı rolü yok — yönetici Teknisyenler sayfasından ekleyebilir', 'error');
   }
+  if (currentTech.finish) {
+    startFinishData();
+    const onlyFin = Array.isArray(t.roles) && t.roles.length && t.roles.every(r => r === 'Makyajcı');
+    if (FINISH_MODE || (onlyFin && !MILL_MODE)) switchTechPage('finish');
+  }
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
@@ -1479,12 +1502,15 @@ function applyTechTypeUI() {
   document.getElementById('page-tabs').classList.toggle('hidden', !isInternal && !mill);
   document.getElementById('tab-orderform').classList.toggle('hidden', !isInternal);
   document.getElementById('tab-mill').classList.toggle('hidden', !mill);
+  const fin = !!(currentTech && currentTech.finish);
+  document.getElementById('tab-finish').classList.toggle('hidden', !fin);
+  if (fin && !isInternal) document.getElementById('page-tabs').classList.remove('hidden');
   document.getElementById('quick-entry-card').classList.toggle('hidden', !isInternal);
   document.getElementById('jobs-subtab-pending').classList.toggle('hidden', !isInternal);
   document.getElementById('st-pending-box').classList.toggle('hidden', !isInternal);
   // Dış teknisyen "Onay Bekleyen" sekmesine erişemeyeceği için o sekmedeyse Devam Eden'e alınır
   if (!isInternal && techJobsSubTab === 'pending') techJobsSubTab = 'active';
-  if (!isInternal && !mill) switchTechPage('dashboard');
+  if (!isInternal && !mill && !fin) switchTechPage('dashboard');
   renderCurrentJobsTab();
   if (isInternal) {
     populateOrderFormDoctors();
@@ -1499,6 +1525,10 @@ function applyTechTypeUI() {
 function switchTechPage(page) {
   if (page === 'orderform' && techType !== 'ic') return; // dış teknisyen erişemez
   if (page === 'mill' && !isMillTech()) return;
+  if (page === 'finish' && !isFinishTech()) return;
+  document.getElementById('tab-finish').classList.toggle('active', page === 'finish');
+  document.getElementById('view-finish').classList.toggle('hidden', page !== 'finish');
+  if (page === 'finish') { renderFinish(); const fs = document.getElementById('fin-scan'); if (fs && window.matchMedia('(pointer:fine)').matches) setTimeout(() => fs.focus(), 50); }
   document.getElementById('tab-dashboard').classList.toggle('active', page === 'dashboard');
   document.getElementById('tab-orderform').classList.toggle('active', page === 'orderform');
   document.getElementById('tab-mill').classList.toggle('active', page === 'mill');
@@ -3238,6 +3268,147 @@ async function millDownloadMany(ids, label) {
   toast(ok === all ? `✅ ${ok} dosya indirildi` : `⚠️ ${ok}/${all} dosya paketlendi`, ok === all ? 'success' : 'error');
 }
 
+
+// ═══════════════════════════════════════════════════════
+//  💄 MAKYAJ KUYRUĞU — "Makyajcı" rolündeki teknisyen için.
+//  Kuyruk = durumu "Makyajda" olan TÜM işler (kazıması bitmiş).
+//    Sırada → Makyajda (başladı) → Bitti (Son kontrole gider)
+//  Çatlak / kırık çıkarsa "Kazımaya geri gönder": iş Üretimde'ye,
+//  kazıma kuyruğunun başına döner ve sebebi kayda geçer.
+// ═══════════════════════════════════════════════════════
+let finJobs = [], finDoneToday = [];
+let _finRef = null, _finDoneRef = null, _finPrevIds = null, _finDayKey = '';
+let finFilter = 'queue', finSearch = '';
+function isFinishTech() { return !!(currentTech && currentTech.finish); }
+function finStateOf(j) { const s = j && j.finish && j.finish.state; return s === 'work' ? 'work' : 'queue'; }
+function startFinishData() {
+  if (_finRef || !isFinishTech()) return;
+  _finRef = rtdb.ref(dbRoot + '/jobs').orderByChild('status').equalTo('Makyajda');
+  _finRef.on('value', snap => {
+    const list = Object.values(snap.val() || {}).filter(j => j && j.status === 'Makyajda' && !j.deleted);
+    const ids = new Set(list.map(j => j.id));
+    if (_finPrevIds) list.forEach(j => {
+      if (!_finPrevIds.has(j.id)) {
+        const label = `${j.patient || '—'} — ${j.type || ''}`;
+        try { fireNativeAlert('💄 Makyaja yeni iş', label, 'fin-new-' + j.id); } catch (e) {}
+        toast('💄 Makyaja yeni iş: ' + label, 'info');
+      }
+    });
+    _finPrevIds = ids; finJobs = list; renderFinish();
+  }, err => {
+    console.error('Makyaj kuyruğu okunamadı:', err);
+    const el = document.getElementById('fin-list');
+    if (el) el.innerHTML = `<div class="mill-empty">⚠️ Makyaj kuyruğu okunamadı. Yöneticiden Teknisyenler → sizi düzenle → <b>💄 Makyajcı</b> işaretli olarak <b>Kaydet</b>'e basmasını ve güvenlik kurallarını yeniden yayınlamasını isteyin.<br><small>${escHtml(String(err && err.message || err))}</small></div>`;
+  });
+  _finDayKey = today();
+  _finDoneRef = rtdb.ref(dbRoot + '/jobs').orderByChild('finish/doneAt').startAt(_millDayStart());
+  _finDoneRef.on('value', snap => {
+    finDoneToday = Object.values(snap.val() || {}).filter(j => j && j.finish && j.finish.state === 'done' && j.finish.doneAt >= _millDayStart()).sort((a, b) => b.finish.doneAt - a.finish.doneAt);
+    renderFinish();
+  }, err => console.error('Bugün biten makyajlar okunamadı:', err));
+  clearInterval(window._finTick);
+  window._finTick = setInterval(() => {
+    if (_finDayKey !== today()) { stopFinishData(); startFinishData(); return; }
+    if (!document.getElementById('view-finish').classList.contains('hidden')) renderFinish();
+  }, 60000);
+}
+function stopFinishData() {
+  if (_finRef) { _finRef.off(); _finRef = null; }
+  if (_finDoneRef) { _finDoneRef.off(); _finDoneRef = null; }
+  clearInterval(window._finTick);
+  _finPrevIds = null; finJobs = []; finDoneToday = [];
+}
+function finShow(f) { finFilter = f; renderFinish(); }
+function renderFinish() {
+  const view = document.getElementById('view-finish'); if (!view) return;
+  const q = finJobs.filter(j => finStateOf(j) === 'queue').length, w = finJobs.length - q;
+  const tc = document.getElementById('fin-tab-count'); if (tc) tc.textContent = finJobs.length ? ` (${finJobs.length})` : '';
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set('fin-c-queue', q); set('fin-c-work', w); set('fin-c-done', finDoneToday.length);
+  document.querySelectorAll('.fin-seg').forEach(b => b.classList.toggle('on', b.dataset.f === finFilter));
+  const late = finJobs.filter(j => millUrgency(j).rank <= 1);
+  document.getElementById('fin-alerts').innerHTML = late.length ? `<button type="button" class="mill-alert red" onclick="finShow('all')">🔴 Teslimi bugün ya da geçmiş, makyajı bitmemiş <b>${late.length}</b> iş</button>` : '';
+  const el = document.getElementById('fin-list');
+  if (finFilter === 'done') {
+    el.innerHTML = finDoneToday.length ? `<div class="table-wrap"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Kim</th></tr></thead><tbody>${finDoneToday.map(j => `<tr><td>${_millTime(j.finish.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(j.finish.doneBy || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="mill-empty">Bugün henüz biten makyaj yok.</div>';
+    return;
+  }
+  let list = finJobs.filter(j => finFilter === 'all' || finStateOf(j) === finFilter);
+  const s = finSearch.trim().toLocaleLowerCase('tr-TR');
+  if (s) list = list.filter(j => [j.patient, j.drName, j.type, String(j.id)].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(s)));
+  list.sort((a, b) => millUrgency(a).rank - millUrgency(b).rank || String(a.dateout || '9').localeCompare(String(b.dateout || '9')) || a.id - b.id);
+  el.innerHTML = list.length ? list.map(finCardHtml).join('') : `<div class="mill-empty">${finFilter === 'queue' ? '🎉 Makyaj sırası boş — kazıması biten işler burada belirir.' : 'Bu adımda iş yok.'}</div>`;
+}
+function finCardHtml(j) {
+  const st = finStateOf(j), u = millUrgency(j), f = j.finish || {}, m = j.mill || {};
+  const teeth = j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth.join(', ') : '';
+  const steps = [['queue', 'Sırada'], ['work', 'Makyajda'], ['done', 'Son kontrol']].map(([k, l]) => `<span class="mill-step ${k === st ? 'cur' : (k === 'queue' && st === 'work') ? 'ok' : ''}">${l}</span>`).join('<span class="mill-arrow">›</span>');
+  const info = st === 'work' ? `💄 ${escHtml(f.startedBy || '')} · ${_millTime(f.startedAt)}'den beri (${_millSince(f.startedAt)})` : '';
+  const milled = m.doneAt ? `<div class="mill-meta">⚙️ Kazıma: ${escHtml(m.machine || '')}${m.doneBy ? ' · ' + escHtml(m.doneBy) : ''} · ${new Date(m.doneAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</div>` : '';
+  return `<article class="mill-card ${u.cls}" id="fin-job-${j.id}">
+    <div class="mill-card-h"><div class="mill-pt"><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></div><span class="mill-due ${u.cls}">${escHtml(u.label)}</span></div>
+    <div class="mill-meta">${escHtml(displayDoctorName(j.drName) || '—')} · <b>${escHtml(j.type || '—')}</b>${teeth ? ' · 🦷 ' + escHtml(teeth) : ''}${j.toothColor ? ' · 🎨 <b>' + escHtml(j.toothColor) + '</b>' : ''}</div>
+    ${milled}
+    ${j.note ? `<div class="mill-note">📝 ${escHtml(String(j.note).slice(0, 400))}</div>` : ''}
+    <div class="mill-steps">${steps}</div>
+    ${info ? `<div class="mill-info">${info}</div>` : ''}
+    <div class="mill-actions">
+      ${st === 'queue' ? `<button type="button" class="btn btn-primary mill-primary" onclick="finStart(${j.id})">▶ Makyaja başla</button>` : `<button type="button" class="btn btn-success mill-primary" onclick="finDone(${j.id})">✅ Bitti → Son kontrole gönder</button>`}
+      ${v3dJobFiles(j).some(x => x && x.url && Viewer3D.isViewable(x.name)) ? `<button type="button" class="btn btn-outline" onclick="openJob3D(${j.id})">🦷 3D</button>` : ''}
+      <button type="button" class="btn btn-outline mill-issue-btn" onclick="finBackDialog(${j.id})">↩ Kazımaya geri</button>
+    </div>
+  </article>`;
+}
+function _finFind(id) { id = Number(id); return finJobs.find(x => x.id === id) || findAnyJob(id); }
+async function finStart(id) {
+  const now = Date.now(), by = _millWho(), k = _millLogKey();
+  await _millWrite(id, { 'finish/state': 'work', 'finish/startedAt': now, 'finish/startedBy': by, [`finish/log/${k}`]: { at: now, by, a: 'Makyaja başlandı' } }, '💄 Makyaja başlandı');
+}
+async function finDone(id) {
+  const j = _finFind(id); if (!j) return;
+  if (!confirm(`${j.patient || '—'} (#${id}) makyajı bitti mi? İş son kontrole (yönetici onayına) gidecek.`)) return;
+  const now = Date.now(), iso = new Date(now).toISOString(), by = _millWho(), k = _millLogKey();
+  await _millWrite(id, { 'finish/state': 'done', 'finish/doneAt': now, 'finish/doneBy': by, [`finish/log/${k}`]: { at: now, by, a: 'Makyaj bitti → Son kontrol' },
+    status: 'Tamamlama Onayı', submittedForApprovalAt: iso, statusUpdatedAt: iso, statusUpdatedBy: by }, '✅ İş son kontrole gönderildi');
+}
+let _finBackId = null;
+function finBackDialog(id) {
+  const j = _finFind(id); if (!j) return; _finBackId = id;
+  millModal(`<h3>↩ Kazımaya geri gönder</h3>
+    <p class="mill-dlg-sub">${escHtml(j.patient || '—')} <span class="mill-id">#${id}</span> — iş "Üretimde"ye döner, kazıma sırasına girer ve kazımacıya sebebi görünür.</p>
+    <div class="mill-reasons">${['Çatlak / kırık', 'Uyum (oturma) sorunu', 'Renk / kalınlık hatalı', 'Kontakt / okluzyon hatalı', 'Diğer'].map((r, i) => `<label><input type="radio" name="fin-reason" value="${escHtml(r)}" ${i === 0 ? 'checked' : ''}> ${escHtml(r)}</label>`).join('')}</div>
+    <label class="mill-lbl">Açıklama <small>(isteğe bağlı)</small><textarea id="fin-in-note" class="inp" rows="2" maxlength="250"></textarea></label>
+    <div class="mill-dlg-a"><button type="button" class="btn btn-outline" onclick="millModalClose()">Vazgeç</button><button type="button" class="btn btn-danger" onclick="finBackConfirm()">Geri gönder</button></div>`);
+}
+async function finBackConfirm() {
+  const j = _finFind(_finBackId); if (!j) return millModalClose();
+  const r = (document.querySelector('input[name="fin-reason"]:checked') || {}).value || 'Diğer';
+  const note = String(document.getElementById('fin-in-note').value || '').trim();
+  const reason = ('Makyajdan geri: ' + r + (note ? ' — ' + note : '')).slice(0, 300);
+  const now = Date.now(), iso = new Date(now).toISOString(), by = _millWho(), k1 = _millLogKey(), k2 = _millLogKey();
+  const mi = ((j.mill && j.mill.issues) || 0) + 1, fi = ((j.finish && j.finish.issues) || 0) + 1;
+  millModalClose();
+  await _millWrite(_finBackId, {
+    status: 'Üretimde', statusUpdatedAt: iso, statusUpdatedBy: by,
+    'mill/state': 'queue', 'mill/issues': mi, 'mill/lastIssue': { at: now, by, reason }, [`mill/log/${k1}`]: { at: now, by, a: 'Makyajdan geri', note: reason },
+    'finish/state': 'back', 'finish/issues': fi, 'finish/lastIssue': { at: now, by, reason }, [`finish/log/${k2}`]: { at: now, by, a: 'Kazımaya geri', note: reason }
+  }, '↩ İş kazımaya geri gönderildi');
+}
+function finSearchInput(inp) { finSearch = /job=\d|^\d{3,}$/.test(inp.value) ? '' : inp.value; renderFinish(); }
+function finScanInput(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const v = String(e.target.value || '').trim();
+  const m = v.match(/(?:#|[?&])job=(\d+)/) || v.match(/^(\d{3,})$/);
+  if (!m) { finSearch = v; renderFinish(); return; }
+  e.target.value = ''; finSearch = '';
+  const id = Number(m[1]), j = finJobs.find(x => x.id === id);
+  if (!j) { toast(`#${id} makyaj sırasında değil`, 'info'); return; }
+  finFilter = finStateOf(j); renderFinish();
+  const card = document.getElementById('fin-job-' + id);
+  if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 2400); const p = card.querySelector('.mill-primary'); if (p) p.focus(); }
+}
+
 let _fmJobId = null, _fmFileType = null; // 'scan' | 'design'
 
 function openFileManager(jobId, fileType) {
@@ -3953,6 +4124,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.10.0", "d": "14.12.2026", "t": "💄 Makyaj kuyruğu", "items": ["Makyajcı rolündeki teknisyen için \"💄 Makyaj\" sekmesi: kazıması biten TÜM işler teslim tarihine göre", "Makyaja başla → Bitti: iş otomatik Son kontrole (yönetici onayı) gider; kim/ne zaman kaydedilir", "↩ Kazımaya geri: çatlak / uyum / renk sorununda iş sebebiyle kazıma sırasına döner, kazımacı sebebi görür", "QR okutma ve arama; makyaja yeni iş gelince bildirim; doğrudan link: ?mod=makyaj"]},
   {"v": "2.9.0", "d": "14.12.2026", "t": "⚙️ Kazıma Paneli", "items": ["Kazımacı rolündeki teknisyen için \"⚙️ Kazıma\" sekmesi ve ayrı link/simge (TeknisyenPaneli.html?mod=kazima)", "Kuyruk: tasarımı onaylanıp Üretime geçen TÜM işler, teslim tarihine göre (gecikmiş ve bugün teslim olanlar en üstte, renkli)", "Her iş adım adım ilerler, atlanamaz: Sırada → Makinede (makine + disk) → Sinterde → Bitti; bitince iş otomatik \"Makyajda\" olur", "Uyarılar: bugün/geçmiş teslimli kazınmamış işler, 10 saatten uzun makinede görünen işler, tasarım dosyası olmayan işler", "💿 Disk grubuna göre görünüm (materyal + renk): grubun tasarımlarını tek ZIP'te indir, hepsini birden makineye al", "QR okuyucu ile çalışma: iş kartındaki QR okutulunca iş bulunur, sıradaki adım açılır", "⚠️ Sorun bildir (disk kırıldı, dosya hatalı…): iş sıraya döner, sayaç ve sebep kayda geçer", "Yeni iş kazımaya düşünce bildirim; her adım kim/ne zaman/hangi makine olarak kaydedilir"]},
   {"v": "2.8.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: tasarım dosyaları düğmesinin yanında da (taraması olmayan işlerde)"]},
   {"v": "2.7.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["İş listesinde dosya düğmesinin yanında tek tıkla \"🦷 3D\""]},

@@ -2041,6 +2041,18 @@ function _processingFileCell(j, kind) {
   </div>`;
 }
 
+// ⚙️ Kazıma / 💄 Makyaj adımı (Teknisyen Paneli kuyruklarından)
+function stageChipHtml(j) {
+  if (!j || j.status === 'Tamamlandı') return '';
+  const m = j.mill || {}, f = j.finish || {};
+  const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const chip = (x, c, b) => `<div style="margin-top:3px;font-size:10px;font-weight:700;color:${c};background:${b};border-radius:6px;padding:2px 6px;display:inline-block">${escHtml(x)}</div>`;
+  let h = '';
+  if (j.status === 'Üretimde') h += chip(m.state === 'machine' ? `⚙️ Makinede${m.machine ? ' · ' + m.machine : ''} ${t(m.startedAt)}` : m.state === 'sinter' ? `🔥 Sinterde ${t(m.sinterAt)}` : '⚙️ Kazıma sırasında', '#0E6B6B', '#E1EFEC');
+  if (j.status === 'Makyajda') h += chip(f.state === 'work' ? `💄 Makyajda · ${f.startedBy || ''} ${t(f.startedAt)}` : '💄 Makyaj sırasında', '#9d174d', '#fce7f3');
+  if (j.status === 'Üretimde' && m.issues && m.lastIssue) h += ' ' + chip(`⚠️ ${String(m.lastIssue.reason || '').slice(0, 50)}`, '#7A5717', '#FBF3E4');
+  return h;
+}
 function _processingRowHtml(j) {
   const tech = j.techId ? techniciansById[j.techId] : null;
   const chatTitle = `${(j.patient||'—')} — ${(j.type||'')}`.trim();
@@ -2060,7 +2072,7 @@ function _processingRowHtml(j) {
       <td data-label="Hasta">${escHtml(j.patient||'-')}</td>
       <td data-label="İş">${j.type ? escHtml(j.type) : '<span style="color:var(--text-soft)">—</span>'}${j.designSource === 'doctor' ? ' <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>' : ''}${teeth ? `<div class="mini-note">🦷 ${escHtml(teeth)}</div>` : ''}</td>
       <td data-label="Teknisyen">${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--danger);font-weight:700;font-size:11px">Atanmamış</span>'}</td>
-      <td data-label="Durum">${statusCell}</td>
+      <td data-label="Durum">${statusCell}${stageChipHtml(j)}</td>
       <td data-label="Teslim" class="due-cell ${due}">${due === 'overdue' ? '⚠️ ' : due === 'today' ? '⏰ ' : ''}${fmtDate(j.dateout)}${due === 'today' ? '<div class="mini-note">Bugün</div>' : ''}</td>
       <td data-label="Tarama">${_processingFileCell(j, 'scan')}</td>
       <td data-label="Tasarım">${_processingFileCell(j, 'design')}</td>
@@ -4211,6 +4223,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.16.0", "d": "14.12.2026", "t": "Üretim adımları görünür", "items": ["İşleme Alınanlar listesinde işin kazıma (Makinede / Sinterde) ve makyaj adımı ile kazıma sorunları görünür"]},
   {"v": "2.15.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: talep ayrıntısı (tarama ve tasarım), tamamlanan ve işleme alınan işlerin tasarım sütunu"]},
   {"v": "2.14.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["Gelen İşler (hekim talepleri), İşleme Alınanlar ve Tamamlananlar listelerinde tek tıkla \"🦷 3D\"", "Dosya listesi nesne biçiminde kaydedilmiş işlerde 3D önizlemenin listeyi bozması önlendi"]},
   {"v": "2.13.0", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["3D önizleme ZIP dosyalarını da açar: içindeki STL/PLY/OBJ'ler (alt klasörler ve iç içe ZIP dahil) çene/kapanış olarak tanınıp birlikte gösterilir", "Hekimin WeTransfer/Drive/Dropbox bağlantısında \"⬇ Yazılıma al\": dosya sunucuda indirilip vakanın dosyalarına eklenir, bağlantı \"✓ indirildi\" olur (sunucu fonksiyonunun güncellenmesi gerekir)"]},
