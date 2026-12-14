@@ -404,6 +404,45 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 .status-select.st-done{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
 .row-overdue td{background:#fef2f2 !important}.row-today td{background:#fffbeb !important}
 .btn-to-mill{font-weight:800}
+
+/* ── İş Takibi / Tamamlanan tablosu (masaüstü): sınırları belli, derli toplu ── */
+@media (min-width: 641px) {
+  .list-table-wrap:has(.track-table){border:1px solid #CFD8D5;box-shadow:0 1px 4px rgba(23,42,46,.06)}
+  .track-table thead th{background:#E9EFED !important;color:#172A2E !important;border-bottom:1px solid #CFD8D5 !important;padding:10px 10px !important}
+  .track-table thead th + th{border-left:1px solid #DCE3E1}
+  .track-table tbody td{padding:8px 10px;border-bottom:1px solid #DCE3E1;vertical-align:middle}
+  .track-table tbody td + td{border-left:1px solid #EEF1EF}
+  .track-table tbody tr:nth-child(even) td{background:#FAFCFB}
+  .track-table tbody tr:hover td{background:#F0F6F4}
+  .track-table tbody tr:last-child td{border-bottom:none}
+  /* gecikmiş / bugün: tüm satırı boyamak yerine solda renkli şerit + hafif zemin */
+  .track-table tr.row-overdue td,.track-table tr.row-today td{background:#fff !important}
+  .track-table tr.row-overdue td:first-child{box-shadow:inset 4px 0 0 #B83A32}
+  .track-table tr.row-today td:first-child{box-shadow:inset 4px 0 0 #C8963E}
+  .track-table tr.row-overdue .due-cell{background:#FBEAE8 !important}
+  .track-table tr.row-today .due-cell{background:#FBF3E4 !important}
+  .track-table tr:not(.row-overdue):not(.row-today) td:first-child{box-shadow:inset 4px 0 0 transparent}
+  /* sütun genişlikleri: Hekim Hasta İş Teknisyen Durum Teslim Tarama Tasarım İşlem */
+  .track-table th:nth-child(1){width:11%}.track-table th:nth-child(2){width:10%}.track-table th:nth-child(3){width:10%}
+  .track-table th:nth-child(4){width:9%}.track-table th:nth-child(5){width:13%}.track-table th:nth-child(6){width:8%}
+  .track-table th:nth-child(7){width:11%}.track-table th:nth-child(8){width:11%}.track-table th:nth-child(9){width:17%}
+  .done-table th:nth-child(5){width:9%}.done-table th:nth-child(6),.done-table th:nth-child(7){width:12%}.done-table th:nth-child(8){width:17%}
+  /* adlar kesilmesin: iki satıra kadar kayar */
+  .track-table tbody td:nth-child(-n+5){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+  .track-table tbody td:nth-child(5) *{white-space:normal !important;max-width:100%}
+  .track-table .badge-spec{white-space:normal}
+  /* dosya düğmeleri yan yana, kısa */
+  .track-table .file-cell{flex-direction:row !important;flex-wrap:wrap;min-width:0 !important;gap:4px !important}
+  .track-table .file-cell{flex-wrap:nowrap !important}
+  .track-table .file-cell .btn{padding:4px 6px !important;font-size:11px !important;min-height:28px;margin:0 !important;flex:0 0 auto;white-space:nowrap}
+  .track-table .file-cell .fl-txt{display:none}
+  /* işlem düğmeleri: eşit boy, ikişerli ızgara */
+  .track-table td.cell-actions .cell-actions-inner{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .track-table td.cell-actions .btn{width:100%;min-height:28px;padding:4px 5px;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .track-table td.cell-actions .btn-success,.track-table td.cell-actions .btn-to-mill{grid-column:1/-1}
+  .track-table td.cell-actions .btn:disabled{display:none}
+  .track-table .status-select{width:100%}
+}
 .qj-mill-btn{width:100%;min-height:48px;font-size:15px !important}
 /* Telefon: her iş, sınırları belli tek bir kart — başlık / bilgiler / düğmeler ayrı bölümler */
 @media (max-width: 640px) {
@@ -2194,10 +2233,10 @@ function _processingFileCell(j, kind) {
   const downloadFn = isScan ? 'downloadAllJobFilesDirect' : 'downloadAllJobDesignFilesDirect';
   const uploadFn = isScan ? 'onProcessingScanFilesPicked' : 'onProcessingDesignFilesPicked';
   const inputId = `${isScan?'scan':'design'}-upload-${j.id}`;
-  return `<div style="display:flex;flex-direction:column;gap:4px;align-items:stretch;min-width:120px">
-    ${count ? `<button type="button" class="btn btn-outline btn-sm" title="İndir" onclick="${downloadFn}(${j.id})">${isScan?'📦':'🎨'} ${count} indir</button>` : ''}
+  return `<div class="file-cell" style="display:flex;flex-direction:column;gap:4px;align-items:stretch;min-width:120px">
+    ${count ? `<button type="button" class="btn btn-outline btn-sm" title="${count} dosyayı indir" onclick="${downloadFn}(${j.id})">${isScan?'📦':'🎨'} ${count}<span class="fl-txt"> indir</span></button>` : ''}
     ${(isScan ? v3dBtnHtml(j) : v3dBtnIfNoScan(j)).replace('margin-left:4px', 'margin:0')}
-    <button type="button" class="btn btn-outline btn-sm" title="Yükle" onclick="document.getElementById('${inputId}').click()">📤 ${count ? 'Ekle' : 'Yükle'}</button>
+    <button type="button" class="btn btn-outline btn-sm" title="${count ? 'Dosya ekle' : 'Dosya yükle'}" onclick="document.getElementById('${inputId}').click()">📤${count ? '<span class="fl-txt"> Ekle</span>' : ' Yükle'}</button>
     <input type="file" id="${inputId}" multiple style="display:none" onchange="${uploadFn}(${j.id}, this.files)">
   </div>`;
 }
@@ -2436,7 +2475,7 @@ function renderProcessingList() {
   let h = '';
   h += `<h3 style="font-size:14px;margin:0 0 8px;color:var(--text)">📨 Onay Bekleyenler <span class="chip" style="margin-left:6px">${pending.length}</span></h3>`;
   h += pending.length
-    ? `<div class="list-table-wrap" style="margin-bottom:22px"><table class="list-table">${theadRow}<tbody>${pending.map(_processingRowHtml).join('')}</tbody></table></div>`
+    ? `<div class="list-table-wrap" style="margin-bottom:22px"><table class="list-table track-table">${theadRow}<tbody>${pending.map(_processingRowHtml).join('')}</tbody></table></div>`
     : `<div class="empty-state" style="margin-bottom:22px;padding:20px"><p style="font-size:12px">Onay bekleyen iş yok.</p></div>`;
 
   _lastActiveTrackIds = active.map(j => Number(j.id));
@@ -2444,7 +2483,7 @@ function renderProcessingList() {
     ${active.length ? `<button type="button" class="btn btn-outline btn-sm" onclick="printJobCards(_lastActiveTrackIds)" title="Listede görünen işlerin QR'lı iş kartlarını A4'e yazdır">🏷️ Listedekilerin kartlarını yazdır (${active.length})</button>` : ''}</div>`;
   h += chipsHtml;
   h += active.length
-    ? `<div class="list-table-wrap"><table class="list-table">${theadRow}<tbody>${active.map(_processingRowHtml).join('')}</tbody></table></div>`
+    ? `<div class="list-table-wrap"><table class="list-table track-table">${theadRow}<tbody>${active.map(_processingRowHtml).join('')}</tbody></table></div>`
     : `<div class="empty-state" style="padding:20px"><p style="font-size:12px">${trackFilter === 'all' ? 'İşleme alınmış (onaylanmış, üretimdeki) iş yok.' : 'Bu filtreye uyan iş yok.'}</p></div>`;
 
   el.innerHTML = h;
@@ -2484,7 +2523,7 @@ function renderCompletedList() {
   }
 
   let h = `<div style="margin-bottom:12px"><span class="chip">${list.length} kayıt</span></div>`;
-  h += `<div class="list-table-wrap"><table class="list-table"><thead><tr>
+  h += `<div class="list-table-wrap"><table class="list-table track-table done-table"><thead><tr>
     <th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th></th>
   </tr></thead><tbody>`;
   list.forEach(j => {
@@ -4584,6 +4623,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.20.2", "d": "14.12.2026", "t": "Bilgisayarda derli toplu iş tablosu", "items": ["İş Takibi ve Tamamlanan İşler tablosu bilgisayarda çerçeveli, sütunları ayrılmış ve satırları çizgili; sütun genişlikleri yeniden dengelendi", "Tarama / Tasarım düğmeleri tek satırda kısa hâliyle (📦 2 · 🦷 3D · 📤); işlem düğmeleri eşit boyda ikişerli dizilir, adlar kesilmez", "Gecikmiş / bugün teslim işlerde tüm satır boyanmaz: solda renkli şerit ve yalnız Teslim hücresi renkli", "Uzun hekim, hasta ve teknisyen adları kesilmeden iki satıra kayar; soluk Sil düğmesi gizlendi"]},
   {"v": "2.20.1", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür", "Tekrar yazdırılan formda QR altındaki iş numarası \"İŞ #NaN\" görünüyordu — düzeltildi"]},
   {"v": "2.20.0", "d": "14.12.2026", "t": "Kazımaya Gönder", "items": ["Tasarımı hazır işlerde yeşil \"⚙️ Kazımaya Gönder\" düğmesi (İş Takibi satırında ve QR ile açılan iş penceresinde): tek dokunuşla iş \"Üretimde\" olur, Kazıma panelinde sıraya girer, kazıma personeline bildirim gider", "Teknisyenin gönderdiği tasarımda düğme \"⚙️ Onayla → Kazımaya Gönder\": tasarım onayı ve kazımaya gönderme tek adımda", "Göndermeden önce onay sorulur; tasarım dosyası yoksa uyarır", "Yeni \"⚙️ Kazımaya Hazır\" filtresi: tasarımı bitmiş ama henüz kazımaya gönderilmemiş işler — atlanan iş kalmaz"]},
   {"v": "2.19.2", "d": "14.12.2026", "t": "Telefonda yazdırma düzeltmesi", "items": ["iPhone'da \"🖨 Form\" / \"🖨 Formu tekrar yazdır\" düğmelerinde çıkan \"Tarayıcı yeni pencereyi engelledi\" hatası giderildi: yazdırma penceresi dokunduğunuz anda açılır, form hazır olunca içine yazılır; açılır pencereler tamamen kapalıysa form sayfanın içinden yazdırılır", "WeTransfer bağlantısı sunucudan indirilemezse telefonda engellenen yeni sekme yerine düğmenin yanında dokunulabilir \"🔗 Bağlantıyı aç\" çıkar"]},
