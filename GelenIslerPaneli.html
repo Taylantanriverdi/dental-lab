@@ -1215,6 +1215,9 @@ let gipDirectMode = false;
 let _openDetailId = null;
 let _currentDetailView = null; // 'detail' | 'orderform' — canlı yenilemenin doğru görünümü koruması için
 let allPendingJobsList = []; // Admin onayı bekleyen (henüz "jobs"a geçmemiş) işler — teknisyen ataması bu kayıtlar için de mümkün olsun diye ayrıca takip edilir
+// Henüz gönderilmemiş elle girilen sipariş formu (yalnız bellekte)
+let _draftSub = null;
+function subFind(pred) { return submissions.find(pred) || (_draftSub && pred(_draftSub) ? _draftSub : undefined); }
 let statusFilter = 'all';   // 'all' | 'Yeni' | 'İncelendi'  (sadece "incoming" sayfasında anlamlı)
 let pageTab = 'incoming';   // 'incoming' (Gelen İşler) | 'processed' (İşleme Alınanlar)
 let _appStarted = false;
@@ -1335,7 +1338,7 @@ function startApp() {
     // hemen tetikleniyor ve eskiden formu sıfırlayıp "Yazdır" butonunu iptal
     // ediyordu. Editör görünümündeyken sessizce görmezden gel.
     if (_openDetailId && _currentDetailView === 'detail') {
-      const fresh = submissions.find(s => s.id === _openDetailId);
+      const fresh = subFind(s => s.id === _openDetailId);
       if (fresh) openDetailModal(_openDetailId, true);
     }
   }, err => {
@@ -1938,7 +1941,7 @@ async function onProcessingScanFilesPicked(jobId, fileListObj) {
   try {
     await rtdb.ref(`${dbRoot}/${collection}/${jobId}`).update({ files: newFiles });
     if (j.sourceDoctorSubmissionId) {
-      const s = submissions.find(x => x.id === j.sourceDoctorSubmissionId);
+      const s = subFind(x => x.id === j.sourceDoctorSubmissionId);
       if (s) {
         const subFiles = (Array.isArray(s.files) ? s.files : []).concat(uploaded);
         await rtdb.ref(`${dbRoot}/doctorSubmissions/${j.sourceDoctorSubmissionId}/files`).set(subFiles);
@@ -2943,7 +2946,7 @@ function v3dSubBtnHtml(s, linkedJobs) {
   return n ? ` <button type="button" class="btn btn-primary btn-sm" style="margin-left:4px;padding:3px 8px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();openSub3D(${Number(s.id)})">🦷 3D</button>` : '';
 }
 function openSub3D(id) {
-  const s = submissions.find(x => Number(x.id) === Number(id)); if (!s) return;
+  const s = subFind(x => Number(x.id) === Number(id)); if (!s) return;
   Viewer3D.open(v3dSubFiles(s), `${s.patient || '—'} · ${(s.jobTypes && s.jobTypes[0] && s.jobTypes[0].type) || s.jobType || ''}`);
 }
 function openJob3D(jobId, kind, index) {
@@ -3049,7 +3052,7 @@ async function deleteProcessingSubmissionWithPassword(submissionId) {
   const pass = prompt('Bu kaydı silmek için şifreyi girin:');
   if (pass === null) return;
   if (pass !== '2457') { toast('❌ Şifre yanlış', 'error'); return; }
-  const s = submissions.find(x => x.id === submissionId);
+  const s = subFind(x => x.id === submissionId);
   if (!s) { toast('Kayıt bulunamadı', 'error'); return; }
   if (!confirm(`"${s.patient||'Bu talep'}" ve bağlı olduğu iş kaydı silinsin mi?\n\nBu işlem geri alınamaz.`)) return;
   try {
@@ -3077,7 +3080,7 @@ async function deleteProcessingSubmissionWithPassword(submissionId) {
 //  olduğu gibi kalır).
 // ═══════════════════════════════════════════════════════
 async function requestCancelSubmission(submissionId) {
-  const s = submissions.find(x => x.id === submissionId);
+  const s = subFind(x => x.id === submissionId);
   if (!s) { toast('Kayıt bulunamadı', 'error'); return; }
   if (s.cancelRequested) { toast('Bu talep için zaten bir iptal talebi gönderilmiş', 'info'); return; }
   const reason = prompt(`"${s.patient||'Bu talep'}" için iptal talebi gönderilecek.\n\nSebebini kısaca yazın (admin görecek):`, '');
@@ -3107,7 +3110,7 @@ async function requestCancelSubmission(submissionId) {
 
 
 function openDetailModal(id, silentRefresh) {
-  const s = submissions.find(x => x.id === id);
+  const s = subFind(x => x.id === id);
   if (!s) return;
   _openDetailId = id;
   _currentDetailView = 'detail';
@@ -3197,30 +3200,21 @@ function openDetailModal(id, silentRefresh) {
 //  seçilebilir bir açılır menü olarak çiziyor.
 // ═══════════════════════════════════════════════════════
 async function startBlankOrderForm() {
+  // Kayıt artık SADECE "Onaya Gönder" denince oluşturulur. Form açıkken
+  // taslak yalnız bu sayfanın belleğinde durur; form kapatılırsa iz bırakmaz
+  // (eskiden her açılışta veritabanında boş bir talep satırı kalıyordu).
   const id = Date.now();
-  const record = {
+  _draftSub = {
     id, drId: null, doctorName: '',
     patient: '',
     status: 'İncelendi', // manuel girildiği için "yeni" bildirim gürültüsü yaratmasın
     createdAt: new Date().toISOString(),
-    manuallyCreated: true
+    manuallyCreated: true,
+    _draft: true
   };
-  try {
-    await rtdb.ref(`${dbRoot}/doctorSubmissions/${id}`).set(record);
-    // Canlı dinleyici bu kaydı yerel `submissions` dizisine henüz
-    // yansıtmamış olabilir (küçük bir gecikme payı) — editörün hemen
-    // açılabilmesi için burada elle de ekliyoruz, dinleyici geldiğinde
-    // zaten aynı kayıtla eşleşip üzerine yazacak.
-    if (!submissions.find(x => x.id === id)) submissions.unshift(record);
-    // openOrderFormEditor tek başına modalı AÇMAZ — bunu normalde çağıran
-    // openOrderFormFromList yapıyordu. Doğrudan çağırdığımız için bu iki
-    // adımı burada elle yapıyoruz.
-    _openDetailId = id;
-    document.getElementById('detail-modal').classList.add('open');
-    openOrderFormEditor(id);
-  } catch (err) {
-    toast('Oluşturulamadı: ' + err.message, 'error');
-  }
+  _openDetailId = id;
+  document.getElementById('detail-modal').classList.add('open');
+  openOrderFormEditor(id);
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3255,7 +3249,7 @@ function renderUploadProgress() {
 async function _uploadScanFilesForSubmission(submissionId, fileListObj, inputElId) {
   const files = Array.from(fileListObj || []);
   if (!files.length) return;
-  const s = submissions.find(x => x.id === submissionId);
+  const s = subFind(x => x.id === submissionId);
   if (!s) return;
 
   if (!_storageAuthReady) {
@@ -3304,6 +3298,12 @@ async function _uploadScanFilesForSubmission(submissionId, fileListObj, inputElI
   if (!uploaded.length) { toast('Hiçbir dosya yüklenemedi', 'error'); return false; }
 
   const newFiles = (Array.isArray(s.files) ? s.files : []).concat(uploaded);
+  if (s._draft) {
+    // Gönderilmemiş taslak: dosyalar "Onaya Gönder"de kayıtla birlikte yazılır
+    s.files = newFiles;
+    toast(`📎 ${uploaded.length} dosya eklendi — "Onaya Gönder" ile kayda geçer`, 'success');
+    return true;
+  }
   try {
     await rtdb.ref(`${dbRoot}/doctorSubmissions/${submissionId}/files`).set(newFiles);
     s.files = newFiles; // yerel kopya da anında güncellensin (canlı dinleyici gelmeden ekran yenilenirse diye)
@@ -3332,11 +3332,38 @@ async function onDetailScanFilesPicked(submissionId, fileListObj) {
 // "Sipariş Takip Formu" ekranından yükleme — yükleme bitince form
 // ekranını (detay ekranına değil) yeniler.
 async function onOf2ScanFilesPicked(submissionId, fileListObj) {
+  const snap = _of2Snapshot();
   const ok = await _uploadScanFilesForSubmission(submissionId, fileListObj, 'of2-scan-upload');
-  if (ok) openOrderFormEditor(submissionId);
+  if (ok) { openOrderFormEditor(submissionId); _of2Restore(snap); }
+}
+// Dosya yüklendikten sonra form yeniden çizilirken, o ana kadar yazılanlar
+// (hekim, hasta, tarih, renk, notlar, kalemler, materyal) kaybolmasın.
+function _of2Snapshot() {
+  const root = document.getElementById('detail-modal'); if (!root) return null;
+  const fields = [...root.querySelectorAll('[id^="of2-"]')].filter(e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'file')
+    .map(e => ({ id: e.id, value: e.value, checked: e.checked, type: e.type }));
+  const mats = [...root.querySelectorAll('input[name="of2-material"]')].map(e => [e.value, e.checked]);
+  const lines = [...root.querySelectorAll('.of2-jt-line')].map(l => ({ type: (l.querySelector('.of2-jt-type') || {}).value || '', qty: (l.querySelector('.of2-jt-qty') || {}).value || '1' }));
+  return { fields, mats, lines };
+}
+function _of2Restore(snap) {
+  if (!snap) return;
+  const dr = snap.fields.find(f => f.id === 'of2-doctor-select'), drEl = document.getElementById('of2-doctor-select');
+  if (dr && drEl && dr.value && drEl.value !== dr.value) { drEl.value = dr.value; try { onOf2DoctorChange(drEl); } catch (e) {} }
+  if (snap.lines.some(l => l.type)) {
+    const c = document.getElementById('of2-jobtype-lines');
+    if (c) { c.innerHTML = ''; snap.lines.forEach(l => _appendOf2JobTypeLine(l.type, l.qty)); }
+  }
+  snap.fields.forEach(f => {
+    if (f.id === 'of2-doctor-select' || f.id === 'of2-include-scan-files') return;
+    const e = document.getElementById(f.id); if (!e) return;
+    if (f.type === 'checkbox' || f.type === 'radio') e.checked = f.checked; else e.value = f.value;
+  });
+  snap.mats.forEach(([v, ch]) => { const e = document.querySelector(`#detail-modal input[name="of2-material"][value="${CSS.escape(v)}"]`); if (e) e.checked = ch; });
 }
 
 function closeDetailModal() {
+  if (_draftSub && _draftSub._draft) _draftSub = null; // gönderilmedi → iz bırakma
   document.getElementById('detail-modal').classList.remove('open');
   _openDetailId = null;
   _currentDetailView = null;
@@ -3448,7 +3475,7 @@ async function downloadAllJobDesignFilesDirect(jobId) {
 // yolunu yok sayabiliyordu — ZIP'e paketleyip TEK dosya olarak indirmek bu iki
 // sorunu da kökten çözüyor ve tüm dosyalar gerçekten "bütün halinde" iniyor.
 async function downloadAllSubmissionFiles(id) {
-  const s = submissions.find(x => x.id === id);
+  const s = subFind(x => x.id === id);
   if (!s) { toast('Kayıt bulunamadı!', 'error'); return; }
   const files = Array.isArray(s.files) ? s.files : [];
   if (!files.length) { toast('Bu talepte indirilecek dosya yok', 'info'); return; }
@@ -3501,7 +3528,7 @@ async function downloadAllSubmissionFiles(id) {
 // Bu talepten oluşan iş(ler)e teknisyenin yüklediği TASARIM dosyalarını indirir
 // (orijinal tarama dosyalarından ayrı — downloadAllSubmissionFiles ile karıştırılmasın)
 async function downloadAllSubmissionDesignFiles(id) {
-  const s = submissions.find(x => x.id === id);
+  const s = subFind(x => x.id === id);
   if (!s) { toast('Kayıt bulunamadı!', 'error'); return; }
   const linkedJobs = getLinkedJobsFor(s);
   const files = [];
@@ -3561,6 +3588,8 @@ async function downloadAllSubmissionDesignFiles(id) {
 }
 
 function markSeen(id, silent) {
+  const sub = submissions.find(x => x.id === id);
+  if (!sub || sub._draft) return;   // olmayan kaydı "İncelendi" diye oluşturma
   rtdb.ref(`${dbRoot}/doctorSubmissions/${id}/status`).set('İncelendi')
     .then(() => { if (!silent) toast('👁️ İncelendi olarak işaretlendi', 'info'); })
     .catch(e => toast('Hata: ' + e.message, 'error'));
@@ -3585,7 +3614,7 @@ function openOrderFormFromList(id) {
 }
 
 function openOrderFormEditor(id) {
-  const s = submissions.find(x => x.id === id);
+  const s = subFind(x => x.id === id);
   if (!s) return;
   _lastSubmittedOrderFormJobId = null;
   _currentDetailView = 'orderform';
@@ -3827,7 +3856,7 @@ function getOf2JobTypeLines() {
 }
 
 function _readOrderFormEditor(id) {
-  const s = submissions.find(x => x.id === id);
+  const s = subFind(x => x.id === id);
   const teeth = Array.isArray(s.teeth) ? s.teeth.slice().sort((a,b)=>a-b) : [];
   const matSel = readMats('of2-material');
   const jobTypeLines = getOf2JobTypeLines();
@@ -4158,8 +4187,11 @@ function submitOrderFormFromSubmission(id) {
       color: f.color,
       // Hekimin kendi notu korunur; formda oluşan ÇENE/İMPLANT/DOSYA satırlarını
       // içeren metin ayrı alana yazılır (önceden hekimin notunun üzerine yazılıyordu).
-      ...(f.s.drId ? { orderFormNotes: f.notes } : { notes: f.notes })
+      ...(f.s.drId ? { orderFormNotes: f.notes } : { notes: f.notes }),
+      // Elle açılan form: kayıt ilk kez burada, eksiksiz oluşturulur
+      ...(f.s._draft ? { id: f.s.id, createdAt: f.s.createdAt, manuallyCreated: true, files: Array.isArray(f.s.files) && f.s.files.length ? f.s.files : null } : {})
     }))
+    .then(() => { if (f.s._draft) { delete f.s._draft; if (!submissions.find(x => x.id === f.s.id)) submissions.unshift(f.s); _draftSub = null; } })
     .then(() => {
       _lastSubmittedOrderFormJobId = createdIds[0];
       _lastSubmittedOrderGroupId = multiLine ? groupId : null;
@@ -4223,6 +4255,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.16.1", "d": "14.12.2026", "t": "Boş sipariş formu kaydı düzeltildi", "items": ["\"+ Yeni Sipariş Formu\" açıp kapatınca listede boş satır kalması düzeltildi: kayıt artık YALNIZ \"Onaya Gönder\" denince, dolu olarak oluşur", "Formu doldururken dosya yüklenince yazılan hekim / hasta / kalem bilgileri artık silinmiyor", "Var olmayan bir kayıt \"İncelendi\" diye işaretlenip boş satır oluşturamaz"]},
   {"v": "2.16.0", "d": "14.12.2026", "t": "Üretim adımları görünür", "items": ["İşleme Alınanlar listesinde işin kazıma (Makinede / Sinterde) ve makyaj adımı ile kazıma sorunları görünür"]},
   {"v": "2.15.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: talep ayrıntısı (tarama ve tasarım), tamamlanan ve işleme alınan işlerin tasarım sütunu"]},
   {"v": "2.14.0", "d": "13.12.2026", "t": "Tek tıkla 3D", "items": ["Gelen İşler (hekim talepleri), İşleme Alınanlar ve Tamamlananlar listelerinde tek tıkla \"🦷 3D\"", "Dosya listesi nesne biçiminde kaydedilmiş işlerde 3D önizlemenin listeyi bozması önlendi"]},

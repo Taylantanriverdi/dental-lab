@@ -3301,6 +3301,7 @@ function loadDB() {
       const d = sub && sub.drId != null && DB.doctors[sub.drId];
       if (d && d.name) sub.doctorName = d.name.toLocaleUpperCase('tr-TR');
     });
+    cleanupEmptyManualSubs();
     DB.statementClosures = data.statementClosures || {};
     DB.pass        = data.pass        || DB.pass || '0000';
     DB.mailFilters = Array.isArray(data.mailFilters) ? data.mailFilters : (data.mailFilters ? Object.values(data.mailFilters) : []);
@@ -11333,6 +11334,26 @@ function markDoctorSubmissionTransferred(id) {
     .catch(e => console.error('Hekim talebi güncellenemedi:', e));
 }
 
+// Gelen İşler'in eski sürümü "+ Yeni Sipariş Formu" açılır açılmaz boş bir
+// talep kaydı oluşturuyordu; form gönderilmeden kapatılınca listede boş
+// satırlar kalıyordu. Yönetici açılışında bunlar kendiliğinden temizlenir.
+// Yalnız: elle açılmış, hekim / hasta / dosya içermeyen, aktarılmamış ve
+// 30 dakikadan eski kayıtlar (o an doldurulmakta olan form etkilenmez).
+let _emptySubsCleaned = false;
+function cleanupEmptyManualSubs() {
+  if (_emptySubsCleaned || isOfflineWorkspace()) return;
+  _emptySubsCleaned = true;
+  const cutoff = Date.now() - 30 * 60000;
+  const empty = Object.entries(DB.doctorSubmissions || {}).filter(([k, x]) => x && x.manuallyCreated === true
+    && x.status !== 'Aktarıldı' && !x.drId && !String(x.patient || '').trim() && !String(x.doctorName || '').trim()
+    && !(Array.isArray(x.files) ? x.files.length : x.files && Object.keys(x.files).length)
+    && !(Array.isArray(x.jobTypes) && x.jobTypes.length) && !x.notes
+    && (!x.createdAt || Date.parse(x.createdAt) < cutoff));
+  if (!empty.length) return;
+  Promise.all(empty.map(([k]) => rtdb.ref(dbPath('doctorSubmissions/' + k)).remove()))
+    .then(() => toast(`🧹 ${empty.length} boş sipariş formu kaydı temizlendi`, 'info'))
+    .catch(e => console.warn('Boş kayıt temizliği:', e));
+}
 function deleteDoctorSubmission(id) {
   if (!confirm('Bu hekim talebi silinsin mi?')) return;
   if (isOfflineWorkspace()) { delete DB.doctorSubmissions[id]; renderDoctorSubmissions(); return; }
@@ -14945,6 +14966,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.17.1", "d": "14.12.2026", "t": "Boş kayıt temizliği", "items": ["Gelen İşler'in eski sürümünün bıraktığı boş sipariş formu kayıtları (hekim/hasta/dosya yok, 30 dk'dan eski) Yönetim Sistemi açılınca kendiliğinden temizlenir"]},
   {"v": "2.17.0", "d": "14.12.2026", "t": "Akış denetimi ve iyileştirmeler", "items": ["💄 Makyajcı rolü artık gerçek bir kuyruk açar (Kaydet'e basınca); yeni teknisyen eklerken de seçilebilir", "Devam Eden İşler'de makyaj adımı da görünür (Makyaj sırasında / Makyajda · kim); kazıma bilgisi korunur", "İş geçmişinde kazıma ve makyaj adımları birlikte", "1366 px gibi dar dizüstü ekranlarda geniş tablolar sayfayı taşırmıyor; tablo kendi kartında yana kayar (Hekimden Gelenler, Onay Bekleyen, Devam Eden, Teknisyenler, Genel Bakış)", "Sabah özetine kazımada / makyajda bekleyen iş sayıları eklendi"]},
   {"v": "2.16.0", "d": "14.12.2026", "t": "Kazıma takibi", "items": ["Teknisyen rolleri: \"⚙️ Kazımacı\" (yeni teknisyen eklerken de seçilebilir)", "Devam Eden İşler'de kazıma adımı (Makinede · makine, Sinterde, Kazındı) ve kazıma sorunları görünür", "İş düzenleme penceresinde \"⚙️ Kazıma geçmişi\": kim, ne zaman, hangi makine/disk", "Güvenlik kuralları: Kazımacı yalnız Üretimdeki işlerin kazıma adımlarını yazabilir, işi yalnız Makyaj'a geçirebilir"]},
   {"v": "2.15.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: dosya penceresi, iş düzenleme (tarama ve tasarım), tasarım tamamlandı bildirimi, tasarım sütunları, Dosyalar sayfası, Hekimden Gelenler", "Aynı satırda tarama düğmesinde 3D varsa tasarım tarafında tekrar gösterilmez"]},
