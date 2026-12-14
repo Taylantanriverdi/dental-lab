@@ -39,32 +39,45 @@ Write-Host ''
 Write-Host 'DIGICAD masaüstü kısayolları oluşturuluyor...' -ForegroundColor Cyan
 Write-Host ''
 
+$failed = 0
 foreach ($a in $apps) {
-  $url = "$base/$($a.Page)"
-  $ico = Join-Path $iconDir "$($a.Icon).ico"
-  try { Invoke-WebRequest -UseBasicParsing -Uri "$base/icons/$($a.Icon).ico" -OutFile $ico } catch { $ico = $null }
+  try {
+    $url = "$base/$($a.Page)"
+    $ico = Join-Path $iconDir "$($a.Icon).ico"
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$base/icons/$($a.Icon).ico" -OutFile $ico } catch { $ico = $null }
 
-  # Eski kisayollari temizle (yeniden calistirinca cift olusmasin)
-  Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $desktop "$($a.Name).lnk"), (Join-Path $desktop "$($a.Name).url")
+    # Eski kisayollari temizle (yeniden calistirinca cift olusmasin)
+    foreach ($old in @("$($a.Name).lnk", "$($a.Name).url")) {
+      $op = Join-Path $desktop $old
+      if (Test-Path -LiteralPath $op) { Remove-Item -LiteralPath $op -Force -ErrorAction SilentlyContinue }
+    }
 
-  if ($browser) {
-    $lnk = $shell.CreateShortcut((Join-Path $desktop "$($a.Name).lnk"))
-    $lnk.TargetPath = $browser
-    $lnk.Arguments = "--app=$url --start-maximized"
-    $lnk.WorkingDirectory = Split-Path $browser
-    $lnk.Description = $a.Name
-    if ($ico) { $lnk.IconLocation = "$ico,0" }
-    $lnk.Save()
-  } else {
-    # Chrome/Edge bulunamadi: varsayilan tarayicida acan internet kisayolu
-    $lines = @('[InternetShortcut]', "URL=$url")
-    if ($ico) { $lines += "IconFile=$ico"; $lines += 'IconIndex=0' }
-    [IO.File]::WriteAllLines((Join-Path $desktop "$($a.Name).url"), $lines)
+    if ($browser) {
+      $lnk = $shell.CreateShortcut((Join-Path $desktop "$($a.Name).lnk"))
+      $lnk.TargetPath = $browser
+      $lnk.Arguments = "--app=$url --start-maximized"
+      $lnk.WorkingDirectory = Split-Path $browser
+      $lnk.Description = $a.Name
+      if ($ico) { $lnk.IconLocation = "$ico,0" }
+      $lnk.Save()
+    } else {
+      # Chrome/Edge bulunamadi: varsayilan tarayicida acan internet kisayolu
+      $lines = @('[InternetShortcut]', "URL=$url")
+      if ($ico) { $lines += "IconFile=$ico"; $lines += 'IconIndex=0' }
+      [IO.File]::WriteAllLines((Join-Path $desktop "$($a.Name).url"), $lines)
+    }
+    $mark = if ($ico) { '' } else { '  (ikon indirilemedi, standart ikon kullanıldı)' }
+    Write-Host ("  [OK] " + $a.Name + $mark) -ForegroundColor Green
+  } catch {
+    $failed++
+    Write-Host ("  [HATA] " + $a.Name + ' : ' + $_.Exception.Message) -ForegroundColor Red
   }
-  $mark = if ($ico) { '' } else { '  (ikon indirilemedi, standart ikon kullanıldı)' }
-  Write-Host ("  [OK] " + $a.Name + $mark) -ForegroundColor Green
 }
 
+Write-Host ''
+Write-Host 'Masaüstündeki DIGICAD kısayolları:' -ForegroundColor Cyan
+Get-ChildItem -LiteralPath $desktop -Filter 'DIGICAD*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('  - ' + $_.Name) }
+if ($failed) { Write-Host ''; Write-Host "$failed kısayol oluşturulamadı — yukarıdaki HATA satırını laboratuvar yazılım sorumlusuna iletin." -ForegroundColor Yellow }
 Write-Host ''
 if ($browser) { Write-Host ("Kısayollar uygulama penceresinde açılır: " + (Split-Path $browser -Leaf)) }
 else { Write-Host 'Kısayollar varsayılan tarayıcıda açılır.' }
