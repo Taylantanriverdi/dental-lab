@@ -4632,6 +4632,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.21.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
   {"v": "2.21.1", "d": "14.12.2026", "t": "Üzerine gelince 3D önizleme", "items": ["Bilgisayarda \"🦷 3D\" düğmesinin üzerine fareyle gelince yanında küçük 3D önizleme açılır (yavaşça döner, tasarım yerine oturtulmuş); fare uzaklaşınca kapanır", "Tıklayınca büyük görüntüleyici açılır — önizlemede indirilen dosyalar yeniden indirilmez, anında açılır", "Telefon ve tablette (fare olmayan cihazlarda) önceki gibi dokununca açılır"]},
   {"v": "2.21.0", "d": "14.12.2026", "t": "Tasarım taramaya oturur (3D)", "items": ["3D önizlemede tasarım (kron/köprü) taramadaki doğru yerine otomatik oturtulur: hekimin ağız içi taraması ile exocad tasarımı farklı koordinatta olsa bile kronun iç yüzü preparasyona oturtulur", "Otomatik bulunamazsa: \"✋ Taşı\" ile tasarımı dişin üstüne sürükleyip \"📌 Oturt\"a basın — tam yerine kendiliğinden yerleşir; \"↺ Dosyadaki konum\" ile eski hâline döner", "Bulunan konum bu cihazda hatırlanır; tasarım zaten doğru yerdeyse hiç oynatılmaz"]},
   {"v": "2.20.2", "d": "14.12.2026", "t": "Bilgisayarda derli toplu iş tablosu", "items": ["İş Takibi ve Tamamlanan İşler tablosu bilgisayarda çerçeveli, sütunları ayrılmış ve satırları çizgili; sütun genişlikleri yeniden dengelendi", "Tarama / Tasarım düğmeleri tek satırda kısa hâliyle (📦 2 · 🦷 3D · 📤); işlem düğmeleri eşit boyda ikişerli dizilir, adlar kesilmez", "Gecikmiş / bugün teslim işlerde tüm satır boyanmaz: solda renkli şerit ve yalnız Teslim hücresi renkli", "Uzun hekim, hasta ve teknisyen adları kesilmeden iki satıra kayar; soluk Sil düğmesi gizlendi"]},
@@ -5201,14 +5202,15 @@ const Viewer3D = (() => {
     }
     return n ? ok / n : 0;
   }
-  function alignPrep() {
+  function alignSamples() {
     const ds = meshes.filter(isDesign), ss = meshes.filter(m => !isDesign(m) && m.role !== 'bite');
     if (!ds.length || !ss.length) return null;
-    const fineS = samplePts(ss, 250000, true), coarseS = samplePts(ss, 6000, true), candS = samplePts(ss, 260, false);
-    return {
-      fine: buildGrid(fineS.pts, fineS.nrm, 0.5), coarse: buildGrid(coarseS.pts, coarseS.nrm, 2.0), scanPts: candS.pts,
-      dFine: samplePts(ds, 900, true), dMid: samplePts(ds, 300, true), dCoarse: samplePts(ds, 120, true)
-    };
+    return { fine: samplePts(ss, 250000, true), coarse: samplePts(ss, 6000, true), cand: samplePts(ss, 260, false).pts,
+      dFine: samplePts(ds, 900, true), dMid: samplePts(ds, 300, true), dCoarse: samplePts(ds, 120, true) };
+  }
+  function alignFromSamples(S) {
+    return { fine: buildGrid(S.fine.pts, S.fine.nrm, 0.5), coarse: buildGrid(S.coarse.pts, S.coarse.nrm, 2.0), scanPts: S.cand,
+      dFine: S.dFine, dMid: S.dMid, dCoarse: S.dCoarse, sgn: -1 };
   }
   function searchFit(A, starts, sgn) {
     sgn = sgn === undefined ? (A.sgn === undefined ? -1 : A.sgn) : sgn;
@@ -5240,28 +5242,30 @@ const Viewer3D = (() => {
   function designCentroid(A, T) { const P = A.dCoarse.pts, n = P.length / 3; const c = [0, 0, 0]; for (let i = 0; i < n; i++) { const p = xf(T || I4(), P[3 * i], P[3 * i + 1], P[3 * i + 2]); c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; } return c; }
   function setDesignT(T) { meshes.filter(isDesign).forEach(m => { m.T = T; }); }
   function getDesignT() { const d = meshes.find(isDesign); return d && d.T ? d.T : I4(); }
-  function alignKey() { return 'v3dT:' + meshes.map(m => (isDesign(m) ? 'D:' : 'S:') + m.name + ':' + m.tris).sort().join('|'); }
+  function alignKey() {
+    const raw = meshes.map(m => (isDesign(m) ? 'D:' : 'S:') + (m.src || m.name) + ':' + m.tris).sort().join('|');
+    let h = 5381; for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) | 0;
+    return 'v3dT:' + (h >>> 0).toString(36) + ':' + raw.length;
+  }
   function saveT(T) { try { localStorage.setItem(alignKey(), JSON.stringify(T.map(v => +v.toFixed(6)))); } catch (e) {} }
-  function autoAlign() {
-    const A = _align && _align.A; if (!A) return { status: 'none' };
+  function autoAlignA(A) {
     A.sgn = -1;
     const cur = fitScore(A.dFine, I4(), A.fine, -1);
-    if (cur >= 0.15) return { status: 'ok-file', s: cur };
-    const c0 = designCentroid(A, I4()), sp = A.scanPts, n = sp.length / 3, step = 1;
+    if (cur >= 0.15) return { status: 'ok-file', s: cur, T: I4() };
+    const c0 = designCentroid(A, I4()), sp = A.scanPts, n = sp.length / 3;
     const starts = [I4()];
-    for (let v = 0; v < n; v += step) starts.push(trans(sp[3 * v] - c0[0], sp[3 * v + 1] - c0[1], sp[3 * v + 2] - c0[2]));
+    for (let v = 0; v < n; v++) starts.push(trans(sp[3 * v] - c0[0], sp[3 * v + 1] - c0[1], sp[3 * v + 2] - c0[2]));
     let best = searchFit(A, starts, -1);
     if (best.s < 0.1) {
       // Dosyalardan birinde yüzey yönü ters kaydedilmiş olabilir: yönsüz dene, ama daha sıkı eşikle
       const any = searchFit(A, starts, 0);
       if (any.s >= 0.2) { best = any; A.sgn = 0; }
     }
-    if (best.s >= 0.1 && best.s > cur + 0.05) { setDesignT(best.T); return { status: 'auto', s: best.s, from: cur }; }
+    if (best.s >= 0.1 && best.s > cur + 0.05) return { status: 'auto', s: best.s, from: cur, T: best.T };
     return { status: 'fail', s: Math.max(cur, best.s) };
   }
-  function snapHere() {
-    const A = _align && _align.A; if (!A) return { status: 'none' };
-    const T0 = getDesignT(), starts = [T0];
+  function snapA(A, T0) {
+    const starts = [T0];
     for (const dx of [-1.5, 0, 1.5]) for (const dy of [-1.5, 0, 1.5]) for (const dz of [-1.5, 0, 1.5]) if (dx || dy || dz) starts.push(mul(trans(dx, dy, dz), T0));
     // Tasarımın şu anki yerinin 8 mm çevresindeki tarama noktalarından da başla
     const c = designCentroid(A, T0), sp = A.fine.pts, n = sp.length / 3, step = Math.max(1, Math.floor(n / 6000));
@@ -5270,8 +5274,72 @@ const Viewer3D = (() => {
     const st2 = Math.max(1, Math.floor(near.length / 120));
     for (let i = 0; i < near.length; i += st2) starts.push(mul(trans(near[i][0], near[i][1], near[i][2]), T0));
     const best = searchFit(A, starts);
-    if (best.s >= 0.08) { setDesignT(best.T); saveT(best.T); return { status: 'snap', s: best.s }; }
-    return { status: 'fail', s: best.s };
+    return best.s >= 0.08 ? { status: 'snap', s: best.s, T: best.T } : { status: 'fail', s: best.s };
+  }
+  // ── Hesap ayrı iş parçacığında (Web Worker): ekran donmaz, model hemen görünür ──
+  function alignWorkerMain() {
+    let A = null;
+    self.onmessage = e => {
+      const d = e.data; let r;
+      try {
+        if (d.cmd === 'init') { A = alignFromSamples(d.S); r = { ok: true }; }
+        else if (d.cmd === 'auto') r = autoAlignA(A);
+        else if (d.cmd === 'snap') r = snapA(A, d.T);
+      } catch (err) { r = { error: String(err && err.message || err) }; }
+      self.postMessage(Object.assign({ id: d.id }, r));
+    };
+  }
+  let _aw = null, _awSeq = 0, _awReady = null; const _awCb = new Map();
+  function alignWorker() {
+    if (_aw) return _aw;
+    try {
+      const fns = [gridKey, buildGrid, nearest, horn, facing, icp, softScore, fitScore, searchFit, designCentroid, alignFromSamples, autoAlignA, snapA].map(f => f.toString()).join('\n');
+      const src = `const I4=${I4};const xf=${xf};const rotv=${rotv};const mul=${mul};const trans=${trans};\n${fns}\n(${alignWorkerMain})();`;
+      _aw = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      _aw.onmessage = e => { const cb = _awCb.get(e.data.id); if (cb) { _awCb.delete(e.data.id); cb(e.data); } };
+      _aw.onerror = () => { killWorker(); };
+    } catch (e) { _aw = null; }
+    return _aw;
+  }
+  function killWorker() {
+    if (_aw) { try { _aw.terminate(); } catch (e) {} _aw = null; }
+    _awReady = null; const cbs = [..._awCb.values()]; _awCb.clear(); cbs.forEach(cb => cb({ error: 'closed' }));
+  }
+  function awCall(msg, transfer) {
+    return new Promise(res => { const w = alignWorker(); if (!w) return res({ error: 'noworker' }); const id = ++_awSeq; _awCb.set(id, res); msg.id = id; try { w.postMessage(msg, transfer || []); } catch (e) { _awCb.delete(id); res({ error: 'post' }); } });
+  }
+  let _mainA = null;
+  async function alignRun(cmd, T) {
+    const my = _sess;
+    if (!_awReady && !_mainA) {
+      const S = alignSamples(); if (!S) return { status: 'none' };
+      const tr = [S.fine.pts.buffer, S.fine.nrm.buffer, S.coarse.pts.buffer, S.coarse.nrm.buffer, S.cand.buffer, S.dFine.pts.buffer, S.dFine.nrm.buffer, S.dMid.pts.buffer, S.dMid.nrm.buffer, S.dCoarse.pts.buffer, S.dCoarse.nrm.buffer];
+      _awReady = awCall({ cmd: 'init', S }, tr).then(r => !r.error);
+    }
+    if (_awReady && await _awReady) {
+      if (my !== _sess) return { status: 'none' };
+      const r = await awCall({ cmd, T });
+      if (my !== _sess) return { status: 'none' };
+      if (!r.error) return r;
+    }
+    if (my !== _sess) return { status: 'none' };
+    // Yedek: tarayıcı ayrı iş parçacığına izin vermezse burada hesaplanır
+    if (!_mainA) { const S = alignSamples(); if (!S) return { status: 'none' }; _mainA = alignFromSamples(S); }
+    await new Promise(r => setTimeout(r, 30));
+    return cmd === 'snap' ? snapA(_mainA, T) : autoAlignA(_mainA);
+  }
+  function animateT(T1) {
+    return new Promise(res => {
+      const T0 = getDesignT(), t0 = performance.now(), D = 450, my = _sess;
+      const step = now => {
+        if (my !== _sess || !ui) return res();
+        const k = Math.min(1, (now - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        setDesignT(k >= 1 ? T1 : T0.map((v, i) => v + (T1[i] - v) * e)); draw();
+        if (k < 1) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+      setTimeout(() => { if (my === _sess && ui) { setDesignT(T1); draw(); } res(); }, D + 400);   // sekme arka plandaysa da bitsin
+    });
   }
 
   // ── Yön tahmini: hangi taraf yukarı (üst çene), hangisi ön (kesiciler) ──
@@ -5396,6 +5464,7 @@ const Viewer3D = (() => {
     const pts = new Map(); let last = null, lastTap = 0;
     const pinchState = () => { const a = [...pts.values()]; return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2 }; };
     canvas.addEventListener('pointerdown', e => {
+      _userMoved = true;
       canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {
         const now = Date.now(); if (now - lastTap < 300 && !_moveMode) resetView(); lastTap = now;
@@ -5425,7 +5494,7 @@ const Viewer3D = (() => {
     });
     const up = e => { pts.delete(e.pointerId); last = pts.size === 1 ? Object.assign({ btn: 0 }, [...pts.values()][0]) : null; };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-    canvas.addEventListener('wheel', e => { e.preventDefault(); if (!cam) return; cam.dist = Math.max(cam.r * 0.25, Math.min(cam.r * 20, cam.dist * Math.exp(e.deltaY * 0.0015))); draw(); }, { passive: false });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); _userMoved = true; if (!cam) return; cam.dist = Math.max(cam.r * 0.25, Math.min(cam.r * 20, cam.dist * Math.exp(e.deltaY * 0.0015))); draw(); }, { passive: false });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('resize', draw);
   }
@@ -5441,7 +5510,18 @@ const Viewer3D = (() => {
     return out.buffer;
   }
   // İndirilen dosyalar bellekte tutulur: önizlemeden sonra tıklayınca anında açılır
-  const _bufCache = new Map(); let _bufBytes = 0;
+  const _bufCache = new Map(), _inflight = new Map(), _progL = new Map(); let _bufBytes = 0;
+  function getBuf(url, onProg) {
+    if (onProg) _progL.set(url, onProg);
+    if (_bufCache.has(url)) return Promise.resolve(_bufCache.get(url));
+    if (_inflight.has(url)) return _inflight.get(url);
+    const pr = fetchWithProgress(url, x => { const l = _progL.get(url); if (l) l(x); })
+      .then(buf => { cachePut(url, buf); _inflight.delete(url); _progL.delete(url); return buf; }, e => { _inflight.delete(url); _progL.delete(url); throw e; });
+    _inflight.set(url, pr);
+    return pr;
+  }
+  // Önden indirme: fare düğmeye gelir gelmez başlar (önizleme / tıklama anında hazır olur)
+  function prefetch(files) { (files || []).filter(f => f && f.url && isViewable(f.name)).forEach(f => { getBuf(f.url).catch(() => {}); }); }
   function cachePut(url, buf) {
     if (!buf || _bufCache.has(url) || buf.byteLength > 150 * 1048576) return;
     _bufCache.set(url, buf); _bufBytes += buf.byteLength;
@@ -5462,11 +5542,12 @@ const Viewer3D = (() => {
 
   // files: [{name,url,size,kind?}], title: string
   async function open(files, title) {
+    if (_nextPrefetch) { _nextPrefetch = false; prefetch(files); return; }
     const mini = _nextMini; _nextMini = null;
     files = (files || []).filter(f => f && f.url && isViewable(f.name));
     if (!files.length) return;
     close();
-    const my = ++_sess;
+    const my = ++_sess; _userMoved = false;
     ui = document.createElement('div');
     ui.className = 'v3d' + (mini ? ' v3d-mini' : ''); ui.setAttribute('role', 'dialog'); ui.setAttribute('aria-modal', mini ? 'false' : 'true'); ui.setAttribute('aria-label', '3D tarama görüntüleyici');
     ui.innerHTML = `<div class="v3d-top"><div class="v3d-t"><b></b><small>Döndür: sürükle · Kaydır: sağ tık / Shift · Yakınlaştır: tekerlek / iki parmak</small></div>
@@ -5495,13 +5576,17 @@ const Viewer3D = (() => {
     _abort = new AbortController();
     meshes = []; R = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     const errors = [];
-    // Önce tümü indirilir, sonra birlikte gösterilir (hizalı açılsın)
+    // Tüm dosyalar AYNI ANDA indirilir (önceden indirilmişse bellekten), sonra birlikte gösterilir
+    const prog = files.map(f => _bufCache.has(f.url) ? 1 : 0);
+    const showProg = () => { if (my !== _sess) return; const pc = Math.round(prog.reduce((a, b) => a + b, 0) / files.length * 100); setMsg(`${files.length > 1 ? files.length + ' dosya' : files[0].name} indiriliyor… %${pc}`); };
+    if (prog.some(x => x < 1)) showProg();
+    const bufs = await Promise.all(files.map((f, i) => getBuf(f.url, x => { prog[i] = x; showProg(); }).then(b => ({ b }), e => ({ e }))));
+    if (!ui || my !== _sess) return;
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
-      setMsg(`${f.name} indiriliyor… ${fmtMB(f.size)}${files.length > 1 ? `  (${i + 1}/${files.length})` : ''}`);
       try {
-        const buf = _bufCache.get(f.url) || await fetchWithProgress(f.url, p => setMsg(`${f.name} indiriliyor… %${Math.round(p * 100)}${files.length > 1 ? `  (${i + 1}/${files.length})` : ''}`), _abort.signal);
-        cachePut(f.url, buf);
+        if (bufs[i].e) throw bufs[i].e;
+        const buf = bufs[i].b;
         if (!ui || my !== _sess) return;
         let parts;
         if (/\.zip$/i.test(f.name)) {
@@ -5516,7 +5601,7 @@ const Viewer3D = (() => {
         const role = roleOf({ name: part.path, kind: part.kind });
         const tint = role === 'other' ? OTHER_TINTS[meshes.filter(m => m.role === 'other').length % OTHER_TINTS.length] : ROLES[role].tint;
         const m = upload(data, tint);
-        m.name = part.name; m.zip = part.zip || ''; m.role = role; m.alpha = ROLES[role].alpha || 1;
+        m.name = part.name; m.zip = part.zip || ''; m.role = role; m.src = String(f.url || '').split('?')[0] + '#' + (part.path || part.name); m.alpha = ROLES[role].alpha || 1;
         let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], cs = [0, 0, 0];
         const P = data.pos, N = P.length / 3;
         for (let k = 0; k < P.length; k += 3) for (let a = 0; a < 3; a++) { const v = P[k + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; cs[a] += v; }
@@ -5535,8 +5620,7 @@ const Viewer3D = (() => {
     meshes.sort((a, b) => ROLES[a.role].o - ROLES[b.role].o);
     setMsg(errors.length ? errors.join('\n') : '');
     if (meshes.length) { detectFrame(); setView('front', true); }
-    if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) await setupAlign(setMsg, my);
-    if (my !== _sess || !ui) return;
+    if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) setupAlign(my);
     if (mini) { _spin = true; spin(); return; }
     const hasU = meshes.some(m => m.role === 'upper' || m.role === 'prep'), hasL = meshes.some(m => m.role === 'lower' || m.role === 'antag');
     const vb = ui.querySelector('.v3d-views');
@@ -5568,6 +5652,7 @@ const Viewer3D = (() => {
 
   let _moveMode = false;
   // ── Fareyle üzerine gelince küçük 3D önizleme ──
+  let _nextPrefetch = false, _userMoved = false, _hovBlock = false;
   let _sess = 0, _nextMini = null, _miniOpen = false, _miniOver = false, _miniT = 0, _spin = false, _spinRaf = 0, _hovBtn = null, _hovT = 0;
   function placeMini(a) {
     const W = Math.min(480, window.innerWidth - 24), H = Math.min(360, window.innerHeight - 24);
@@ -5599,53 +5684,72 @@ const Viewer3D = (() => {
     document.addEventListener('pointerover', e => {
       if (e.pointerType && e.pointerType !== 'mouse') return;
       const b = e.target && e.target.closest ? e.target.closest('button') : null;
+      // Büyük görüntüleyici kapanınca fare yine düğmenin üstünde kalır: önizleme hemen geri açılmasın
+      if (_hovBlock) { if (!is3d(b)) _hovBlock = false; else { _hovBtn = b; return; } }
       if (!is3d(b) || b === _hovBtn) return;
       _hovBtn = b; clearTimeout(_hovT); clearTimeout(_miniT);
-      _hovT = setTimeout(() => { if (_hovBtn === b && b.matches(':hover')) previewFrom(b); }, 450);
+      if (!b.disabled && !b.classList.contains('v3d-none') && typeof b.onclick === 'function') {
+        _nextPrefetch = true;
+        try { b.onclick.call(b, { stopPropagation() {}, preventDefault() {}, target: b, currentTarget: b }); } catch (err) {}
+        _nextPrefetch = false;
+      }
+      _hovT = setTimeout(() => { if (_hovBtn === b && b.matches(':hover')) previewFrom(b); }, 300);
     });
     document.addEventListener('pointerout', e => {
       const b = _hovBtn; if (!b) return;
       if (e.target && e.target.closest && e.target.closest('button') === b && !(e.relatedTarget && b.contains(e.relatedTarget))) {
-        _hovBtn = null; clearTimeout(_hovT); if (_miniOpen) hoverLeave();
+        _hovBtn = null; _hovBlock = false; clearTimeout(_hovT); if (_miniOpen) hoverLeave();
       }
     });
     window.addEventListener('scroll', () => { if (_miniOpen && !_miniOver) close(); }, { passive: true, capture: true });
   })();
-  async function setupAlign(setMsg, my) {
+  async function setupAlign(my) {
     const bar = document.createElement('div'); bar.className = 'v3d-align';
     bar.innerHTML = `<span class="v3d-al-st" aria-live="polite"></span><button type="button" class="v3d-view" data-a="move">✋ Taşı</button><button type="button" class="v3d-view" data-a="snap">📌 Oturt</button><button type="button" class="v3d-view" data-a="orig">↺ Dosyadaki konum</button>`;
     ui.querySelector('.v3d-stage').appendChild(bar);
     const st = bar.querySelector('.v3d-al-st'), say = (t, cls) => { st.textContent = t; st.className = 'v3d-al-st ' + (cls || ''); };
+    const live = () => ui && my === _sess;
     const mv = bar.querySelector('[data-a=move]');
     const setMove = on => { _moveMode = on; mv.classList.toggle('on', on); canvas.style.cursor = on ? 'move' : ''; if (on) say('Tasarımı parmağınızla / fareyle dişin üstüne sürükleyin, sonra 📌 Oturt', 'info'); };
     mv.onclick = () => setMove(!_moveMode);
     bar.querySelector('[data-a=snap]').onclick = async () => {
-      say('Oturtuluyor…', 'info'); await new Promise(r => setTimeout(r, 30));
-      const r = snapHere(); _align.status = r.status; setMove(false); draw();
+      setMove(false); say('⏳ Oturtuluyor…', 'info');
+      const r = await doSnap(); if (!live()) return;
       say(r.status === 'snap' ? `✅ Tasarım taramaya oturtuldu (uyum %${Math.round(r.s * 100)})` : '⚠️ Burada oturacak yer bulunamadı — tasarımı dişe daha çok yaklaştırıp tekrar deneyin', r.status === 'snap' ? 'ok' : 'warn');
     };
     bar.querySelector('[data-a=orig]').onclick = () => { setDesignT(null); setMove(false); try { localStorage.removeItem(alignKey()); } catch (e) {} _align.status = 'orig'; draw(); say('Tasarım dosyadaki konumunda gösteriliyor', 'info'); };
-    setMsg('Tasarım taramaya oturtuluyor…');
-    await new Promise(r => setTimeout(r, 30));
-    if (!ui || (my && my !== _sess)) return;
-    let A = null; try { A = alignPrep(); } catch (e) { A = null; }
-    _align = { A, status: 'none' };
+    _align = { status: 'none' };
     let saved = null; try { saved = JSON.parse(localStorage.getItem(alignKey()) || 'null'); } catch (e) {}
-    let r;
-    if (Array.isArray(saved) && saved.length === 16) { setDesignT(saved); r = { status: 'saved', s: A ? fitScore(A.dFine, saved, A.fine, -1) : 0 }; if (A) A.sgn = -1; }
-    else { try { r = autoAlign(); } catch (e) { r = { status: 'fail', s: 0 }; } }
-    _align.status = r.status; _align.score = r.s;
-    setMsg('');
+    if (Array.isArray(saved) && saved.length === 16) {
+      // Daha önce bulunan konum: hesap yok, anında
+      setDesignT(saved); _align.status = 'saved'; say('✅ Tasarım daha önce bulunan yerinde', 'ok'); draw(); return;
+    }
+    // Model hemen görünür; tasarımın yeri arka planda bulunur, bulununca yerine kayar
+    say('⏳ Tasarım taramadaki yerine oturtuluyor…', 'info');
+    let r; try { r = await alignRun('auto'); } catch (e) { r = { status: 'fail', s: 0 }; }
+    if (!live()) return;
+    _align.score = r.s;
+    if (r.status === 'auto' && r.T) { saveT(r.T); await animateT(r.T); if (!live()) return; }
+    if (r.status === 'ok-file') saveT(I4());
+    _align.status = r.status === 'none' ? 'fail' : r.status;
     if (r.status === 'auto') say(`✅ Tasarım taramadaki yerine otomatik oturtuldu (uyum %${Math.round(r.s * 100)})`, 'ok');
-    else if (r.status === 'saved') say('✅ Tasarım bu cihazda kaydedilen konumunda', 'ok');
     else if (r.status === 'ok-file') say('✅ Tasarım taramayla aynı konumda', 'ok');
-    else if (r.status === 'fail') say('⚠️ Tasarımın yeri otomatik bulunamadı — ✋ Taşı ile dişin üstüne getirip 📌 Oturt’a basın', 'warn');
-    const f = fit(); cam.c = f.c; cam.r = f.r; cam.dist = f.dist;
+    else say('⚠️ Tasarımın yeri otomatik bulunamadı — ✋ Taşı ile dişin üstüne getirip 📌 Oturt’a basın', 'warn');
+    if (r.T) setDesignT(r.T);
+    if (!_userMoved) { const f = fit(); cam.c = f.c; cam.r = f.r; cam.dist = f.dist; }
     draw();
+  }
+  async function doSnap() {
+    const r = await alignRun('snap', getDesignT());
+    if (r.status === 'snap' && r.T) { setDesignT(r.T); saveT(r.T); }
+    if (_align) _align.status = r.status;
+    draw();
+    return r;
   }
 
   function close() {
-    _sess++; _align = null; _moveMode = false; _spin = false; cancelAnimationFrame(_spinRaf); _miniOpen = false; _miniOver = false; clearTimeout(_miniT);
+    if (ui && !_miniOpen) { _hovBlock = true; clearTimeout(_hovT); }
+    _sess++; _align = null; _moveMode = false; _mainA = null; killWorker(); _spin = false; cancelAnimationFrame(_spinRaf); _miniOpen = false; _miniOver = false; clearTimeout(_miniT);
     if (_abort) { try { _abort.abort(); } catch (e) {} _abort = null; }
     cancelAnimationFrame(raf); cancelAnimationFrame(_anim);
     if (gl) { meshes.forEach(m => { [m.pb, m.nb, m.cb].forEach(b => b && gl.deleteBuffer(b)); }); const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); }
@@ -5654,7 +5758,7 @@ const Viewer3D = (() => {
     window.removeEventListener('resize', draw);
   }
 
-  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _unzip: unzipModels, _preview: b => previewFrom(b), _mini: () => _miniOpen, _cached: () => _bufCache.size, _align: () => ({ status: _align && _align.status, score: _align && _align.score, T: getDesignT() }), _snap: () => snapHere(), _moveDesign: (x, y, z) => { setDesignT(mul(trans(x, y, z), getDesignT())); draw(); }, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
+  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _unzip: unzipModels, _preview: b => previewFrom(b), _mini: () => _miniOpen, _cached: () => _bufCache.size, _align: () => ({ status: _align && _align.status, score: _align && _align.score, T: getDesignT() }), _snap: () => doSnap(), _moveDesign: (x, y, z) => { setDesignT(mul(trans(x, y, z), getDesignT())); draw(); }, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
 })();
 // 3D önizleme: vakanın tüm taramaları ve tasarımları birlikte (exocad gibi hizalı) açılır
 // Hekimin yapıştırdığı WeTransfer/Drive vb. bağlantılar dosya listesinde "🔗 …" adıyla durur
