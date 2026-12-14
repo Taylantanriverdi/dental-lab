@@ -547,6 +547,12 @@ tr.bal-carry td{background:#fffbeb;font-style:italic}
 .v3d-views{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:3px;background:rgba(23,42,46,.88);padding:4px;border-radius:12px;max-width:calc(100% - 20px);overflow-x:auto;z-index:2;scrollbar-width:none}
 .v3d-view{border:0;background:transparent;color:#cfe0e2;font:inherit;font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:9px;cursor:pointer;white-space:nowrap}
 .v3d-view.on{background:#0E6B6B;color:#fff}
+.v3d-align{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;pointer-events:none}
+.v3d-align>*{pointer-events:auto}
+.v3d-al-st{flex:1 1 100%;text-align:center;font-size:12.5px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.v3d-al-st.warn{color:#FFE3A6}.v3d-al-st.ok{color:#C9F2DE}
+.v3d-align .v3d-view{background:rgba(23,42,46,.9);color:#fff;padding:9px 13px}
+.v3d-align .v3d-view.on{background:#C8963E;color:#172A2E}
 .v3d-view:focus-visible,.v3d-tr:focus-visible,.v3d-chip:focus-visible{outline:2px solid #C8963E;outline-offset:2px}
 .v3d-lab{display:flex;flex-direction:column;min-width:0;line-height:1.15;text-align:left}
 .v3d-lab b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
@@ -2479,14 +2485,212 @@ const Viewer3D = (() => {
 
   function upload(data, tint) {
     const mk = arr => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
-    return { pb: mk(data.pos), nb: mk(normalsFor(data.pos)), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col, alpha: 1 };
+    const nr = normalsFor(data.pos);
+    return { pb: mk(data.pos), nb: mk(nr), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col, alpha: 1, pos: data.pos, nrm: nr };
   }
 
   function bounds() {
     let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-    meshes.forEach(m => { if (!m.visible) return; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], m.bmin[k]); mx[k] = Math.max(mx[k], m.bmax[k]); } });
+    meshes.forEach(m => {
+      if (!m.visible) return;
+      const corners = m.T ? [0, 1, 2, 3, 4, 5, 6, 7].map(b => xf(m.T, (b & 1 ? m.bmax : m.bmin)[0], (b & 2 ? m.bmax : m.bmin)[1], (b & 4 ? m.bmax : m.bmin)[2])) : [m.bmin, m.bmax];
+      corners.forEach(c => { for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c[k]); mx[k] = Math.max(mx[k], c[k]); } });
+    });
     if (!isFinite(mn[0])) return { c: [0, 0, 0], r: 1 };
     return { c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: Math.max(1e-3, Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2) };
+  }
+
+  // ── Tasarımı taramaya oturtma ─────────────────────────────────────
+  // Hekimin ağız içi taraması (tarayıcı koordinatları) ile exocad'den çıkan
+  // tasarım (exocad proje koordinatları) farklı konumda olabilir. Kronun iç
+  // yüzeyi preparasyonun üstüne birebir oturur: tasarım, taramada iç yüzeyinin
+  // en iyi oturduğu yere otomatik taşınır (ICP). Bulunamazsa kullanıcı "✋ Taşı"
+  // ile yaklaştırıp "📌 Oturt" der. Sonuç bu cihazda hatırlanır.
+  const I4 = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const xf = (M, x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]];
+  let _align = null;   // { grids, dsrc, status, key }
+  const isDesign = m => m.role === 'design';
+  function gridKey(x, y, z) { return ((x + 1048576) * 2097152 + (y + 1048576)) * 2097152 + (z + 1048576); }
+  function buildGrid(pts, nrm, h) {
+    const g = new Map(), n = pts.length / 3;
+    for (let i = 0; i < n; i++) {
+      const k = gridKey(Math.floor(pts[3 * i] / h), Math.floor(pts[3 * i + 1] / h), Math.floor(pts[3 * i + 2] / h));
+      let a = g.get(k); if (!a) g.set(k, a = []); a.push(i);
+    }
+    return { g, h, pts, nrm };
+  }
+  // En yakın tarama noktası; düzlem uzaklığı (nokta seyrek olsa da doğru ölçer)
+  function nearest(G, x, y, z) {
+    const h = G.h, cx = Math.floor(x / h), cy = Math.floor(y / h), cz = Math.floor(z / h), P = G.pts;
+    let bd = Infinity, bi = -1;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const a = G.g.get(gridKey(cx + dx, cy + dy, cz + dz)); if (!a) continue;
+      for (let t = 0; t < a.length; t++) { const i = a[t] * 3, ex = P[i] - x, ey = P[i + 1] - y, ez = P[i + 2] - z, d = ex * ex + ey * ey + ez * ez; if (d < bd) { bd = d; bi = a[t]; } }
+    }
+    return bi < 0 ? null : { i: bi, d: Math.sqrt(bd) };
+  }
+  function samplePts(ms, cap, withN) {
+    let total = 0; ms.forEach(m => { total += m.pos.length / 3; });
+    const stride = Math.max(1, Math.floor(total / cap)), pts = [], nr = [];
+    ms.forEach(m => { const P = m.pos, N = m.nrm; for (let v = 0; v < P.length / 3; v += stride) { pts.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); if (withN) nr.push(N[3 * v], N[3 * v + 1], N[3 * v + 2]); } });
+    return { pts: new Float64Array(pts), nrm: withN ? new Float64Array(nr) : null };
+  }
+  // Horn yöntemi (birim kuaterniyon): p → q en iyi katı dönüşüm
+  function horn(ps, qs) {
+    const n = ps.length; if (n < 6) return null;
+    const pc = [0, 0, 0], qc = [0, 0, 0];
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pc[k] += ps[i][k] / n; qc[k] += qs[i][k] / n; }
+    const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) S[a][b] += (ps[i][a] - pc[a]) * (qs[i][b] - qc[b]);
+    const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S;
+    const A = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]];
+    // Jacobi özdeğer ayrışımı (4x4 simetrik)
+    const V = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+    for (let sweep = 0; sweep < 30; sweep++) {
+      let off = 0; for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) off += A[i][j] * A[i][j];
+      if (off < 1e-18) break;
+      for (let p = 0; p < 3; p++) for (let q = p + 1; q < 4; q++) {
+        if (Math.abs(A[p][q]) < 1e-15) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < 4; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < 4; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < 4; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    let bi = 0; for (let i = 1; i < 4; i++) if (A[i][i] > A[bi][bi]) bi = i;
+    const [w, x, y, z] = [V[0][bi], V[1][bi], V[2][bi], V[3][bi]];
+    const r = [[w * w + x * x - y * y - z * z, 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), w * w - x * x + y * y - z * z, 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), w * w - x * x - y * y + z * z]];
+    const t = [0, 1, 2].map(k => qc[k] - (r[k][0] * pc[0] + r[k][1] * pc[1] + r[k][2] * pc[2]));
+    return [r[0][0], r[1][0], r[2][0], 0, r[0][1], r[1][1], r[2][1], 0, r[0][2], r[1][2], r[2][2], 0, t[0], t[1], t[2], 1];
+  }
+  const rotv = (M, x, y, z) => [M[0] * x + M[4] * y + M[8] * z, M[1] * x + M[5] * y + M[9] * z, M[2] * x + M[6] * y + M[10] * z];
+  // Kronun iç yüzü güdüğe bakar: tasarım yüzey yönü taramanınkine TERS olmalı (sgn = -1).
+  // Dış yüzeyin komşu doğal dişe "oturması" böylece sayılmaz.
+  function facing(src, T, i, G, j, sgn) {
+    if (!sgn || !src.nrm) return true;
+    const nd = rotv(T, src.nrm[3 * i], src.nrm[3 * i + 1], src.nrm[3 * i + 2]);
+    const c = nd[0] * G.nrm[j] + nd[1] * G.nrm[j + 1] + nd[2] * G.nrm[j + 2];
+    return sgn < 0 ? c < -0.3 : c > 0.3;
+  }
+  function icp(src, T, G, iters, maxD0, maxD1, keep, sgn) {
+    const P = src.pts, n = P.length / 3;
+    for (let it = 0; it < iters; it++) {
+      const maxD = maxD0 + (maxD1 - maxD0) * (iters > 1 ? it / (iters - 1) : 1);
+      const pairs = [];
+      for (let i = 0; i < n; i++) {
+        const p = xf(T, P[3 * i], P[3 * i + 1], P[3 * i + 2]), r = nearest(G, p[0], p[1], p[2]);
+        if (!r || r.d > maxD) continue;
+        if (!facing(src, T, i, G, 3 * r.i, sgn)) continue;
+        const j = 3 * r.i, Q = G.pts, N = G.nrm;
+        let q = [Q[j], Q[j + 1], Q[j + 2]];
+        if (N) { const dd = (p[0] - q[0]) * N[j] + (p[1] - q[1]) * N[j + 1] + (p[2] - q[2]) * N[j + 2]; q = [p[0] - dd * N[j], p[1] - dd * N[j + 1], p[2] - dd * N[j + 2]]; }
+        pairs.push([r.d, p, q]);
+      }
+      if (pairs.length < 8) return T;
+      pairs.sort((a, b) => a[0] - b[0]);
+      const use = pairs.slice(0, Math.max(8, Math.floor(pairs.length * keep)));
+      const D = horn(use.map(x => x[1]), use.map(x => x[2]));
+      if (!D) return T;
+      T = mul(D, T);
+    }
+    return T;
+  }
+  // Oturma puanı: tasarım noktalarının taramaya 0,2 mm'den yakın olanlarının oranı
+  // Kaba sıralama puanı: 0,5 mm içindeki, yüzü güdüğe bakan noktalar
+  function softScore(src, T, G, sgn) {
+    const P = src.pts, n = P.length / 3; let ok = 0;
+    for (let i = 0; i < n; i++) {
+      const p = xf(T, P[3 * i], P[3 * i + 1], P[3 * i + 2]), r = nearest(G, p[0], p[1], p[2]);
+      if (!r || r.d > 1.0 || !facing(src, T, i, G, 3 * r.i, sgn)) continue;
+      const j = 3 * r.i, N = G.nrm, Q = G.pts;
+      const dd = Math.abs((p[0] - Q[j]) * N[j] + (p[1] - Q[j + 1]) * N[j + 1] + (p[2] - Q[j + 2]) * N[j + 2]);
+      ok += Math.exp(-(dd * dd) / 0.08);
+    }
+    return n ? ok / n : 0;
+  }
+  function fitScore(src, T, G, sgn) {
+    const P = src.pts, n = P.length / 3; let ok = 0;
+    for (let i = 0; i < n; i++) {
+      const p = xf(T, P[3 * i], P[3 * i + 1], P[3 * i + 2]), r = nearest(G, p[0], p[1], p[2]);
+      if (!r || r.d > 0.6) continue;
+      if (!facing(src, T, i, G, 3 * r.i, sgn)) continue;
+      const j = 3 * r.i, N = G.nrm, Q = G.pts;
+      const dd = Math.abs((p[0] - Q[j]) * N[j] + (p[1] - Q[j + 1]) * N[j + 1] + (p[2] - Q[j + 2]) * N[j + 2]);
+      if (dd < 0.2) ok++;
+    }
+    return n ? ok / n : 0;
+  }
+  function alignPrep() {
+    const ds = meshes.filter(isDesign), ss = meshes.filter(m => !isDesign(m) && m.role !== 'bite');
+    if (!ds.length || !ss.length) return null;
+    const fineS = samplePts(ss, 250000, true), coarseS = samplePts(ss, 6000, true), candS = samplePts(ss, 260, false);
+    return {
+      fine: buildGrid(fineS.pts, fineS.nrm, 0.5), coarse: buildGrid(coarseS.pts, coarseS.nrm, 2.0), scanPts: candS.pts,
+      dFine: samplePts(ds, 900, true), dMid: samplePts(ds, 300, true), dCoarse: samplePts(ds, 120, true)
+    };
+  }
+  function searchFit(A, starts, sgn) {
+    sgn = sgn === undefined ? (A.sgn === undefined ? -1 : A.sgn) : sgn;
+    const scored = starts.map(T0 => {
+      let T = icp(A.dCoarse, T0, A.coarse, 6, 5, 1.5, 0.5, sgn);
+      T = icp(A.dCoarse, T, A.fine, 4, 1.0, 0.6, 0.6, sgn);
+      return { T, s: softScore(A.dCoarse, T, A.fine, sgn) };
+    });
+    scored.sort((a, b) => b.s - a.s);
+    // Birbirine çok yakın adayları ele (aynı yere düşenler)
+    const top = [];
+    for (const c of scored) {
+      if (top.length >= 10) break;
+      const cc = [c.T[12], c.T[13], c.T[14]];
+      if (top.some(o => Math.hypot(o.T[12] - cc[0], o.T[13] - cc[1], o.T[14] - cc[2]) < 0.8)) continue;
+      top.push(c);
+    }
+    let best = { T: I4(), s: -1 };
+    top.forEach(c => {
+      let T = icp(A.dMid, c.T, A.fine, 10, 1.2, 0.4, 0.6, sgn);
+      const s0 = softScore(A.dMid, T, A.fine, sgn);
+      if (s0 < best.s * 0.6) return;
+      T = icp(A.dFine, T, A.fine, 15, 0.4, 0.12, 0.6, sgn);
+      const s = fitScore(A.dFine, T, A.fine, sgn);
+      if (s > best.s) best = { T, s };
+    });
+    return best;
+  }
+  function designCentroid(A, T) { const P = A.dCoarse.pts, n = P.length / 3; const c = [0, 0, 0]; for (let i = 0; i < n; i++) { const p = xf(T || I4(), P[3 * i], P[3 * i + 1], P[3 * i + 2]); c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; } return c; }
+  function setDesignT(T) { meshes.filter(isDesign).forEach(m => { m.T = T; }); }
+  function getDesignT() { const d = meshes.find(isDesign); return d && d.T ? d.T : I4(); }
+  function alignKey() { return 'v3dT:' + meshes.map(m => (isDesign(m) ? 'D:' : 'S:') + m.name + ':' + m.tris).sort().join('|'); }
+  function saveT(T) { try { localStorage.setItem(alignKey(), JSON.stringify(T.map(v => +v.toFixed(6)))); } catch (e) {} }
+  function autoAlign() {
+    const A = _align && _align.A; if (!A) return { status: 'none' };
+    A.sgn = -1;
+    const cur = fitScore(A.dFine, I4(), A.fine, -1);
+    if (cur >= 0.15) return { status: 'ok-file', s: cur };
+    const c0 = designCentroid(A, I4()), sp = A.scanPts, n = sp.length / 3, step = 1;
+    const starts = [I4()];
+    for (let v = 0; v < n; v += step) starts.push(trans(sp[3 * v] - c0[0], sp[3 * v + 1] - c0[1], sp[3 * v + 2] - c0[2]));
+    let best = searchFit(A, starts, -1);
+    if (best.s < 0.1) {
+      // Dosyalardan birinde yüzey yönü ters kaydedilmiş olabilir: yönsüz dene, ama daha sıkı eşikle
+      const any = searchFit(A, starts, 0);
+      if (any.s >= 0.2) { best = any; A.sgn = 0; }
+    }
+    if (best.s >= 0.1 && best.s > cur + 0.05) { setDesignT(best.T); return { status: 'auto', s: best.s, from: cur }; }
+    return { status: 'fail', s: Math.max(cur, best.s) };
+  }
+  function snapHere() {
+    const A = _align && _align.A; if (!A) return { status: 'none' };
+    const T0 = getDesignT(), starts = [T0];
+    for (const dx of [-1.5, 0, 1.5]) for (const dy of [-1.5, 0, 1.5]) for (const dz of [-1.5, 0, 1.5]) if (dx || dy || dz) starts.push(mul(trans(dx, dy, dz), T0));
+    // Tasarımın şu anki yerinin 8 mm çevresindeki tarama noktalarından da başla
+    const c = designCentroid(A, T0), sp = A.fine.pts, n = sp.length / 3, step = Math.max(1, Math.floor(n / 6000));
+    const near = [];
+    for (let v = 0; v < n; v += step) { const dx = sp[3 * v] - c[0], dy = sp[3 * v + 1] - c[1], dz = sp[3 * v + 2] - c[2]; if (dx * dx + dy * dy + dz * dz < 64) near.push([dx, dy, dz]); }
+    const st2 = Math.max(1, Math.floor(near.length / 120));
+    for (let i = 0; i < near.length; i += st2) starts.push(mul(trans(near[i][0], near[i][1], near[i][2]), T0));
+    const best = searchFit(A, starts);
+    if (best.s >= 0.08) { setDesignT(best.T); saveT(best.T); return { status: 'snap', s: best.s }; }
+    return { status: 'fail', s: best.s };
   }
 
   // ── Yön tahmini: hangi taraf yukarı (üst çene), hangisi ön (kesiciler) ──
@@ -2584,10 +2788,10 @@ const Viewer3D = (() => {
       MV = mul(R, MV);
       MV = mul(rotY(cam.yaw), MV); MV = mul(rotX(cam.pitch), MV);
       MV = mul(trans(cam.px, cam.py, -cam.dist), MV);
-      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mvp'), false, new Float32Array(mul(P, MV)));
-      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mv'), false, new Float32Array(MV));
+      const setM = T => { const mv = T ? mul(MV, T) : MV; gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mvp'), false, new Float32Array(mul(P, mv))); gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'mv'), false, new Float32Array(mv)); };
       const lp = gl.getAttribLocation(prog, 'p'), ln = gl.getAttribLocation(prog, 'n'), lc = gl.getAttribLocation(prog, 'c');
       const one = m => {
+        setM(m.T);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.pb); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.enableVertexAttribArray(ln); gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
         if (m.cb) { gl.bindBuffer(gl.ARRAY_BUFFER, m.cb); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 3, gl.FLOAT, false, 0, 0); }
@@ -2613,7 +2817,7 @@ const Viewer3D = (() => {
     canvas.addEventListener('pointerdown', e => {
       canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {
-        const now = Date.now(); if (now - lastTap < 300) resetView(); lastTap = now;
+        const now = Date.now(); if (now - lastTap < 300 && !_moveMode) resetView(); lastTap = now;
         last = { x: e.clientX, y: e.clientY, btn: e.button };
       } else if (pts.size === 2) last = pinchState();
     });
@@ -2622,7 +2826,13 @@ const Viewer3D = (() => {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1 && last && last.x !== undefined) {
         const dx = e.clientX - last.x, dy = e.clientY - last.y;
-        if (last.btn === 2 || e.shiftKey) { const k = cam.dist / canvas.clientHeight; cam.px += dx * k; cam.py -= dy * k; }
+        if (_moveMode && last.btn !== 2) {
+          // ✋ Tasarımı ekran düzleminde taşı
+          const Vr = mul(rotX(cam.pitch), mul(rotY(cam.yaw), R)), k = cam.dist / canvas.clientHeight;
+          const rt = [Vr[0], Vr[4], Vr[8]], upv = [Vr[1], Vr[5], Vr[9]];
+          setDesignT(mul(trans((rt[0] * dx - upv[0] * dy) * k, (rt[1] * dx - upv[1] * dy) * k, (rt[2] * dx - upv[2] * dy) * k), getDesignT()));
+        }
+        else if (last.btn === 2 || e.shiftKey) { const k = cam.dist / canvas.clientHeight; cam.px += dx * k; cam.py -= dy * k; }
         else { cam.yaw += dx * 0.008; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + dy * 0.008)); }
         last = { x: e.clientX, y: e.clientY, btn: last.btn }; draw();
       } else if (pts.size === 2 && last && last.d) {
@@ -2727,6 +2937,7 @@ const Viewer3D = (() => {
     meshes.sort((a, b) => ROLES[a.role].o - ROLES[b.role].o);
     setMsg(errors.length ? errors.join('\n') : '');
     if (meshes.length) { detectFrame(); setView('front', true); }
+    if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) await setupAlign(setMsg);
     const hasU = meshes.some(m => m.role === 'upper' || m.role === 'prep'), hasL = meshes.some(m => m.role === 'lower' || m.role === 'antag');
     const vb = ui.querySelector('.v3d-views');
     vb.innerHTML = Object.keys(VIEWS).filter(k => (k !== 'upper' || hasU && hasL) && (k !== 'lower' || hasU && hasL))
@@ -2755,7 +2966,42 @@ const Viewer3D = (() => {
     ui.querySelector('[data-act=close]').focus();
   }
 
+  let _moveMode = false;
+  async function setupAlign(setMsg) {
+    const bar = document.createElement('div'); bar.className = 'v3d-align';
+    bar.innerHTML = `<span class="v3d-al-st" aria-live="polite"></span><button type="button" class="v3d-view" data-a="move">✋ Taşı</button><button type="button" class="v3d-view" data-a="snap">📌 Oturt</button><button type="button" class="v3d-view" data-a="orig">↺ Dosyadaki konum</button>`;
+    ui.querySelector('.v3d-stage').appendChild(bar);
+    const st = bar.querySelector('.v3d-al-st'), say = (t, cls) => { st.textContent = t; st.className = 'v3d-al-st ' + (cls || ''); };
+    const mv = bar.querySelector('[data-a=move]');
+    const setMove = on => { _moveMode = on; mv.classList.toggle('on', on); canvas.style.cursor = on ? 'move' : ''; if (on) say('Tasarımı parmağınızla / fareyle dişin üstüne sürükleyin, sonra 📌 Oturt', 'info'); };
+    mv.onclick = () => setMove(!_moveMode);
+    bar.querySelector('[data-a=snap]').onclick = async () => {
+      say('Oturtuluyor…', 'info'); await new Promise(r => setTimeout(r, 30));
+      const r = snapHere(); _align.status = r.status; setMove(false); draw();
+      say(r.status === 'snap' ? `✅ Tasarım taramaya oturtuldu (uyum %${Math.round(r.s * 100)})` : '⚠️ Burada oturacak yer bulunamadı — tasarımı dişe daha çok yaklaştırıp tekrar deneyin', r.status === 'snap' ? 'ok' : 'warn');
+    };
+    bar.querySelector('[data-a=orig]').onclick = () => { setDesignT(null); setMove(false); try { localStorage.removeItem(alignKey()); } catch (e) {} _align.status = 'orig'; draw(); say('Tasarım dosyadaki konumunda gösteriliyor', 'info'); };
+    setMsg('Tasarım taramaya oturtuluyor…');
+    await new Promise(r => setTimeout(r, 30));
+    if (!ui) return;
+    let A = null; try { A = alignPrep(); } catch (e) { A = null; }
+    _align = { A, status: 'none' };
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(alignKey()) || 'null'); } catch (e) {}
+    let r;
+    if (Array.isArray(saved) && saved.length === 16) { setDesignT(saved); r = { status: 'saved', s: A ? fitScore(A.dFine, saved, A.fine, -1) : 0 }; if (A) A.sgn = -1; }
+    else { try { r = autoAlign(); } catch (e) { r = { status: 'fail', s: 0 }; } }
+    _align.status = r.status; _align.score = r.s;
+    setMsg('');
+    if (r.status === 'auto') say(`✅ Tasarım taramadaki yerine otomatik oturtuldu (uyum %${Math.round(r.s * 100)})`, 'ok');
+    else if (r.status === 'saved') say('✅ Tasarım bu cihazda kaydedilen konumunda', 'ok');
+    else if (r.status === 'ok-file') say('✅ Tasarım taramayla aynı konumda', 'ok');
+    else if (r.status === 'fail') say('⚠️ Tasarımın yeri otomatik bulunamadı — ✋ Taşı ile dişin üstüne getirip 📌 Oturt’a basın', 'warn');
+    const f = fit(); cam.c = f.c; cam.r = f.r; cam.dist = f.dist;
+    draw();
+  }
+
   function close() {
+    _align = null; _moveMode = false;
     if (_abort) { try { _abort.abort(); } catch (e) {} _abort = null; }
     cancelAnimationFrame(raf); cancelAnimationFrame(_anim);
     if (gl) { meshes.forEach(m => { [m.pb, m.nb, m.cb].forEach(b => b && gl.deleteBuffer(b)); }); const ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); }
@@ -2764,7 +3010,7 @@ const Viewer3D = (() => {
     window.removeEventListener('resize', draw);
   }
 
-  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _unzip: unzipModels, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
+  return { open, close, isViewable, _parse: parse, _roleOf: roleOf, _unzip: unzipModels, _align: () => ({ status: _align && _align.status, score: _align && _align.score, T: getDesignT() }), _snap: () => snapHere(), _moveDesign: (x, y, z) => { setDesignT(mul(trans(x, y, z), getDesignT())); draw(); }, _state: () => ({ meshes: meshes.map(m => ({ name: m.name, role: m.role, visible: m.visible, alpha: m.alpha })), R: R.slice(), cam: cam && { yaw: cam.yaw, pitch: cam.pitch } }), _setView: setView };
 })();
 
 // 3D önizleme (exocad gibi: üst/alt çene, kapanış ve tasarım birlikte, hizalı)
@@ -4681,6 +4927,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.12.0", "d": "14.12.2026", "t": "Tasarım taramaya oturur (3D)", "items": ["3D önizlemede tasarım (kron/köprü) taramadaki doğru yerine otomatik oturtulur: hekimin ağız içi taraması ile exocad tasarımı farklı koordinatta olsa bile kronun iç yüzü preparasyona oturtulur", "Otomatik bulunamazsa: \"✋ Taşı\" ile tasarımı dişin üstüne sürükleyip \"📌 Oturt\"a basın — tam yerine kendiliğinden yerleşir; \"↺ Dosyadaki konum\" ile eski hâline döner", "Bulunan konum bu cihazda hatırlanır; tasarım zaten doğru yerdeyse hiç oynatılmaz"]},
   {"v": "2.11.3", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür"]},
   {"v": "2.11.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
   {"v": "2.11.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir"]},
