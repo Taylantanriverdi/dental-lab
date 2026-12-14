@@ -9881,7 +9881,7 @@ function showIssuedPasswords(list) {
   if (prog) prog.insertAdjacentHTML('afterend', `<div style="margin-top:12px;border:1.5px solid #fde68a;background:#fffbeb;border-radius:10px;padding:12px">
     <div style="font-size:13px;font-weight:700;margin-bottom:6px">Yeni giriş bilgileri — kişilere iletin</div>
     <div style="max-height:260px;overflow:auto"><table class="tbl" style="width:100%;font-size:12px"><thead><tr><th>Tür</th><th>Ad</th><th>Kullanıcı adı</th><th>Yeni şifre</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="const w=window.open('','_blank');if(w){w.document.open();w.document.write(window._issuedPwHtml);w.document.close();setTimeout(()=>w.print(),300)}">🖨️ Yazdır</button>
+    <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="const w=window.open('','_blank');if(w){w.document.open();w.document.write(withPrintBar(window._issuedPwHtml));w.document.close();setTimeout(()=>w.print(),300)}">🖨️ Yazdır</button>
   </div>`);
 }
 
@@ -10803,7 +10803,7 @@ function printOrderForm(formId) {
   const win = window.open('', '_blank');
   if (!win) { toast('Tarayıcı yeni pencereyi engelledi', 'error'); return; }
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
 }
 
@@ -12608,7 +12608,7 @@ function previewSalesForm(id) {
   const win = window.open('', '_blank');
   if (!win) { toast('Popup engellendi', 'error'); return; }
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
 }
 
@@ -12624,7 +12624,7 @@ function exportSalesPDF(id) {
   const win = window.open('', '_blank');
   if (!win) { toast('Popup engellendi', 'error'); return; }
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
 }
 
@@ -13439,7 +13439,7 @@ function exportMonthlyPDF() {
     return;
   }
   win.document.open();
-  win.document.write(htmlPage);
+  win.document.write(withPrintBar(htmlPage));
   win.document.close();
 }
 
@@ -13535,7 +13535,7 @@ function openPdfWindow(title, body, filterInfo = '') {
     return;
   }
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
 }
 
@@ -15085,6 +15085,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.18.5", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür"]},
   {"v": "2.18.4", "d": "14.12.2026", "t": "Onayla → Kazımaya", "items": ["Tasarım onay düğmesi \"⚙️ Onayla → Kazımaya\" oldu: onaylanan iş Kazıma panelinde sıraya girer"]},
   {"v": "2.18.3", "d": "14.12.2026", "t": "Telefonda bağlantı açma", "items": ["WeTransfer bağlantısı sunucudan indirilemezse telefonda engellenen yeni sekme yerine düğmenin yanında dokunulabilir \"🔗 Bağlantıyı aç\" çıkar"]},
   {"v": "2.18.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
@@ -15966,6 +15967,29 @@ function v3dJobFiles(j) {
   window.addEventListener('focus', () => check());
   setInterval(() => check(true), 15 * 60000);
 })();
+</script>
+<script>
+// ── Yazdırma sayfalarına "✕ Kapat / 🖨 Yazdır" çubuğu ──────────────
+// Yazdırma penceresi telefonda (özellikle ana ekrana eklenmiş uygulamada)
+// geri dönüş düğmesi olmadan açılıyordu. Çubuk kâğıda basılmaz; sayfa
+// telefonda ekrana sığacak şekilde küçültülür.
+function withPrintBar(html) {
+  html = String(html || '');
+  const css = '<style id="dg-printbar-css">#dg-printbar{position:fixed;top:0;left:0;right:0;z-index:2147483647;display:flex;gap:10px;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#172A2E;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:Arial,sans-serif}' +
+    '#dg-printbar button{flex:1;border:0;border-radius:10px;padding:13px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}' +
+    '#dg-printbar .pb-close{background:#fff;color:#172A2E}#dg-printbar .pb-print{background:#0E6B6B;color:#fff}' +
+    '#dg-printbar-space{height:calc(70px + env(safe-area-inset-top))}#dg-printbar-msg{display:none;position:fixed;top:calc(80px + env(safe-area-inset-top));left:12px;right:12px;z-index:2147483647;background:#FBF3E4;color:#172A2E;border:1px solid #C8963E;border-radius:10px;padding:12px;font:15px Arial,sans-serif;text-align:center}' +
+    '@media print{#dg-printbar,#dg-printbar-space,#dg-printbar-msg{display:none !important}}</style>';
+  const vp = '<meta name="viewport" content="width=840">';
+  const bar = '<div id="dg-printbar"><button type="button" class="pb-close" onclick="dgPrintClose()">✕ Kapat</button><button type="button" class="pb-print" onclick="window.print()">🖨 Yazdır</button></div><div id="dg-printbar-space"></div>' +
+    '<div id="dg-printbar-msg">Bu sayfayı kapatmak için tarayıcının sekme / geri düğmesini kullanın.</div>' +
+    '<script>function dgPrintClose(){try{if(window.opener&&!window.opener.closed)window.opener.focus()}catch(e){}try{window.close()}catch(e){}' +
+    'setTimeout(function(){if(window.closed)return;if(history.length>1){history.back();return}var m=document.getElementById("dg-printbar-msg");if(m)m.style.display="block"},350)}<\/script>';
+  html = html.replace(/<meta[^>]+name=["']?viewport["']?[^>]*>/ig, '');
+  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, m => m + vp + css); else html = vp + css + html;
+  if (/<body[^>]*>/i.test(html)) html = html.replace(/<body[^>]*>/i, m => m + bar); else html = html + bar;
+  return html;
+}
 </script>
 </body>
 </html>

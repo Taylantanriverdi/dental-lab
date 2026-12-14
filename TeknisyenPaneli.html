@@ -2344,7 +2344,7 @@ function exportTechJobsPdf() {
   const win = window.open('', '_blank');
   if (!win) { toast('Tarayıcı yeni pencereyi engelledi', 'error'); return; }
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
 }
 
@@ -4186,7 +4186,7 @@ function printOrderForm() {
   const win = window.open('', '_blank');
   if (!win) { toast('Tarayıcı yeni pencereyi engelledi', 'error'); return; }
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
 
   if (_lastSubmittedOrderGroupId) {
@@ -4239,6 +4239,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.11.3", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür"]},
   {"v": "2.11.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
   {"v": "2.11.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir"]},
   {"v": "2.11.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
@@ -4410,6 +4411,29 @@ const APP_INFO = {
   window.addEventListener('focus', () => check());
   setInterval(() => check(true), 15 * 60000);
 })();
+</script>
+<script>
+// ── Yazdırma sayfalarına "✕ Kapat / 🖨 Yazdır" çubuğu ──────────────
+// Yazdırma penceresi telefonda (özellikle ana ekrana eklenmiş uygulamada)
+// geri dönüş düğmesi olmadan açılıyordu. Çubuk kâğıda basılmaz; sayfa
+// telefonda ekrana sığacak şekilde küçültülür.
+function withPrintBar(html) {
+  html = String(html || '');
+  const css = '<style id="dg-printbar-css">#dg-printbar{position:fixed;top:0;left:0;right:0;z-index:2147483647;display:flex;gap:10px;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#172A2E;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:Arial,sans-serif}' +
+    '#dg-printbar button{flex:1;border:0;border-radius:10px;padding:13px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}' +
+    '#dg-printbar .pb-close{background:#fff;color:#172A2E}#dg-printbar .pb-print{background:#0E6B6B;color:#fff}' +
+    '#dg-printbar-space{height:calc(70px + env(safe-area-inset-top))}#dg-printbar-msg{display:none;position:fixed;top:calc(80px + env(safe-area-inset-top));left:12px;right:12px;z-index:2147483647;background:#FBF3E4;color:#172A2E;border:1px solid #C8963E;border-radius:10px;padding:12px;font:15px Arial,sans-serif;text-align:center}' +
+    '@media print{#dg-printbar,#dg-printbar-space,#dg-printbar-msg{display:none !important}}</style>';
+  const vp = '<meta name="viewport" content="width=840">';
+  const bar = '<div id="dg-printbar"><button type="button" class="pb-close" onclick="dgPrintClose()">✕ Kapat</button><button type="button" class="pb-print" onclick="window.print()">🖨 Yazdır</button></div><div id="dg-printbar-space"></div>' +
+    '<div id="dg-printbar-msg">Bu sayfayı kapatmak için tarayıcının sekme / geri düğmesini kullanın.</div>' +
+    '<script>function dgPrintClose(){try{if(window.opener&&!window.opener.closed)window.opener.focus()}catch(e){}try{window.close()}catch(e){}' +
+    'setTimeout(function(){if(window.closed)return;if(history.length>1){history.back();return}var m=document.getElementById("dg-printbar-msg");if(m)m.style.display="block"},350)}<\/script>';
+  html = html.replace(/<meta[^>]+name=["']?viewport["']?[^>]*>/ig, '');
+  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, m => m + vp + css); else html = vp + css + html;
+  if (/<body[^>]*>/i.test(html)) html = html.replace(/<body[^>]*>/i, m => m + bar); else html = html + bar;
+  return html;
+}
 </script>
 </body>
 </html>

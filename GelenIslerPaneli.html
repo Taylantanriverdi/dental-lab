@@ -4185,7 +4185,7 @@ function _printOrderFormDoc(f, qrJobIds, includeFiles, preWin) {
       </table>
       <div class="form-title">SİPARİŞ TAKİP FORMU</div>
     </div>
-    ${qrJobIds.length && window.qrcode ? (() => { const q = qrcode(0, 'M'); q.addData(jobQrUrl(qrJobIds[0])); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div>İŞ #${Number(_lastCreatedJobIds[0])}</div></div>`; })() : '<div></div>'}
+    ${qrJobIds.length && window.qrcode ? (() => { const q = qrcode(0, 'M'); q.addData(jobQrUrl(qrJobIds[0])); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div>İŞ #${Number(qrJobIds[0])}${qrJobIds.length > 1 ? ` +${qrJobIds.length - 1}` : ""}</div></div>`; })() : '<div></div>'}
   </div>
   <div class="row row-2">
     <div class="cell"><div class="lbl">KLİNİK / HEKİM</div><div class="val">${escHtml(f.doctorName||'')}</div></div>
@@ -4225,7 +4225,7 @@ function _printOrderFormDoc(f, qrJobIds, includeFiles, preWin) {
   }
   window.__lastPrintHtml = html;
   win.document.open();
-  win.document.write(html);
+  win.document.write(withPrintBar(html));
   win.document.close();
   return true;
 }
@@ -4584,6 +4584,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.20.1", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür", "Tekrar yazdırılan formda QR altındaki iş numarası \"İŞ #NaN\" görünüyordu — düzeltildi"]},
   {"v": "2.20.0", "d": "14.12.2026", "t": "Kazımaya Gönder", "items": ["Tasarımı hazır işlerde yeşil \"⚙️ Kazımaya Gönder\" düğmesi (İş Takibi satırında ve QR ile açılan iş penceresinde): tek dokunuşla iş \"Üretimde\" olur, Kazıma panelinde sıraya girer, kazıma personeline bildirim gider", "Teknisyenin gönderdiği tasarımda düğme \"⚙️ Onayla → Kazımaya Gönder\": tasarım onayı ve kazımaya gönderme tek adımda", "Göndermeden önce onay sorulur; tasarım dosyası yoksa uyarır", "Yeni \"⚙️ Kazımaya Hazır\" filtresi: tasarımı bitmiş ama henüz kazımaya gönderilmemiş işler — atlanan iş kalmaz"]},
   {"v": "2.19.2", "d": "14.12.2026", "t": "Telefonda yazdırma düzeltmesi", "items": ["iPhone'da \"🖨 Form\" / \"🖨 Formu tekrar yazdır\" düğmelerinde çıkan \"Tarayıcı yeni pencereyi engelledi\" hatası giderildi: yazdırma penceresi dokunduğunuz anda açılır, form hazır olunca içine yazılır; açılır pencereler tamamen kapalıysa form sayfanın içinden yazdırılır", "WeTransfer bağlantısı sunucudan indirilemezse telefonda engellenen yeni sekme yerine düğmenin yanında dokunulabilir \"🔗 Bağlantıyı aç\" çıkar"]},
   {"v": "2.19.1", "d": "14.12.2026", "t": "Telefonda düzenli iş kartları", "items": ["Telefonda her iş sınırları belli tek bir kart: üstte hekim adı başlık olarak, ortada bilgiler ince çizgilerle ayrılmış, altta düğmeler ayrı gri bölümde ikişerli dizilir", "Kartın sol kenar rengi teslim durumunu gösterir: yeşil normal, sarı bugün teslim, kırmızı gecikmiş", "Dosya düğmeleri (indir / 3D / ekle) yan yana; Durum satırındaki etiketler artık taşmaz", "Silinemeyen işlerde soluk \"Sil\" düğmesi telefonda gizlendi"]},
@@ -5419,6 +5420,29 @@ if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').
   window.addEventListener('focus', () => check());
   setInterval(() => check(true), 15 * 60000);
 })();
+</script>
+<script>
+// ── Yazdırma sayfalarına "✕ Kapat / 🖨 Yazdır" çubuğu ──────────────
+// Yazdırma penceresi telefonda (özellikle ana ekrana eklenmiş uygulamada)
+// geri dönüş düğmesi olmadan açılıyordu. Çubuk kâğıda basılmaz; sayfa
+// telefonda ekrana sığacak şekilde küçültülür.
+function withPrintBar(html) {
+  html = String(html || '');
+  const css = '<style id="dg-printbar-css">#dg-printbar{position:fixed;top:0;left:0;right:0;z-index:2147483647;display:flex;gap:10px;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#172A2E;box-shadow:0 2px 10px rgba(0,0,0,.25);font-family:Arial,sans-serif}' +
+    '#dg-printbar button{flex:1;border:0;border-radius:10px;padding:13px 10px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}' +
+    '#dg-printbar .pb-close{background:#fff;color:#172A2E}#dg-printbar .pb-print{background:#0E6B6B;color:#fff}' +
+    '#dg-printbar-space{height:calc(70px + env(safe-area-inset-top))}#dg-printbar-msg{display:none;position:fixed;top:calc(80px + env(safe-area-inset-top));left:12px;right:12px;z-index:2147483647;background:#FBF3E4;color:#172A2E;border:1px solid #C8963E;border-radius:10px;padding:12px;font:15px Arial,sans-serif;text-align:center}' +
+    '@media print{#dg-printbar,#dg-printbar-space,#dg-printbar-msg{display:none !important}}</style>';
+  const vp = '<meta name="viewport" content="width=840">';
+  const bar = '<div id="dg-printbar"><button type="button" class="pb-close" onclick="dgPrintClose()">✕ Kapat</button><button type="button" class="pb-print" onclick="window.print()">🖨 Yazdır</button></div><div id="dg-printbar-space"></div>' +
+    '<div id="dg-printbar-msg">Bu sayfayı kapatmak için tarayıcının sekme / geri düğmesini kullanın.</div>' +
+    '<script>function dgPrintClose(){try{if(window.opener&&!window.opener.closed)window.opener.focus()}catch(e){}try{window.close()}catch(e){}' +
+    'setTimeout(function(){if(window.closed)return;if(history.length>1){history.back();return}var m=document.getElementById("dg-printbar-msg");if(m)m.style.display="block"},350)}<\/script>';
+  html = html.replace(/<meta[^>]+name=["']?viewport["']?[^>]*>/ig, '');
+  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, m => m + vp + css); else html = vp + css + html;
+  if (/<body[^>]*>/i.test(html)) html = html.replace(/<body[^>]*>/i, m => m + bar); else html = html + bar;
+  return html;
+}
 </script>
 </body>
 </html>
