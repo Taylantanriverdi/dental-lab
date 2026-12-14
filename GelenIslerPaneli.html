@@ -547,6 +547,9 @@ select.qf-in{appearance:auto}
 .lab-push-btn.on{background:#EAF5EF !important;border-color:#2E7D5B !important;color:#2E7D5B !important}
 .cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cred-forget{display:block;margin:10px auto 0;border:0;background:none;color:#8a9a9c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+.printed-modal.open{display:flex}
+.printed-row{display:flex;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--border)}
+.printed-row:last-child{border-bottom:none}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -660,6 +663,7 @@ body{background:var(--bg)}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-sm scan-open-btn" onclick="openScanner()" title="İş kartındaki QR'ı kamerayla okutup durumu güncelleyin">📷 QR Okut</button>
+      <button class="btn btn-sm btn-outline" onclick="openPrintedFormsModal()" title="Gönderilen sipariş formlarını tekrar yazdır">🖨 Yazdırılanlar</button>
       <button type="button" class="btn btn-outline btn-sm lab-push-btn" style="display:none" onclick="enableLabPush(false)">🔔 Bildirimleri aç</button>
       <button class="btn btn-primary btn-sm" onclick="startBlankOrderForm()" title="Bir hekim talebine bağlı olmadan, elden/telefonla gelen bir sipariş için boş form açar">+ Yeni Sipariş Formu</button>
     </div>
@@ -2196,6 +2200,7 @@ function _processingRowHtml(j) {
         ${!j._pending && j.designStatus === 'submitted' ? `<button type="button" class="btn btn-success btn-sm" title="Tasarımı onayla ve işi üretime al" onclick="approveDesign(${Number(j.id)})">✅ Onayla → Üretime</button>
         <button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#C8963E" title="Teknisyenden tasarım revizyonu iste" onclick="requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button>` : ''}
         <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id})">💬 Mesaj</button>
+        <button type="button" class="btn btn-outline btn-sm" title="Sipariş takip formunu tekrar yazdır" onclick="reprintOrderForm(${Number(j.id)})">🖨 Form</button>
         ${j._pending ? '' : `<button type="button" class="btn btn-outline btn-sm" title="İş kutusuna yapıştırılacak QR'lı kartı yazdır" onclick="printJobCards([${Number(j.id)}])">🏷️ Kart</button>`}
         <button type="button" class="btn btn-outline btn-sm" title="${tech ? 'Teknisyeni değiştir' : 'Teknisyene ata'}" onclick="openTechPickModal(${j.id})">🔀 Teknisyen Ata</button>
         <button type="button" class="btn btn-danger btn-sm" title="${!gipDirectMode ? 'Silme özelliği admin tarafından kapatıldı' : (!j.sourceDoctorSubmissionId ? 'Bağlı bir talep bulunamadı' : 'Sil (şifre gerektirir)')}" ${canDelete ? '' : 'disabled'} onclick="deleteProcessingSubmissionWithPassword(${j.sourceDoctorSubmissionId})">🗑️ Sil</button>
@@ -2421,6 +2426,7 @@ function renderCompletedList() {
           ? `<button type="button" class="btn btn-outline btn-sm" style="color:#15803d;border-color:#86efac;background:#f0fdf4" title="Teslim eden: ${escHtml(j.deliveredBy||'-')} — geri almak için tıklayın" onclick="toggleJobDelivered(${Number(j.id)})">✓ Teslim: ${fmtLocalDay(j.deliveredAt)}</button>`
           : `<button type="button" class="btn btn-success btn-sm" title="Hekime teslim edildi olarak işaretle" onclick="toggleJobDelivered(${Number(j.id)})">🚚 Teslim Edildi</button>`}
         <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id})">💬</button>
+        <button type="button" class="btn btn-outline btn-sm" title="Sipariş takip formunu tekrar yazdır" onclick="reprintOrderForm(${Number(j.id)})">🖨</button>
         <button type="button" class="btn btn-danger btn-sm" title="${gipDirectMode ? 'Sil (şifre gerektirir)' : 'Silme özelliği admin tarafından kapatıldı'}" ${gipDirectMode ? '' : 'disabled'} onclick="deleteCompletedJobWithPassword(${j.id})">🗑️ Sil</button>
       </div></td>
     </tr>`;
@@ -2858,6 +2864,7 @@ function renderQrLive(j, pending) {
   h += qrFilesSection(j);
   h += `<div class="qj-actions">${pending ? '' : `<button type="button" class="btn btn-outline btn-sm" onclick="openJobChatModal(${Number(j.id)})">💬 Mesaj</button>
       <button type="button" class="btn btn-sm btn-wa" onclick="openJobWhatsApp(${Number(j.id)})">WhatsApp ile hekime bildir</button>`}
+      <button type="button" class="btn btn-outline btn-sm" onclick="reprintOrderForm(${Number(j.id)})">🖨 Formu tekrar yazdır</button>
       <button type="button" class="btn btn-outline btn-sm" onclick="closeQrJobModal();openScanner()">📷 Sonraki kartı okut</button></div>`;
   el.innerHTML = h;
 }
@@ -4006,7 +4013,16 @@ function printOrderFormFromSubmission(id) {
   if (printBtn && printBtn.disabled) { toast("Önce 'Onaya Gönder' butonuna basmalısınız", 'error'); return; }
 
   const f = _readOrderFormEditor(id);
-  const teethSet = new Set(f.teeth);
+  const includeFilesCheckbox = document.getElementById('of2-include-scan-files');
+  if (!_printOrderFormDoc(f, _lastCreatedJobIds, includeFilesCheckbox ? includeFilesCheckbox.checked : false)) return;
+  _markOrderFormsPrinted(_lastSubmittedOrderGroupId, _lastSubmittedOrderFormJobId);
+}
+
+// Sipariş Takip Formu yazdırma sayfası (ilk yazdırma ve "Tekrar yazdır" aynı çıktıyı verir)
+// f: { doctorName, patient, color, material, dateout, notes, teeth[], qty, jobTypeLines[{type,qty}], s:{files} }
+function _printOrderFormDoc(f, qrJobIds, includeFiles) {
+  qrJobIds = qrJobIds || [];
+  const teethSet = new Set(f.teeth || []);
   const drawTeethRow = nums => nums.map(n => {
     const sel = teethSet.has(n);
     return `<td style="width:30px;text-align:center;padding:2px;border:1px solid #ccc;background:${sel?'#1C2B2D':'#fff'};color:${sel?'#fff':'#1C2B2D'};font-weight:${sel?'700':'500'};font-size:11px">${n}</td>`;
@@ -4020,6 +4036,7 @@ function printOrderFormFromSubmission(id) {
     </div>`;
   }).join('');
 
+  f.jobTypeLines = f.jobTypeLines || [];
   const jobLinesBlock = f.jobTypeLines.length > 1
     ? `<div>
         <div class="lbl">İŞ KALEMLERİ</div>
@@ -4036,9 +4053,7 @@ function printOrderFormFromSubmission(id) {
   // (varsayılan: işaretli), dosya adları formun altına bir liste olarak
   // eklenir, ki teknisyen/kazıyıcı hangi dijital dosyaların hazır olduğunu
   // kağıt üzerinden de görebilsin.
-  const includeFilesCheckbox = document.getElementById('of2-include-scan-files');
-  const includeFiles = includeFilesCheckbox ? includeFilesCheckbox.checked : false;
-  const scanFiles = Array.isArray(f.s.files) ? f.s.files : [];
+  const scanFiles = f.s && Array.isArray(f.s.files) ? f.s.files.filter(x => x && x.name) : [];
   const scanFilesBlock = (includeFiles && scanFiles.length) ? `
     <div class="row" style="border-color:#1C2B2D">
       <div class="cell" style="border-right:none">
@@ -4090,7 +4105,7 @@ function printOrderFormFromSubmission(id) {
       </table>
       <div class="form-title">SİPARİŞ TAKİP FORMU</div>
     </div>
-    ${_lastCreatedJobIds.length && window.qrcode ? (() => { const q = qrcode(0, 'M'); q.addData(jobQrUrl(_lastCreatedJobIds[0])); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div>İŞ #${Number(_lastCreatedJobIds[0])}</div></div>`; })() : '<div></div>'}
+    ${qrJobIds.length && window.qrcode ? (() => { const q = qrcode(0, 'M'); q.addData(jobQrUrl(qrJobIds[0])); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 3, margin: 0, scalable: true })}<div>İŞ #${Number(_lastCreatedJobIds[0])}</div></div>`; })() : '<div></div>'}
   </div>
   <div class="row row-2">
     <div class="cell"><div class="lbl">KLİNİK / HEKİM</div><div class="val">${escHtml(f.doctorName||'')}</div></div>
@@ -4116,24 +4131,123 @@ function printOrderFormFromSubmission(id) {
 </body></html>`;
 
   const win = window.open('', '_blank');
-  if (!win) { toast('Tarayıcı yeni pencereyi engelledi', 'error'); return; }
+  if (!win) { toast('Tarayıcı yeni pencereyi engelledi — açılır pencerelere izin verin', 'error'); return false; }
   win.document.open();
   win.document.write(html);
   win.document.close();
+  return true;
+}
 
-  // Yazdırıldı işareti (admin panelindeki geçmiş listesinde görünür) — çok kalemli
-  // siparişlerde grup içindeki TÜM kalemler işaretlenir.
-  if (_lastSubmittedOrderGroupId) {
-    rtdb.ref(`${dbRoot}/orderForms`).orderByChild('orderGroupId').equalTo(_lastSubmittedOrderGroupId).once('value')
+// ═══════════════════════════════════════════════════════
+//  🖨 TEKRAR YAZDIR — gönderilmiş Sipariş Takip Formlarını yeniden yazdırma
+//  Kaynak: orderForms (her "Onaya Gönder"de oluşan kalıcı kayıt). Kayıt yoksa
+//  (ör. yönetim panelinden açılmış eski iş) form, işin kendi bilgilerinden kurulur.
+// ═══════════════════════════════════════════════════════
+const _ofArr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
+function _ofFromRecords(recs, job) {
+  recs = recs.slice().sort((a, b) => (a.orderGroupIndex || 0) - (b.orderGroupIndex || 0));
+  const r = recs[0] || {};
+  const j = job || {};
+  const lines = recs.length ? recs.map(x => ({ type: x.jobType || x.finalType || '', qty: x.qty || 1 })) : [{ type: j.type || '', qty: j.qty || 1 }];
+  return {
+    doctorName: r.drName || j.drName || '', patient: r.patient || j.patient || '',
+    color: r.color || j.toothColor || (j.orderForm && j.orderForm.color) || '',
+    material: r.material || (j.orderForm && j.orderForm.material) || j.material || '',
+    dateout: r.dateout || j.dateout || '', notes: r.notes != null ? r.notes : (j.note || ''),
+    teeth: _ofArr(r.teeth).length ? _ofArr(r.teeth) : _ofArr(j.orderForm && j.orderForm.teeth),
+    qty: lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) || 1,
+    jobTypeLines: lines,
+    s: { files: _ofArr(j.files) }
+  };
+}
+async function _loadOrderFormGroup(ids) {
+  for (const id of ids.filter(Boolean)) {
+    const r = (await rtdb.ref(`${dbRoot}/orderForms/${id}`).once('value')).val();
+    if (!r) continue;
+    if (r.orderGroupId) {
+      const g = (await rtdb.ref(`${dbRoot}/orderForms`).orderByChild('orderGroupId').equalTo(r.orderGroupId).once('value')).val() || {};
+      return { recs: Object.values(g).filter(Boolean), groupId: r.orderGroupId, key: id };
+    }
+    return { recs: [r], groupId: null, key: id };
+  }
+  return { recs: [], groupId: null, key: null };
+}
+async function reprintOrderForm(id) {
+  const t = findQrTarget(id);
+  const j = t ? t.j : null;
+  try {
+    const { recs, groupId, key } = await _loadOrderFormGroup([Number(id), j && j.approvedFrom, j && j.pendingJobId]);
+    if (!recs.length && !j) { toast('Bu işe ait yazdırılacak form bulunamadı', 'error'); return; }
+    const f = _ofFromRecords(recs, j);
+    const qrIds = recs.length ? recs.slice().sort((a, b) => (a.orderGroupIndex || 0) - (b.orderGroupIndex || 0)).map(x => x.id) : [Number(id)];
+    if (!_printOrderFormDoc(f, qrIds, f.s.files.length > 0)) return;
+    if (recs.length) _markOrderFormsPrinted(groupId, key);
+    toast('🖨 Sipariş formu yazdırmaya gönderildi', 'success');
+  } catch (e) { toast('Form yazdırılamadı: ' + (e.message || e), 'error'); }
+}
+// Yazdırılanlar listesi
+let _printedForms = [], _printedQuery = '', _printedOnlyPrinted = false;
+async function openPrintedFormsModal() {
+  let m = document.getElementById('printed-modal');
+  if (!m) {
+    m = document.createElement('div'); m.id = 'printed-modal'; m.className = 'modal-overlay printed-modal';
+    m.innerHTML = `<div class="modal-box" style="max-width:880px;width:100%"><div class="modal-header"><h3>🖨 Gönderilen sipariş formları</h3><button class="modal-close" aria-label="Kapat" onclick="closePrintedFormsModal()">✕</button></div>
+      <div style="padding:14px 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--border)">
+        <input id="printed-q" class="search-input" type="search" placeholder="Hasta, hekim ya da iş ara…" style="flex:1;min-width:200px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border);font:inherit" oninput="_printedQuery=this.value;renderPrintedForms()">
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" onchange="_printedOnlyPrinted=this.checked;renderPrintedForms()"> Yalnız yazdırılmış olanlar</label>
+      </div>
+      <div id="printed-list" style="padding:10px 18px 18px;max-height:65vh;overflow:auto"></div></div>`;
+    m.addEventListener('click', e => { if (e.target === m) closePrintedFormsModal(); });
+    document.body.appendChild(m);
+  }
+  m.classList.add('open');
+  document.getElementById('printed-list').innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-soft)">Yükleniyor…</div>';
+  try {
+    const since = new Date(Date.now() - 120 * 86400000).toISOString();
+    const v = (await rtdb.ref(`${dbRoot}/orderForms`).orderByChild('createdAt').startAt(since).once('value')).val() || {};
+    // Çok kalemli siparişler tek satırda
+    const groups = {};
+    Object.values(v).filter(Boolean).forEach(r => { const k = r.orderGroupId || ('j' + r.id); (groups[k] = groups[k] || []).push(r); });
+    _printedForms = Object.values(groups).map(g => { g.sort((a, b) => (a.orderGroupIndex || 0) - (b.orderGroupIndex || 0)); return g; })
+      .sort((a, b) => String(b[0].createdAt || '').localeCompare(String(a[0].createdAt || '')));
+  } catch (e) { document.getElementById('printed-list').innerHTML = `<div style="padding:20px;color:var(--danger)">Liste okunamadı: ${escHtml(e.message || String(e))}</div>`; return; }
+  renderPrintedForms();
+  setTimeout(() => { const q = document.getElementById('printed-q'); if (q && window.matchMedia('(pointer:fine)').matches) q.focus(); }, 50);
+}
+function closePrintedFormsModal() { const m = document.getElementById('printed-modal'); if (m) m.classList.remove('open'); }
+function renderPrintedForms() {
+  const el = document.getElementById('printed-list'); if (!el) return;
+  const q = _printedQuery.trim().toLocaleLowerCase('tr-TR');
+  const list = _printedForms.filter(g => (!_printedOnlyPrinted || g.some(r => r.printed)) && (!q || g.some(r => [r.patient, r.drName, r.jobType, String(r.id)].some(x => String(x || '').toLocaleLowerCase('tr-TR').includes(q)))));
+  if (!list.length) { el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-soft)">Kayıt yok.</div>'; return; }
+  el.innerHTML = list.slice(0, 300).map(g => {
+    const r = g[0], printed = g.some(x => x.printed), cnt = Math.max(...g.map(x => x.printCount || (x.printed ? 1 : 0)));
+    const last = g.map(x => x.printedAt).filter(Boolean).sort().pop();
+    return `<div class="printed-row">
+      <div style="min-width:0;flex:1">
+        <div><b>${escHtml(r.patient || '—')}</b> <span style="color:var(--text-soft);font-size:12px">· ${escHtml(r.drName || '—')}</span></div>
+        <div style="font-size:12.5px;color:#3d4f52">${g.map(x => `${escHtml(x.jobType || x.finalType || '')}${x.qty > 1 ? ' × ' + x.qty : ''}`).join(' + ')}${r.color ? ' · ' + escHtml(r.color) : ''}${r.dateout ? ' · teslim ' + fmtDate(r.dateout) : ''}</div>
+        <div style="font-size:11.5px;color:var(--text-soft)">Gönderildi ${r.createdAt ? new Date(r.createdAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : ''} · ${printed ? `<span style="color:#2E7D5B;font-weight:700">✓ ${cnt > 1 ? cnt + ' kez yazdırıldı' : 'yazdırıldı'}</span>${last ? ' (son: ' + new Date(last).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) + ')' : ''}` : '<span style="color:#b45309;font-weight:700">Henüz yazdırılmadı</span>'}</div>
+      </div>
+      <button type="button" class="btn ${printed ? 'btn-outline' : 'btn-primary'} btn-sm" onclick="reprintOrderForm(${Number(r.id)}).then(()=>setTimeout(openPrintedFormsModal,600))">🖨 ${printed ? 'Tekrar yazdır' : 'Yazdır'}</button>
+    </div>`;
+  }).join('');
+}
+
+// Yazdırıldı işareti (admin panelindeki geçmiş listesinde görünür) — çok kalemli
+// siparişlerde grup içindeki TÜM kalemler işaretlenir; her yazdırma sayılır.
+function _markOrderFormsPrinted(groupId, jobId) {
+  const mark = key => rtdb.ref(`${dbRoot}/orderForms/${key}`).transaction(cur => {
+    if (!cur) return cur;   // kayıt yoksa oluşturma
+    return Object.assign(cur, { printed: true, printedAt: new Date().toISOString(), printCount: (cur.printCount || 0) + 1 });
+  }).catch(() => {});
+  if (groupId) {
+    rtdb.ref(`${dbRoot}/orderForms`).orderByChild('orderGroupId').equalTo(groupId).once('value')
       .then(snap => {
         const data = snap.val() || {};
-        Object.keys(data).forEach(key => {
-          rtdb.ref(`${dbRoot}/orderForms/${key}`).update({ printed: true, printedAt: new Date().toISOString() }).catch(()=>{});
-        });
+        Object.keys(data).forEach(mark);
       }).catch(()=>{});
-  } else if (_lastSubmittedOrderFormJobId) {
-    rtdb.ref(`${dbRoot}/orderForms/${_lastSubmittedOrderFormJobId}`).update({ printed: true, printedAt: new Date().toISOString() }).catch(()=>{});
-  }
+  } else if (jobId) mark(jobId);
 }
 
 // ✅ Onaya Gönder: admin panelindeki "pendingJobs" + "orderForms" akışına
@@ -4368,6 +4482,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.18.0", "d": "14.12.2026", "t": "Sipariş formunu tekrar yazdırma", "items": ["Üstte \"🖨 Yazdırılanlar\": son 4 ayda gönderilen sipariş takip formları; arama, \"yalnız yazdırılmış olanlar\" süzgeci, kaç kez ve en son ne zaman yazdırıldığı", "Her formda \"🖨 Tekrar yazdır\": ilk çıktının aynısı (hekim, hasta, tüm kalemler, dişler, renk, materyal, QR)", "İş Takibi satırında \"🖨 Form\", Tamamlananlarda \"🖨\", QR ile açılan iş penceresinde \"🖨 Formu tekrar yazdır\"", "Form kaydı olmayan eski işlerde form, işin kendi bilgilerinden hazırlanır"]},
   {"v": "2.17.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir"]},
   {"v": "2.17.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.16.1", "d": "14.12.2026", "t": "Boş sipariş formu kaydı düzeltildi", "items": ["\"+ Yeni Sipariş Formu\" açıp kapatınca listede boş satır kalması düzeltildi: kayıt artık YALNIZ \"Onaya Gönder\" denince, dolu olarak oluşur", "Formu doldururken dosya yüklenince yazılan hekim / hasta / kalem bilgileri artık silinmiyor", "Var olmayan bir kayıt \"İncelendi\" diye işaretlenip boş satır oluşturamaz"]},

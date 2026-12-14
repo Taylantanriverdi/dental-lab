@@ -435,7 +435,8 @@
           },
           ".indexOn": [
             "submittedByTechId",
-            "orderGroupId"
+            "orderGroupId",
+            "createdAt"
           ]
         },
         "chats": {
