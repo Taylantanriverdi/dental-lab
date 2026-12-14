@@ -38,7 +38,8 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
   await t('tech reassigned → new tech', () => { const e = jobStaffEvents(J, { ...J, techId: 8 }, 5); assert.equal(e[0].techId, 8); });
   await t('approved job created with tech → tech', () => { const e = jobStaffEvents(null, J, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'tech'); });
   await t('revision → tech with note', () => { const e = jobStaffEvents({ ...J, designStatus: 'submitted' }, { ...J, designStatus: 'revision', designRevisionNote: 'kontakt aç' }, 5); assert.equal(e.length, 1); assert.match(e[0].body, /kontakt aç/); });
-  await t('status change only → no staff event', () => assert.equal(jobStaffEvents(J, { ...J, status: 'Üretimde' }, 5).length, 0));
+  await t('status change only → no lab/tech event', () => assert.equal(jobStaffEvents(J, { ...J, status: 'Makyajda' }, 5).length, 0));
+  await t('→Üretimde → only mill event', () => { const e = jobStaffEvents(J, { ...J, status: 'Üretimde' }, 5); assert.equal(e.length, 1); assert.equal(e[0].to, 'mill'); });
   await t('completed job reassigned → no tech event', () => assert.equal(jobStaffEvents({ ...J, status: 'Tamamlandı', techId: null }, { ...J, status: 'Tamamlandı' }, 5).length, 0));
   await t('new submission → lab', () => { const e = submissionStaffEvent(null, { status: 'Yeni', doctorName: 'AYŞE', patient: 'P', jobType: 'Kron', dateout: '2026-12-22' }, 9); assert.match(e.body, /Dr\. AYŞE: P — Kron · teslim 22\.12/); assert.equal(e.title, '📨 Yeni sipariş'); });
   await t('remake submission → lab remake title', () => assert.equal(submissionStaffEvent(null, { status: 'Yeni', remakeOf: 3 }, 9).title, '🔁 Yeniden yapım talebi'));
@@ -69,3 +70,21 @@ let n = 0; const t = (name, fn) => Promise.resolve(fn()).then(() => { n++; conso
   });
   console.log(n, 'tests passed');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
+
+// ── Kazıma bildirimleri ──
+{
+  const N = require('./notify');
+  const check = (name, ok) => { if (!ok) { console.log('FAIL', name); process.exitCode = 1; } else console.log('PASS', name); };
+  const ev = N.jobStaffEvents({ status: 'Tasarımda', techId: 9 }, { status: 'Üretimde', techId: 9, patient: 'Ayşe', type: 'Kron', toothColor: 'A2', dateout: '2026-12-16', orderForm: { material: 'ZIRCONIA' } }, 77).find(e => e.to === 'mill');
+  check('mill event on Üretimde', ev && ev.title.includes('Kazımaya') && ev.body.includes('ZIRCONIA A2') && ev.url.endsWith('?mod=kazima#job=77'));
+  check('no mill event if already Üretimde', !N.jobStaffEvents({ status: 'Üretimde', techId: 9 }, { status: 'Üretimde', techId: 9, note: 'x' }, 77).some(e => e.to === 'mill'));
+  const sentTo = [];
+  const deps = {
+    getTokens: async p => p.endsWith('/technicians') ? { 8: { id: 8, mill: true }, 9: { id: 9 }, 10: { id: 10, mill: true } } : { k1: { t: 'tok-' + p.split('/').pop() } },
+    send: async msgs => { msgs.forEach(m => sentTo.push(m.token)); return msgs.map(() => ({ success: true })); },
+    removeToken: async () => {}
+  };
+  N.routeEvent('digicad', ev, deps).then(r => {
+    check('mill event delivered only to mill techs (8, 10)', JSON.stringify(sentTo.sort()) === JSON.stringify(['tok-10', 'tok-8']) && r.sent === 2);
+  });
+}

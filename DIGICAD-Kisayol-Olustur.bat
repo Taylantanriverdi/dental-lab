@@ -17,6 +17,7 @@ $apps = @(
   @{ Name = 'DIGICAD Yönetim Sistemi';    Page = 'PrimerLab.html';        Icon = 'yonetim'   },
   @{ Name = 'DIGICAD Gelen İşler Paneli'; Page = 'GelenIslerPaneli.html'; Icon = 'personel'  },
   @{ Name = 'DIGICAD Teknisyen Paneli';   Page = 'TeknisyenPaneli.html';  Icon = 'teknisyen' },
+  @{ Name = 'DIGICAD Kazıma Paneli';      Page = 'TeknisyenPaneli.html?mod=kazima'; Icon = 'kazima' },
   @{ Name = 'DIGICAD Hekim Portalı';      Page = 'HekimPortali.html';     Icon = 'hekim'     }
 )
 

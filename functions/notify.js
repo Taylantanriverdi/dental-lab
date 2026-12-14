@@ -80,8 +80,8 @@ function deliver(ws, msg, deps) { return msg ? deliverTo(`db/${ws}/pushTokens/${
 
 // ── Laboratuvar (yönetici + personel) ve teknisyen bildirimleri ─────────
 const BASE = 'https://taylantanriverdi.github.io/dental-lab/';
-const APP = { admin: BASE + 'PrimerLab.html', staff: BASE + 'GelenIslerPaneli.html', tech: BASE + 'TeknisyenPaneli.html' };
-const ICON = { lab: 'icons/personel-192.png', tech: 'icons/teknisyen-192.png' };
+const APP = { admin: BASE + 'PrimerLab.html', staff: BASE + 'GelenIslerPaneli.html', tech: BASE + 'TeknisyenPaneli.html', mill: BASE + 'TeknisyenPaneli.html?mod=kazima' };
+const ICON = { lab: 'icons/personel-192.png', tech: 'icons/teknisyen-192.png', mill: 'icons/kazima-192.png' };
 function labUrl(hash) { return v => (v && v.role === 'admin' ? APP.admin : APP.staff + (hash || '')); }
 function fmtTR(d) { return /^\d{4}-\d{2}-\d{2}/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : ''; }
 const who = j => [j.patient, j.type || j.jobType].filter(Boolean).join(' — ') || 'İş';
@@ -94,6 +94,12 @@ function jobStaffEvents(before, after, jobId) {
   // Teknisyen tasarımı yükledi → laboratuvar onayı bekliyor
   if (after.designStatus === 'submitted' && b.designStatus !== 'submitted' && before) {
     out.push({ to: 'lab', title: '🎨 Tasarım yüklendi', body: `${who(after)}${after.techName ? ' · ' + after.techName : ''} — onayınızı bekliyor`, tag: `design-${jobId}`, urlFor: labUrl(`#job=${jobId}`), icon: ICON.lab });
+  }
+  // Tasarımı onaylanıp üretime geçti → kazımacılara (kazıma kuyruğu)
+  if (after.status === 'Üretimde' && b.status !== 'Üretimde') {
+    const due = fmtTR(after.dateout);
+    const mat = (after.orderForm && after.orderForm.material) || '';
+    out.push({ to: 'mill', title: '⚙️ Kazımaya yeni iş', body: `${who(after)}${mat ? ' · ' + mat : ''}${after.toothColor ? ' ' + after.toothColor : ''}${due ? ' · teslim ' + due : ''}`, tag: `mill-${jobId}`, url: APP.mill + `#job=${jobId}`, icon: ICON.mill });
   }
   if (after.status !== 'Tamamlandı' && after.techId != null) {
     // Teknisyene yeni iş (yeni atama ya da onaylanıp doğrudan atanmış iş)
@@ -150,6 +156,14 @@ function routeEvent(ws, ev, deps) {
   if (!ev) return Promise.resolve({ sent: 0 });
   if (ev.to === 'lab') return deliverTo(`db/${ws}/pushTokensLab`, ev, deps);
   if (ev.to === 'tech') return deliverTo(`db/${ws}/pushTokensTech/${ev.techId}`, ev, deps);
+  if (ev.to === 'mill') {
+    // "Kazımacı" bayrağı olan tüm teknisyenlerin cihazlarına
+    return Promise.resolve(deps.getTokens(`db/${ws}/technicians`)).then(techs => {
+      const ids = Object.values(techs || {}).filter(t => t && t.mill === true && t.id != null).map(t => t.id);
+      return Promise.all(ids.map(id => deliverTo(`db/${ws}/pushTokensTech/${id}`, ev, deps)))
+        .then(rs => ({ sent: rs.reduce((n, r) => n + ((r && r.sent) || 0), 0) }));
+    });
+  }
   return Promise.resolve({ sent: 0 });
 }
 

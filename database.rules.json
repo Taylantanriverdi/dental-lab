@@ -63,15 +63,15 @@
           ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && (root.child('roles/'+auth.uid+'/role').val() === 'staff' || root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()))"
         },
         "jobs": {
-          ".read": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())",
+          ".read": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff') || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'drId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && query.orderByChild === 'techId' && query.equalTo === root.child('roles/'+auth.uid+'/num').val())) || (auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/mill').val() === true)",
           "$jid": {
             ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'staff')",
-            ".read": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())",
+            ".read": "(((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'doctor' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('drId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.child('techId').val() === root.child('roles/'+auth.uid+'/num').val())) || (auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/mill').val() === true)",
             "statusUpdatedAt": {
-              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+              ".write": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/mill').val() === true) && data.parent().exists() && data.parent().child('status').val() === 'Üretimde')"
             },
             "statusUpdatedBy": {
-              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
+              ".write": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/mill').val() === true) && data.parent().exists() && data.parent().child('status').val() === 'Üretimde')"
             },
             "submittedForApprovalAt": {
               ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()"
@@ -96,7 +96,7 @@
               ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 2000)"
             },
             "status": {
-              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()",
+              ".write": "((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists()) && data.parent().exists() && data.parent().child('techId').val() === root.child('roles/'+auth.uid+'/num').val()) || ((auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/mill').val() === true) && data.parent().exists() && data.val() === 'Üretimde' && newData.val() === 'Makyajda')",
               ".validate": "!(root.child('roles/'+auth.uid+'/role').val() === 'tech') || (!(root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/type').val() === 'dis') && newData.isString() && (newData.val() === 'Tasarımda' || newData.val() === 'Üretimde' || newData.val() === 'Makyajda' || newData.val() === 'Tamamlama Onayı'))"
             },
             "designSubmittedAt": {
@@ -142,11 +142,89 @@
               "$other": {
                 ".validate": "false"
               }
+            },
+            "mill": {
+              ".write": "(auth != null && root.child('roles/'+auth.uid+'/ws').val() === $ws && root.child('roles/'+auth.uid+'/role').val() === 'tech' && !root.child('roles/'+auth.uid+'/mustChange').exists() && root.child('db/'+$ws+'/technicians/'+root.child('roles/'+auth.uid+'/id').val()+'/mill').val() === true) && data.parent().exists() && data.parent().child('status').val() === 'Üretimde'",
+              "state": {
+                ".validate": "newData.isString() && (newData.val() === 'queue' || newData.val() === 'machine' || newData.val() === 'sinter' || newData.val() === 'done')"
+              },
+              "machine": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "disk": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "startedAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "startedBy": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "sinterAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "sinterBy": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "doneAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "doneBy": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "issues": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000"
+              },
+              "lastIssue": {
+                "at": {
+                  ".validate": "newData.isNumber()"
+                },
+                "by": {
+                  ".validate": "newData.isString() && newData.val().length <= 80"
+                },
+                "reason": {
+                  ".validate": "newData.isString() && newData.val().length <= 300"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "log": {
+                "$k": {
+                  ".validate": "newData.hasChildren(['at','by','a'])",
+                  "at": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "by": {
+                    ".validate": "newData.isString() && newData.val().length <= 80"
+                  },
+                  "a": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "note": {
+                    ".validate": "newData.isString() && newData.val().length <= 300"
+                  },
+                  "machine": {
+                    ".validate": "newData.isString() && newData.val().length <= 60"
+                  },
+                  "disk": {
+                    ".validate": "newData.isString() && newData.val().length <= 60"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           ".indexOn": [
             "drId",
-            "techId"
+            "techId",
+            "status",
+            "mill/doneAt"
           ]
         },
         "pendingJobs": {
