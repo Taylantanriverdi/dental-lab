@@ -15085,6 +15085,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.18.3", "d": "14.12.2026", "t": "Telefonda bağlantı açma", "items": ["WeTransfer bağlantısı sunucudan indirilemezse telefonda engellenen yeni sekme yerine düğmenin yanında dokunulabilir \"🔗 Bağlantıyı aç\" çıkar"]},
   {"v": "2.18.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
   {"v": "2.18.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir", "Girişten sonra son kullanılan sistem (DIGICAD / PRIMER) doğrudan açılır; değiştirmek için üstteki \"Sistem değiştir\""]},
   {"v": "2.18.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Yönetici girişine \"Beni hatırla\" (varsayılan açık): bu cihazda oturum kalır, her açılışta şifre sorulmaz (eskiden pencere kapanınca oturum bitiyordu)", "Yönetici giriş alanları tarayıcının \"şifreyi kaydet\" önerisiyle çalışır", "Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
@@ -15839,9 +15840,19 @@ async function fetchLinkToCase(coll, id, url, btn) {
     const code = String(e && e.code || ''), raw = String(e && e.message || '');
     const notDeployed = /internal$/.test(code) && /^internal$/i.test(raw) || /not-found$/.test(code) && /^not.?found$/i.test(raw);
     const msg = notDeployed ? 'Sunucu fonksiyonu kurulu değil ya da güncel değil (FIREBASE-KURALLARI.md → Adım 6.3 güncelleme komutu)' : (raw || 'İndirme başarısız');
-    toast('⚠️ ' + msg + ' — bağlantı yeni sekmede açıldı, dosyayı oradan indirip yükleyebilirsiniz', 'error');
-    try { window.open(url, '_blank', 'noopener'); } catch (x) {}
-    if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+    toast('⚠️ ' + msg + ' — "🔗 Bağlantıyı aç" ile dosyayı kendiniz indirip yükleyebilirsiniz', 'error');
+    // Telefon (özellikle iPhone) beklemeden sonra açılan sekmeyi engeller: düğmenin yanına dokunulabilir bağlantı konur
+    try { if (!/iPhone|iPad|Android/i.test(navigator.userAgent)) window.open(url, '_blank', 'noopener'); } catch (x) {}
+    if (btn) {
+      btn.disabled = false; btn.innerHTML = oldHtml;
+      const safe = /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
+      if (safe && !(btn.nextElementSibling && btn.nextElementSibling.classList.contains('link-open-fallback'))) {
+        const a = document.createElement('a');
+        a.className = 'btn btn-outline btn-sm link-open-fallback'; a.href = safe; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = '🔗 Bağlantıyı aç'; a.style.marginLeft = '6px';
+        btn.insertAdjacentElement('afterend', a);
+      }
+    }
   } finally { _linkBusy.delete(key); }
 }
 // ⚙️ Kazıma durumu (Teknisyen Paneli → Kazıma): Üretimdeki işte hangi adımda, sorun var mı
