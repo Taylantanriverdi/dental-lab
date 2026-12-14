@@ -445,6 +445,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
   .mill-card-h{flex-wrap:wrap}.mill-segs{gap:5px}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
 .cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cred-forget{display:block;margin:10px auto 0;border:0;background:none;color:#8a9a9c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+.v3d-any{font-weight:700}.v3d-none{opacity:.55;border-style:dashed !important}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -3087,9 +3088,20 @@ function v3dBtnHtml(j) {
   const n = j ? v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length : 0;
   return n ? ` <button type="button" class="btn btn-sm btn-primary" style="margin-top:4px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();openJob3D(${Number(j.id)})">🦷 3D</button>` : '';
 }
+// Kazıma / Makyaj kartlarında 3D düğmesi HER aşamada görünür; dosya yoksa nedenini söyler
+function v3dAlwaysBtn(j) {
+  const n = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
+  return n
+    ? `<button type="button" class="btn btn-outline v3d-any" onclick="event.stopPropagation();openJob3D(${Number(j.id)})" title="Tarama ve tasarımı 3D göster">🦷 3D</button>`
+    : `<button type="button" class="btn btn-outline v3d-any v3d-none" onclick="event.stopPropagation();openJob3D(${Number(j.id)})" title="Bu işte 3D dosya yok">🦷 3D</button>`;
+}
 function openJob3D(jobId) {
   const j = findAnyJob(jobId);
   if (!j) return;
+  if (!v3dJobFiles(j).some(f => f && f.url && Viewer3D.isViewable(f.name))) {
+    toast('Bu işte 3D görüntülenecek tarama ya da tasarım dosyası yok — laboratuvar Gelen İşler Paneli\'nden dosya yükleyebilir', 'info');
+    return;
+  }
   Viewer3D.open(v3dJobFiles(j), `${j.patient || '—'} · ${j.type || ''}`);
 }
 
@@ -3112,7 +3124,8 @@ function isMillTech() { return !!(currentTech && currentTech.mill); }
 function millStateOf(j) { const s = j && j.mill && j.mill.state; return MILL_STATES[s] && s !== 'done' ? s : 'queue'; }
 function findAnyJob(id) {
   id = Number(id);
-  return allJobs.find(x => x.id === id) || millJobs.find(x => x.id === id) || millDoneToday.find(x => x.id === id) || null;
+  return allJobs.find(x => x.id === id) || millJobs.find(x => x.id === id) || millDoneToday.find(x => x.id === id)
+    || finJobs.find(x => x.id === id) || finDoneToday.find(x => x.id === id) || null;
 }
 function _millDayStart() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function _millWho() { return String((currentTech && currentTech.name) || 'Kazımacı').slice(0, 80); }
@@ -3271,15 +3284,15 @@ function millCardHtml(j) {
     <div class="mill-actions">
       ${actions}
       ${df.length ? `<button type="button" class="btn btn-outline" onclick="downloadAllDesignFiles(${j.id})">⬇ Tasarım (${df.length})</button>` : '<span class="mill-warn">📂 Tasarım dosyası yok</span>'}
-      ${v3dJobFiles(j).some(f => f && f.url && Viewer3D.isViewable(f.name)) ? `<button type="button" class="btn btn-outline" onclick="openJob3D(${j.id})">🦷 3D</button>` : ''}
+      ${v3dAlwaysBtn(j)}
       <button type="button" class="btn btn-outline mill-issue-btn" onclick="millIssueDialog(${j.id})">⚠️ Sorun</button>
     </div>
   </article>`;
 }
 function millDoneTable(list) {
-  return `<div class="table-wrap"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Makine / Disk</th><th>Kim</th></tr></thead><tbody>${list.map(j => {
+  return `<div class="table-wrap"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Makine / Disk</th><th>Kim</th><th>3D</th></tr></thead><tbody>${list.map(j => {
     const m = j.mill || {};
-    return `<tr><td>${_millTime(m.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(m.machine || '—')}${m.disk ? ' · ' + escHtml(m.disk) : ''}</td><td>${escHtml(m.doneBy || '')}</td></tr>`;
+    return `<tr><td>${_millTime(m.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(m.machine || '—')}${m.disk ? ' · ' + escHtml(m.disk) : ''}</td><td>${escHtml(m.doneBy || '')}</td><td>${v3dAlwaysBtn(j).replace('btn btn-outline', 'btn btn-outline btn-sm')}</td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 
@@ -3503,7 +3516,7 @@ function renderFinish() {
   document.getElementById('fin-alerts').innerHTML = late.length ? `<button type="button" class="mill-alert red" onclick="finShow('all')">🔴 Teslimi bugün ya da geçmiş, makyajı bitmemiş <b>${late.length}</b> iş</button>` : '';
   const el = document.getElementById('fin-list');
   if (finFilter === 'done') {
-    el.innerHTML = finDoneToday.length ? `<div class="table-wrap"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Kim</th></tr></thead><tbody>${finDoneToday.map(j => `<tr><td>${_millTime(j.finish.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(j.finish.doneBy || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="mill-empty">Bugün henüz biten makyaj yok.</div>';
+    el.innerHTML = finDoneToday.length ? `<div class="table-wrap"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Kim</th><th>3D</th></tr></thead><tbody>${finDoneToday.map(j => `<tr><td>${_millTime(j.finish.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(j.finish.doneBy || '')}</td><td>${v3dAlwaysBtn(j).replace('btn btn-outline', 'btn btn-outline btn-sm')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="mill-empty">Bugün henüz biten makyaj yok.</div>';
     return;
   }
   let list = finJobs.filter(j => finFilter === 'all' || finStateOf(j) === finFilter);
@@ -3527,7 +3540,7 @@ function finCardHtml(j) {
     ${info ? `<div class="mill-info">${info}</div>` : ''}
     <div class="mill-actions">
       ${st === 'queue' ? `<button type="button" class="btn btn-primary mill-primary" onclick="finStart(${j.id})">▶ Makyaja başla</button>` : `<button type="button" class="btn btn-success mill-primary" onclick="finDone(${j.id})">✅ Bitti → Son kontrole gönder</button>`}
-      ${v3dJobFiles(j).some(x => x && x.url && Viewer3D.isViewable(x.name)) ? `<button type="button" class="btn btn-outline" onclick="openJob3D(${j.id})">🦷 3D</button>` : ''}
+      ${v3dAlwaysBtn(j)}
       <button type="button" class="btn btn-outline mill-issue-btn" onclick="finBackDialog(${j.id})">↩ Kazımaya geri</button>
     </div>
   </article>`;
@@ -4297,6 +4310,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.12.1", "d": "14.12.2026", "t": "3D her aşamada", "items": ["Kazıma kartlarında \"🦷 3D\" düğmesi her aşamada görünür: Sırada, Makinede, Sinterde ve \"Bugün biten\" listesinde; Makyaj kartlarında ve makyajı biten listede de", "İşte 3D dosya yoksa düğme soluk görünür ve dokununca nedenini söyler (tarama/tasarım yüklenmemiş)", "Makyaj panelinden 3D açılmaması düzeltildi"]},
   {"v": "2.12.0", "d": "14.12.2026", "t": "Kazıma paneline personel şifresiyle giriş", "items": ["Kazıma (ve Makyaj) linki laboratuvar personel şifresiyle de açılır: kullanıcı adı \"personel\", şifre Gelen İşler Paneli'nin personel şifresi", "Personel girişinde yalnız Kazıma ekranı görünür; yapılan işlemler \"Personel\" adıyla kaydedilir", "\"Beni hatırla\" ile cihazda açık kalır; giriş ekranında kısa açıklama", "Kazımacı teknisyenlerin kendi kullanıcı adıyla girişi aynen devam eder; normal Teknisyen Paneli personel şifresini kabul etmez"]},
   {"v": "2.11.3", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür"]},
   {"v": "2.11.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
