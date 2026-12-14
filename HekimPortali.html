@@ -554,6 +554,7 @@ tr.bal-carry td{background:#fffbeb;font-style:italic}
 .v3d-tr{border:1px solid #D5DEDB;background:#fff;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;color:#5b6b6e;flex:none;padding:0;line-height:1}
 .v3d-tr.on{background:#172A2E;color:#fff;border-color:#172A2E}
 .fi-3d{flex:none;border:0;background:var(--primary);color:#fff;border-radius:8px;font:inherit;font-size:12px;font-weight:700;padding:6px 10px;cursor:pointer}
+.cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -1620,8 +1621,65 @@ function restoreSession() {
   showLoginScreen();
 }
 
+// ── Kullanıcı adı / şifre hatırlama (cihaz başına bir kez) ──────────
+// • Son kullanılan kullanıcı adı bu cihazda hatırlanır ve doldurulur.
+// • Chrome / Edge'de kullanıcı adı + şifre tarayıcının kendi şifre kasasına
+//   kaydedilir (şifre uygulamada düz metin olarak saklanmaz). Oturum bir gün
+//   kapanırsa giriş kendiliğinden yapılır ya da "🔑 Kayıtlı hesapla gir" ile tek
+//   dokunuşta girilir. Diğer tarayıcılarda tarayıcının "şifreyi kaydet" önerisi
+//   ve otomatik doldurma çalışır.
+const CRED_APP = 'DIGICAD Hekim Portalı';
+const CRED_OK = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.get);
+function credLastUser() { try { return localStorage.getItem('dg_last_user_' + CRED_APP) || ''; } catch (e) { return ''; } }
+function credSave(id, pw) {
+  try { if (id) localStorage.setItem('dg_last_user_' + CRED_APP, id); } catch (e) {}
+  const rb = document.getElementById('remember-me');
+  if (!CRED_OK || !id || !pw || (rb && !rb.checked)) return;
+  try { navigator.credentials.store(new PasswordCredential({ id, password: pw, name: CRED_APP })).catch(() => {}); } catch (e) {}
+}
+async function credGet(mediation) {
+  if (!CRED_OK) return null;
+  try {
+    const c = await navigator.credentials.get({ password: true, mediation });
+    // Aynı sitede başka uygulamaların (hekim / teknisyen / personel / yönetici)
+    // hesapları da durur: yalnız bu uygulama için kaydedileni kullan
+    return c && c.type === 'password' && c.password && (!c.name || c.name === CRED_APP) ? c : null;
+  } catch (e) { return null; }
+}
+function credForget() { try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {} }
+let _credTried = false;
+// Giriş ekranı açıldığında: kullanıcı adını doldur, kayıtlı hesapla sessizce gir
+async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
+  const u = userInputId && document.getElementById(userInputId);
+  const last = credLastUser();
+  if (u && !u.value && last) u.value = last;
+  const host = btnHostId && document.getElementById(btnHostId);
+  if (host && CRED_OK && !document.getElementById('cred-btn')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'cred-btn'; b.className = 'cred-btn';
+    b.textContent = '🔑 Kayıtlı hesapla gir';
+    b.onclick = async () => { const c = await credGet('optional'); if (c) credUse(c, userInputId, passInputId, loginFn); };
+    host.appendChild(b);
+  }
+  if (_credTried) return;
+  _credTried = true;
+  // Hatırlanan oturum açılıyor olabilir: kısa bekle, giriş ekranı hâlâ görünüyorsa dene
+  await new Promise(r => setTimeout(r, 700));
+  const pf = document.getElementById(passInputId);
+  if (!pf || pf.offsetParent === null || pf.value) return;
+  const c = await credGet('silent');
+  if (c) credUse(c, userInputId, passInputId, loginFn);
+  else { const p = document.getElementById(passInputId); if (p && u && u.value && window.matchMedia('(pointer:fine)').matches) p.focus(); }
+}
+function credUse(c, userInputId, passInputId, loginFn) {
+  const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
+  if (u) u.value = c.id;
+  if (p) p.value = c.password;
+  try { loginFn(); } catch (e) {}
+}
 function showLoginScreen() {
   document.getElementById('login-wrap').classList.remove('hidden');
+  setTimeout(() => credOnLoginScreen('login-username', 'login-password', doctorLogin, 'login-form'), 0);
   document.getElementById('form-screen').classList.add('hidden');
   document.getElementById('header-session').classList.add('hidden');
   document.body.classList.remove('has-tabbar');
@@ -1672,6 +1730,7 @@ function doctorLogin() {
   const btn = document.getElementById('login-btn');
   btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
   applyRemember();
+  credSave(u, p);
   try { if (rememberPref()) localStorage.setItem(SESSION_KEY, JSON.stringify({ id: dr.id, name: dr.name, sig: pwSignature(dr.password) })); else localStorage.removeItem(SESSION_KEY); } catch(e) {}
   setTimeout(() => enterSession(dr), 150);
 }
@@ -1713,6 +1772,7 @@ function requirePasswordChange(user, kind, id) {
         // Taze oturum (Firebase şifre değişikliği için yakın zamanda giriş ister)
         const cred = await fbAuth.signInWithEmailAndPassword(user.email, authPw(cur));
         await cred.user.updatePassword(authPw(nw));
+        credSave(credLastUser(), nw);
         await rtdb.ref(`secrets/${WORKSPACE}/${kind}/${id}`).update({ password: nw, updatedAt: new Date().toISOString() });
         await rtdb.ref(`roles/${cred.user.uid}/mustChange`).remove();
         _lastLoginPw = null;
@@ -1742,6 +1802,7 @@ async function secureDoctorLogin(u, p) {
     await applyRemember();
     const r = await signInWithCandidates(authEmail('d', drId), p);
     _lastLoginPw = r.pw;
+    credSave(u, r.pw);
     _authBusy = false; // devamını onAuthStateChanged → loadSecureDoctor yapar
   } catch (err) {
     const code = err && err.code || '';
@@ -1821,6 +1882,7 @@ function getJobTypeValue() {
 function doctorLogout() {
   if (!confirm('Oturumu kapatmak istediğinize emin misiniz?')) return;
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  credForget(); _credTried = true; // çıkış yaptıktan sonra kendiliğinden geri girme
   teardownSession();
   if (SECURE) fbAuth.signOut().catch(() => {});
   showLoginScreen();
@@ -4566,6 +4628,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.11.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.10.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["3D önizleme eklendi (exocad gibi üst/alt çene ve kapanış birlikte, hizalı)", "Sipariş formunda yüklenen taramalar göndermeden önce \"🦷 3D\" ile kontrol edilebilir", "İşlerim → ayrıntıda dosyaların yanında \"🦷 3D\" ve \"Hepsini 3D gör\""]},
   {"v": "2.9.1", "d": "13.12.2026", "t": "Bağlantıdan indirme ve ZIP 3D önizleme", "items": ["Laboratuvarın bağlantıdan indirdiği dosya eklenmiş taleplerde düzenleme kaydı sorunsuz çalışır"]},
   {"v": "2.9.0", "d": "13.12.2026", "t": "WeTransfer / Drive bağlantısı", "items": ["Sipariş formunda taramaları yüklemek yerine WeTransfer, Google Drive, Dropbox, OneDrive bağlantısı yapıştırılabilir", "Bağlantı e-postadan kopyalanan metnin içinden otomatik ayıklanır; yapıştırınca kendiliğinden eklenir", "Yalnız bağlantı ile de sipariş gönderilebilir"]},

@@ -443,6 +443,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mill-card-h{min-width:0}.mill-pt{min-width:0;overflow-wrap:anywhere}.mill-meta,.mill-note,.mill-info{overflow-wrap:anywhere}
 @media(max-width:600px){#mill-list,#fin-list,.mill-group{grid-template-columns:minmax(0,1fr)}.mill-group{padding:8px}.mill-issue-btn{margin-left:0}
   .mill-card-h{flex-wrap:wrap}.mill-segs{gap:5px}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
+.cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -1348,6 +1349,7 @@ function requirePasswordChange(user, kind, id) {
       try {
         const cred = await fbAuth.signInWithEmailAndPassword(user.email, authPw(cur));
         await cred.user.updatePassword(authPw(nw));
+        credSave(credLastUser(), nw);
         await rtdb.ref(`secrets/${WORKSPACE}/${kind}/${id}`).update({ password: nw, updatedAt: new Date().toISOString() });
         await rtdb.ref(`roles/${cred.user.uid}/mustChange`).remove();
         _lastLoginPw = null;
@@ -1407,12 +1409,69 @@ function forceTechLogout(msg) {
   if (msg) showLoginError(msg);
 }
 
+// ── Kullanıcı adı / şifre hatırlama (cihaz başına bir kez) ──────────
+// • Son kullanılan kullanıcı adı bu cihazda hatırlanır ve doldurulur.
+// • Chrome / Edge'de kullanıcı adı + şifre tarayıcının kendi şifre kasasına
+//   kaydedilir (şifre uygulamada düz metin olarak saklanmaz). Oturum bir gün
+//   kapanırsa giriş kendiliğinden yapılır ya da "🔑 Kayıtlı hesapla gir" ile tek
+//   dokunuşta girilir. Diğer tarayıcılarda tarayıcının "şifreyi kaydet" önerisi
+//   ve otomatik doldurma çalışır.
+const CRED_APP = 'DIGICAD Teknisyen Paneli';
+const CRED_OK = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.get);
+function credLastUser() { try { return localStorage.getItem('dg_last_user_' + CRED_APP) || ''; } catch (e) { return ''; } }
+function credSave(id, pw) {
+  try { if (id) localStorage.setItem('dg_last_user_' + CRED_APP, id); } catch (e) {}
+  const rb = document.getElementById('remember-me');
+  if (!CRED_OK || !id || !pw || (rb && !rb.checked)) return;
+  try { navigator.credentials.store(new PasswordCredential({ id, password: pw, name: CRED_APP })).catch(() => {}); } catch (e) {}
+}
+async function credGet(mediation) {
+  if (!CRED_OK) return null;
+  try {
+    const c = await navigator.credentials.get({ password: true, mediation });
+    // Aynı sitede başka uygulamaların (hekim / teknisyen / personel / yönetici)
+    // hesapları da durur: yalnız bu uygulama için kaydedileni kullan
+    return c && c.type === 'password' && c.password && (!c.name || c.name === CRED_APP) ? c : null;
+  } catch (e) { return null; }
+}
+function credForget() { try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {} }
+let _credTried = false;
+// Giriş ekranı açıldığında: kullanıcı adını doldur, kayıtlı hesapla sessizce gir
+async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
+  const u = userInputId && document.getElementById(userInputId);
+  const last = credLastUser();
+  if (u && !u.value && last) u.value = last;
+  const host = btnHostId && document.getElementById(btnHostId);
+  if (host && CRED_OK && !document.getElementById('cred-btn')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'cred-btn'; b.className = 'cred-btn';
+    b.textContent = '🔑 Kayıtlı hesapla gir';
+    b.onclick = async () => { const c = await credGet('optional'); if (c) credUse(c, userInputId, passInputId, loginFn); };
+    host.appendChild(b);
+  }
+  if (_credTried) return;
+  _credTried = true;
+  // Hatırlanan oturum açılıyor olabilir: kısa bekle, giriş ekranı hâlâ görünüyorsa dene
+  await new Promise(r => setTimeout(r, 700));
+  const pf = document.getElementById(passInputId);
+  if (!pf || pf.offsetParent === null || pf.value) return;
+  const c = await credGet('silent');
+  if (c) credUse(c, userInputId, passInputId, loginFn);
+  else { const p = document.getElementById(passInputId); if (p && u && u.value && window.matchMedia('(pointer:fine)').matches) p.focus(); }
+}
+function credUse(c, userInputId, passInputId, loginFn) {
+  const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
+  if (u) u.value = c.id;
+  if (p) p.value = c.password;
+  try { loginFn(); } catch (e) {}
+}
 function showLoginScreen() {
   try { const m = sessionStorage.getItem('tp_login_msg'); if (m) { sessionStorage.removeItem('tp_login_msg'); setTimeout(() => showLoginError(m), 0); } } catch(e) {}
   document.getElementById('login-wrap').classList.remove('hidden');
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('header-session').classList.add('hidden');
   document.getElementById('login-username').focus();
+  setTimeout(() => credOnLoginScreen('login-username', 'login-password', techLogin, 'login-form'), 0);
 }
 function showLoginError(msg) {
   const el = document.getElementById('login-error');
@@ -1436,6 +1495,7 @@ async function techLogin() {
       await applyRemember();
       const r = await signInWithCandidates(authEmail('t', id), p);
       _lastLoginPw = r.pw;
+      credSave(u, r.pw);
     } catch (err) {
       const code = err && err.code || '';
       showLoginError(authErrText(code, 'Kullanıcı adı veya şifre hatalı.'));
@@ -1453,6 +1513,7 @@ async function techLogin() {
   const btn = document.getElementById('login-btn');
   btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
   applyRemember();
+  credSave(u, p);
   try { if (rememberPref()) localStorage.setItem(SESSION_KEY, JSON.stringify({ id: t.id, name: t.name, sig: pwSignature(t.password) })); else localStorage.removeItem(SESSION_KEY); } catch(e) {}
   setTimeout(() => enterSession(t), 150);
 }
@@ -1670,6 +1731,7 @@ async function onChatFilePicked(fileListObj) {
 function techLogout() {
   if (!confirm('Oturumu kapatmak istediğinize emin misiniz?')) return;
   try { localStorage.removeItem(SESSION_KEY); } catch(e) {}
+  credForget(); _credTried = true; // çıkış yaptıktan sonra kendiliğinden geri girme
   currentTech = null;
   stopLiveData();
   stopJobChatListener();
@@ -4124,6 +4186,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.11.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.10.0", "d": "14.12.2026", "t": "💄 Makyaj kuyruğu", "items": ["Makyajcı rolündeki teknisyen için \"💄 Makyaj\" sekmesi: kazıması biten TÜM işler teslim tarihine göre", "Makyaja başla → Bitti: iş otomatik Son kontrole (yönetici onayı) gider; kim/ne zaman kaydedilir", "↩ Kazımaya geri: çatlak / uyum / renk sorununda iş sebebiyle kazıma sırasına döner, kazımacı sebebi görür", "QR okutma ve arama; makyaja yeni iş gelince bildirim; doğrudan link: ?mod=makyaj"]},
   {"v": "2.9.0", "d": "14.12.2026", "t": "⚙️ Kazıma Paneli", "items": ["Kazımacı rolündeki teknisyen için \"⚙️ Kazıma\" sekmesi ve ayrı link/simge (TeknisyenPaneli.html?mod=kazima)", "Kuyruk: tasarımı onaylanıp Üretime geçen TÜM işler, teslim tarihine göre (gecikmiş ve bugün teslim olanlar en üstte, renkli)", "Her iş adım adım ilerler, atlanamaz: Sırada → Makinede (makine + disk) → Sinterde → Bitti; bitince iş otomatik \"Makyajda\" olur", "Uyarılar: bugün/geçmiş teslimli kazınmamış işler, 10 saatten uzun makinede görünen işler, tasarım dosyası olmayan işler", "💿 Disk grubuna göre görünüm (materyal + renk): grubun tasarımlarını tek ZIP'te indir, hepsini birden makineye al", "QR okuyucu ile çalışma: iş kartındaki QR okutulunca iş bulunur, sıradaki adım açılır", "⚠️ Sorun bildir (disk kırıldı, dosya hatalı…): iş sıraya döner, sayaç ve sebep kayda geçer", "Yeni iş kazımaya düşünce bildirim; her adım kim/ne zaman/hangi makine olarak kaydedilir"]},
   {"v": "2.8.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: tasarım dosyaları düğmesinin yanında da (taraması olmayan işlerde)"]},

@@ -754,6 +754,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 .lab-push-btn.on{background:#EAF5EF !important;border-color:#2E7D5B !important;color:#2E7D5B !important}
 td:has(> .v3d-quick) > button:first-of-type{margin-left:auto}
 td:has(> .v3d-quick) > .v3d-quick{margin-left:6px!important}
+.cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px dashed rgba(255,255,255,.35);background:transparent;color:#cfe0e2;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -874,16 +875,17 @@ body{background:var(--bg)}
       <div class="lock-dot" id="d2"></div>
       <div class="lock-dot" id="d3"></div>
     </div>
-    <div id="admin-login-form" style="display:none;margin:14px 0 6px;text-align:left">
+    <form id="admin-login-form" style="display:none;margin:14px 0 6px;text-align:left" autocomplete="on" onsubmit="event.preventDefault();adminLogin()">
       <input type="email" id="admin-login-email" autocomplete="username" placeholder="Yönetici e-postası"
         style="width:100%;padding:12px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font-size:15px;font-family:inherit;margin-bottom:8px"
-        onkeydown="if(event.key==='Enter')document.getElementById('admin-login-pass').focus()">
+        name="username" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admin-login-pass').focus()}">
       <input type="password" id="admin-login-pass" autocomplete="current-password" placeholder="Şifre"
         style="width:100%;padding:12px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font-size:15px;font-family:inherit;margin-bottom:10px"
-        onkeydown="if(event.key==='Enter')adminLogin()">
-      <button id="admin-login-btn" class="btn btn-primary" style="width:100%" onclick="adminLogin()">Giriş Yap</button>
+        name="password">
+      <label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:#cfe0e2;cursor:pointer;user-select:none"><input type="checkbox" id="remember-me" checked style="width:17px;height:17px;accent-color:#0E6B6B;margin:0"> Beni hatırla <span style="font-size:11px;opacity:.7">(bu cihazda tekrar sorma)</span></label>
+      <button type="submit" id="admin-login-btn" class="btn btn-primary" style="width:100%">Giriş Yap</button>
       <div style="text-align:center;margin-top:10px"><span style="font-size:11px;color:#94a3b8;cursor:pointer;text-decoration:underline" onclick="adminForgotPassword()">Şifremi unuttum</span></div>
-    </div>
+    </form>
     <p id="lock-msg" style="font-size:11px;color:#ef4444;min-height:16px;margin-bottom:8px"></p>
     <div class="numpad" style="margin-top:8px">
       <button class="num-btn" onclick="numPress('1')">1</button>
@@ -9552,6 +9554,63 @@ async function removeLoginAccount(kind, id, wsOverride) {
   await rtdb.ref().update(upd);
 }
 
+// ── Kullanıcı adı / şifre hatırlama (cihaz başına bir kez) ──────────
+// • Son kullanılan kullanıcı adı bu cihazda hatırlanır ve doldurulur.
+// • Chrome / Edge'de kullanıcı adı + şifre tarayıcının kendi şifre kasasına
+//   kaydedilir (şifre uygulamada düz metin olarak saklanmaz). Oturum bir gün
+//   kapanırsa giriş kendiliğinden yapılır ya da "🔑 Kayıtlı hesapla gir" ile tek
+//   dokunuşta girilir. Diğer tarayıcılarda tarayıcının "şifreyi kaydet" önerisi
+//   ve otomatik doldurma çalışır.
+const CRED_APP = 'DIGICAD Yönetim Sistemi';
+const CRED_OK = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.get);
+function credLastUser() { try { return localStorage.getItem('dg_last_user_' + CRED_APP) || ''; } catch (e) { return ''; } }
+function credSave(id, pw) {
+  try { if (id) localStorage.setItem('dg_last_user_' + CRED_APP, id); } catch (e) {}
+  const rb = document.getElementById('remember-me');
+  if (!CRED_OK || !id || !pw || (rb && !rb.checked)) return;
+  try { navigator.credentials.store(new PasswordCredential({ id, password: pw, name: CRED_APP })).catch(() => {}); } catch (e) {}
+}
+async function credGet(mediation) {
+  if (!CRED_OK) return null;
+  try {
+    const c = await navigator.credentials.get({ password: true, mediation });
+    // Aynı sitede başka uygulamaların (hekim / teknisyen / personel / yönetici)
+    // hesapları da durur: yalnız bu uygulama için kaydedileni kullan
+    return c && c.type === 'password' && c.password && (!c.name || c.name === CRED_APP) ? c : null;
+  } catch (e) { return null; }
+}
+function credForget() { try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {} }
+let _credTried = false;
+// Giriş ekranı açıldığında: kullanıcı adını doldur, kayıtlı hesapla sessizce gir
+async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
+  const u = userInputId && document.getElementById(userInputId);
+  const last = credLastUser();
+  if (u && !u.value && last) u.value = last;
+  const host = btnHostId && document.getElementById(btnHostId);
+  if (host && CRED_OK && !document.getElementById('cred-btn')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'cred-btn'; b.className = 'cred-btn';
+    b.textContent = '🔑 Kayıtlı hesapla gir';
+    b.onclick = async () => { const c = await credGet('optional'); if (c) credUse(c, userInputId, passInputId, loginFn); };
+    host.appendChild(b);
+  }
+  if (_credTried) return;
+  _credTried = true;
+  // Hatırlanan oturum açılıyor olabilir: kısa bekle, giriş ekranı hâlâ görünüyorsa dene
+  await new Promise(r => setTimeout(r, 700));
+  const pf = document.getElementById(passInputId);
+  if (!pf || pf.offsetParent === null || pf.value) return;
+  const c = await credGet('silent');
+  if (c) credUse(c, userInputId, passInputId, loginFn);
+  else { const p = document.getElementById(passInputId); if (p && u && u.value && window.matchMedia('(pointer:fine)').matches) p.focus(); }
+}
+function credUse(c, userInputId, passInputId, loginFn) {
+  const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
+  if (u) u.value = c.id;
+  if (p) p.value = c.password;
+  try { loginFn(); } catch (e) {}
+}
+function _adminRememberInit() { try { const rb = document.getElementById('remember-me'); if (rb) rb.checked = localStorage.getItem('dg_remember_admin') !== '0'; } catch (e) {} }
 // ── Yönetici girişi ───────────────────────────────────────
 function openAdminLogin(msg) {
   _appUnlocked = false;
@@ -9566,7 +9625,7 @@ function openAdminLogin(msg) {
   const unsub = fbAuth.onAuthStateChanged(async user => {
     unsub();
     if (user && !user.isAnonymous) await finishAdminLogin(user);
-    else setTimeout(() => document.getElementById('admin-login-email').focus(), 50);
+    else { _adminRememberInit(); setTimeout(() => document.getElementById('admin-login-email').focus(), 50); credOnLoginScreen('admin-login-email', 'admin-login-pass', adminLogin, 'admin-login-form'); }
   });
 }
 async function adminLogin() {
@@ -9577,11 +9636,14 @@ async function adminLogin() {
   btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
   document.getElementById('lock-msg').innerText = '';
   try {
-    // Oturum sekme kapanınca biter — ortak bilgisayarda açık kalmasın
-    await fbAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    // "Beni hatırla" işaretliyse oturum bu cihazda kalır; değilse pencere kapanınca biter
+    const keep = !!(document.getElementById('remember-me') || {}).checked;
+    try { localStorage.setItem('dg_remember_admin', keep ? '1' : '0'); } catch (e) {}
+    await fbAuth.setPersistence(keep ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION);
     const cred = await fbAuth.signInWithEmailAndPassword(email, pw);
     document.getElementById('admin-login-pass').value = '';
     await finishAdminLogin(cred.user);
+    if (_appUnlocked) credSave(email, pw);
   } catch (e) {
     const code = e && e.code || '';
     document.getElementById('lock-msg').innerText = code === 'auth/too-many-requests'
@@ -9610,6 +9672,7 @@ async function adminForgotPassword() {
 }
 async function adminLogout() {
   if (!confirm('Yönetici oturumu kapatılsın mı?')) return;
+  credForget(); // çıkış yaptıktan sonra kendiliğinden geri girme
   stopSecretsListener();
   // Bu bilgisayarda hasta verisi kalmasın
   try { Object.keys(localStorage).filter(k => k.startsWith(LOCAL_KEY)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
@@ -14966,6 +15029,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.18.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Yönetici girişine \"Beni hatırla\" (varsayılan açık): bu cihazda oturum kalır, her açılışta şifre sorulmaz (eskiden pencere kapanınca oturum bitiyordu)", "Yönetici giriş alanları tarayıcının \"şifreyi kaydet\" önerisiyle çalışır", "Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.17.1", "d": "14.12.2026", "t": "Boş kayıt temizliği", "items": ["Gelen İşler'in eski sürümünün bıraktığı boş sipariş formu kayıtları (hekim/hasta/dosya yok, 30 dk'dan eski) Yönetim Sistemi açılınca kendiliğinden temizlenir"]},
   {"v": "2.17.0", "d": "14.12.2026", "t": "Akış denetimi ve iyileştirmeler", "items": ["💄 Makyajcı rolü artık gerçek bir kuyruk açar (Kaydet'e basınca); yeni teknisyen eklerken de seçilebilir", "Devam Eden İşler'de makyaj adımı da görünür (Makyaj sırasında / Makyajda · kim); kazıma bilgisi korunur", "İş geçmişinde kazıma ve makyaj adımları birlikte", "1366 px gibi dar dizüstü ekranlarda geniş tablolar sayfayı taşırmıyor; tablo kendi kartında yana kayar (Hekimden Gelenler, Onay Bekleyen, Devam Eden, Teknisyenler, Genel Bakış)", "Sabah özetine kazımada / makyajda bekleyen iş sayıları eklendi"]},
   {"v": "2.16.0", "d": "14.12.2026", "t": "Kazıma takibi", "items": ["Teknisyen rolleri: \"⚙️ Kazımacı\" (yeni teknisyen eklerken de seçilebilir)", "Devam Eden İşler'de kazıma adımı (Makinede · makine, Sinterde, Kazındı) ve kazıma sorunları görünür", "İş düzenleme penceresinde \"⚙️ Kazıma geçmişi\": kim, ne zaman, hangi makine/disk", "Güvenlik kuralları: Kazımacı yalnız Üretimdeki işlerin kazıma adımlarını yazabilir, işi yalnız Makyaj'a geçirebilir"]},

@@ -545,6 +545,7 @@ select.qf-in{appearance:auto}
 @media (max-width:370px){.qf-t{width:18px}}
 
 .lab-push-btn.on{background:#EAF5EF !important;border-color:#2E7D5B !important;color:#2E7D5B !important}
+.cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -952,6 +953,62 @@ fbAuth.onAuthStateChanged(async user => {
   }
 });
 try { const m = sessionStorage.getItem('gip_lock_msg'); if (m) { sessionStorage.removeItem('gip_lock_msg'); setTimeout(() => { const el = document.getElementById('lock-msg'); if (el) el.innerText = m; }, 0); } } catch(e) {}
+// ── Kullanıcı adı / şifre hatırlama (cihaz başına bir kez) ──────────
+// • Son kullanılan kullanıcı adı bu cihazda hatırlanır ve doldurulur.
+// • Chrome / Edge'de kullanıcı adı + şifre tarayıcının kendi şifre kasasına
+//   kaydedilir (şifre uygulamada düz metin olarak saklanmaz). Oturum bir gün
+//   kapanırsa giriş kendiliğinden yapılır ya da "🔑 Kayıtlı hesapla gir" ile tek
+//   dokunuşta girilir. Diğer tarayıcılarda tarayıcının "şifreyi kaydet" önerisi
+//   ve otomatik doldurma çalışır.
+const CRED_APP = 'DIGICAD Gelen İşler Paneli';
+const CRED_OK = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.get);
+function credLastUser() { try { return localStorage.getItem('dg_last_user_' + CRED_APP) || ''; } catch (e) { return ''; } }
+function credSave(id, pw) {
+  try { if (id) localStorage.setItem('dg_last_user_' + CRED_APP, id); } catch (e) {}
+  const rb = document.getElementById('remember-me');
+  if (!CRED_OK || !id || !pw || (rb && !rb.checked)) return;
+  try { navigator.credentials.store(new PasswordCredential({ id, password: pw, name: CRED_APP })).catch(() => {}); } catch (e) {}
+}
+async function credGet(mediation) {
+  if (!CRED_OK) return null;
+  try {
+    const c = await navigator.credentials.get({ password: true, mediation });
+    // Aynı sitede başka uygulamaların (hekim / teknisyen / personel / yönetici)
+    // hesapları da durur: yalnız bu uygulama için kaydedileni kullan
+    return c && c.type === 'password' && c.password && (!c.name || c.name === CRED_APP) ? c : null;
+  } catch (e) { return null; }
+}
+function credForget() { try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {} }
+let _credTried = false;
+// Giriş ekranı açıldığında: kullanıcı adını doldur, kayıtlı hesapla sessizce gir
+async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
+  const u = userInputId && document.getElementById(userInputId);
+  const last = credLastUser();
+  if (u && !u.value && last) u.value = last;
+  const host = btnHostId && document.getElementById(btnHostId);
+  if (host && CRED_OK && !document.getElementById('cred-btn')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'cred-btn'; b.className = 'cred-btn';
+    b.textContent = '🔑 Kayıtlı hesapla gir';
+    b.onclick = async () => { const c = await credGet('optional'); if (c) credUse(c, userInputId, passInputId, loginFn); };
+    host.appendChild(b);
+  }
+  if (_credTried) return;
+  _credTried = true;
+  // Hatırlanan oturum açılıyor olabilir: kısa bekle, giriş ekranı hâlâ görünüyorsa dene
+  await new Promise(r => setTimeout(r, 700));
+  const pf = document.getElementById(passInputId);
+  if (!pf || pf.offsetParent === null || pf.value) return;
+  const c = await credGet('silent');
+  if (c) credUse(c, userInputId, passInputId, loginFn);
+  else { const p = document.getElementById(passInputId); if (p && u && u.value && window.matchMedia('(pointer:fine)').matches) p.focus(); }
+}
+function credUse(c, userInputId, passInputId, loginFn) {
+  const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
+  if (u) u.value = c.id;
+  if (p) p.value = c.password;
+  try { loginFn(); } catch (e) {}
+}
 (async function bootstrapPanel() {
   try { SECURE = (await rtdb.ref('public/secureMode').once('value')).val() === true; }
   catch (e) { SECURE = true; }
@@ -962,6 +1019,7 @@ try { const m = sessionStorage.getItem('gip_lock_msg'); if (m) { sessionStorage.
     document.getElementById('lock-secure').style.display = 'block';
     document.querySelector('#lock-screen .lock-sub').innerHTML = 'DIGICAD Dental Laboratuvarı — Personel Girişi<br>Personel şifresini girin';
     setTimeout(() => document.getElementById('lock-password').focus(), 100);
+    setTimeout(() => credOnLoginScreen(null, 'lock-password', staffSecureLogin, 'lock-secure'), 0);
   } else {
     fbAuth.signInAnonymously().catch(err => console.error('Depolama girişi başarısız:', err));
     rtdb.ref(dbRoot + '/pass').once('value').then(snap => { dbPass = snap.val() || '0000'; }).catch(() => {});
@@ -977,6 +1035,7 @@ async function staffSecureLogin() {
   try {
     await applyRemember();
     const r = await signInWithCandidates(STAFF_EMAIL, pw);
+    credSave('personel', r.pw);
     inp.value = '';
     // Aynı hesap zaten hatırlanıyorsa Firebase yeni olay göndermez — doğrudan doğrula
     await verifyStaffRole(r.cred.user || fbAuth.currentUser);
@@ -1018,6 +1077,7 @@ function lockPanel(msg) {
 }
 function staffLogout() {
   if (!confirm('Panelden çıkış yapılsın mı?')) return;
+  credForget(); // çıkış yaptıktan sonra kendiliğinden geri girme
   if (SECURE) fbAuth.signOut().finally(() => location.reload());
   else location.reload();
 }
@@ -4255,6 +4315,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.17.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.16.1", "d": "14.12.2026", "t": "Boş sipariş formu kaydı düzeltildi", "items": ["\"+ Yeni Sipariş Formu\" açıp kapatınca listede boş satır kalması düzeltildi: kayıt artık YALNIZ \"Onaya Gönder\" denince, dolu olarak oluşur", "Formu doldururken dosya yüklenince yazılan hekim / hasta / kalem bilgileri artık silinmiyor", "Var olmayan bir kayıt \"İncelendi\" diye işaretlenip boş satır oluşturamaz"]},
   {"v": "2.16.0", "d": "14.12.2026", "t": "Üretim adımları görünür", "items": ["İşleme Alınanlar listesinde işin kazıma (Makinede / Sinterde) ve makyaj adımı ile kazıma sorunları görünür"]},
   {"v": "2.15.0", "d": "13.12.2026", "t": "Her yerde 3D önizleme", "items": ["Dosya indirilebilen her yerin yanında \"🦷 3D\" düğmesi: talep ayrıntısı (tarama ve tasarım), tamamlanan ve işleme alınan işlerin tasarım sütunu"]},
