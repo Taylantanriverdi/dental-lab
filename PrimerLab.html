@@ -5313,7 +5313,7 @@ function designStateChips(j, opts) {
 // "✅ Onayla → Üretime" / "↩ Revizyon İste" butonları
 function designReviewButtons(j, small) {
   const cls = small ? 'ab' : 'btn btn-sm';
-  return `<button class="${cls} ${small ? 'ab-done' : 'btn-primary'}" title="Tasarımı onayla ve işi Üretime al" onclick="event.stopPropagation();approveDesign(${Number(j.id)})">✅ Onayla → Üretime</button>
+  return `<button class="${cls} ${small ? 'ab-done' : 'btn-primary'}" title="Tasarımı onayla; iş Üretime geçer ve Kazıma panelinde sıraya girer" onclick="event.stopPropagation();approveDesign(${Number(j.id)})">⚙️ Onayla → Kazımaya</button>
     <button class="${cls} ${small ? 'ab-wait' : 'btn-outline'}" title="Teknisyenden tasarım revizyonu iste" onclick="event.stopPropagation();requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button>`;
 }
 
@@ -5330,7 +5330,7 @@ function approveDesign(id) {
   const upd = _designApprovalFields(j);
   jobFieldUpdate(id, upd);
   _rerenderAfterWorkflow();
-  toast(upd.status ? `✅ Tasarım onaylandı — "${j.patient||'İş'}" Üretime alındı` : '✅ Tasarım onaylandı', 'success');
+  toast(upd.status ? `✅ Tasarım onaylandı — "${j.patient||'İş'}" kazımaya gönderildi (Kazıma panelinde sırada)` : '✅ Tasarım onaylandı', 'success');
 }
 
 function requestDesignRevision(id) {
@@ -15085,6 +15085,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.18.4", "d": "14.12.2026", "t": "Onayla → Kazımaya", "items": ["Tasarım onay düğmesi \"⚙️ Onayla → Kazımaya\" oldu: onaylanan iş Kazıma panelinde sıraya girer"]},
   {"v": "2.18.3", "d": "14.12.2026", "t": "Telefonda bağlantı açma", "items": ["WeTransfer bağlantısı sunucudan indirilemezse telefonda engellenen yeni sekme yerine düğmenin yanında dokunulabilir \"🔗 Bağlantıyı aç\" çıkar"]},
   {"v": "2.18.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
   {"v": "2.18.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir", "Girişten sonra son kullanılan sistem (DIGICAD / PRIMER) doğrudan açılır; değiştirmek için üstteki \"Sistem değiştir\""]},

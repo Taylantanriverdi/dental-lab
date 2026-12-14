@@ -403,6 +403,8 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 .status-select.st-prod{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.status-select.st-finish{background:#fdf4ff;color:#a21caf;border-color:#f5d0fe}
 .status-select.st-done{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
 .row-overdue td{background:#fef2f2 !important}.row-today td{background:#fffbeb !important}
+.btn-to-mill{font-weight:800}
+.qj-mill-btn{width:100%;min-height:48px;font-size:15px !important}
 /* Telefon: her iş, sınırları belli tek bir kart — başlık / bilgiler / düğmeler ayrı bölümler */
 @media (max-width: 640px) {
   .list-table tbody{gap:16px}
@@ -1203,7 +1205,9 @@ const AI_HELPER_KB = [
   { keywords: ['canlı','yenile','güncel değil'],
     a: 'Panel Firebase üzerinden canlı çalışır — yeni bir talep geldiğinde sayfa otomatik güncellenir, elle yenilemenize gerek yoktur.' },
   { keywords: ['tasarım geldi','tasarım onay','tasarımı onayla','üretime al','onayla → üretime'],
-    a: 'Teknisyen tasarımı yükleyince işin altında "🎨 Tasarım geldi — kontrol bekliyor" etiketi çıkar ve size bildirim gelir. İş Takibi\'nde "🎨 Tasarım Geldi" filtresine basıp tasarımı indirip kontrol edin; uygunsa "✅ Onayla → Üretime" ile iş Üretimde aşamasına geçer.' },
+    a: 'Teknisyen tasarımı yükleyince işin altında "🎨 Tasarım geldi — kontrol bekliyor" etiketi çıkar ve size bildirim gelir. İş Takibi\'nde "🎨 Tasarım Geldi" filtresine basıp tasarımı indirip kontrol edin; uygunsa "⚙️ Onayla → Kazımaya Gönder" ile iş Üretimde aşamasına geçer ve Kazıma panelinde sıraya girer.' },
+  { keywords: ['kazıma','kazımaya gönder','kazımaya','frez','cihaza gönder','makineye'],
+    a: 'Tasarımı hazır bir işi kazımaya göndermek için İş Takibi\'nde satırdaki yeşil "⚙️ Kazımaya Gönder" düğmesine basın (QR ile açılan iş penceresinde de var). İş "Üretimde" olur, Kazıma panelinde sıraya girer ve kazıma personeline bildirim gider. Gönderilmeyi bekleyenleri "⚙️ Kazımaya Hazır" filtresiyle görebilirsiniz.' },
   { keywords: ['revizyon','düzeltme','tasarım hatalı','revizyon iste'],
     a: 'Tasarımda düzeltme gerekiyorsa satırdaki "↩ Revizyon İste" butonuna basın ve notunuzu yazın (zorunlu). İş Tasarımda kalır, "🔁 Revizyonda" etiketi görünür; not teknisyene hem iş kartında hem sohbette iletilir.' },
   { keywords: ['reddetti','teknisyen reddetti','kabul bekleniyor','kabul etmedi'],
@@ -2234,7 +2238,7 @@ function _processingRowHtml(j) {
       <td data-label="Tarama">${_processingFileCell(j, 'scan')}</td>
       <td data-label="Tasarım">${_processingFileCell(j, 'design')}</td>
       <td data-label="" class="cell-actions" onclick="event.stopPropagation()"><div class="cell-actions-inner">
-        ${!j._pending && j.designStatus === 'submitted' ? `<button type="button" class="btn btn-success btn-sm" title="Tasarımı onayla ve işi üretime al" onclick="approveDesign(${Number(j.id)})">✅ Onayla → Üretime</button>
+        ${sendToMillBtnHtml(j)}${!j._pending && j.designStatus === 'submitted' && !canSendToMill(j) ? `<button type="button" class="btn btn-success btn-sm" title="Tasarımı onayla" onclick="approveDesign(${Number(j.id)})">✅ Tasarımı Onayla</button>` : ''}${!j._pending && j.designStatus === 'submitted' ? `
         <button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#C8963E" title="Teknisyenden tasarım revizyonu iste" onclick="requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button>` : ''}
         <button type="button" class="btn btn-outline btn-sm" title="Bu iş hakkında mesajlaş" onclick="openJobChatModal(${j.id})">💬 Mesaj</button>
         <button type="button" class="btn btn-outline btn-sm" title="Sipariş takip formunu tekrar yazdır" onclick="reprintOrderForm(${Number(j.id)})">🖨 Form</button>
@@ -2276,6 +2280,42 @@ function _designSubStateHtml(j) {
 }
 
 // 🎨 Tasarım kontrolü — teknisyenin yüklediği tasarımı onayla (işi üretime al).
+// ⚙️ KAZIMAYA GÖNDER — tasarımı hazır işi tek dokunuşla Kazıma panelinin
+// sırasına koyar: durum "Üretimde", kazıma adımı "sırada" (kazıma personeline
+// anlık bildirim gider). Bekleyen tasarım varsa aynı anda onaylanır.
+function _designFileCount(j) { const d = j && j.designFiles; return Array.isArray(d) ? d.filter(Boolean).length : (d && typeof d === 'object' ? Object.values(d).filter(Boolean).length : 0); }
+function canSendToMill(j) {
+  if (!j || j._pending || j.deleted) return false;
+  if (j.status && j.status !== 'Bekliyor' && j.status !== 'Tasarımda') return false;
+  return _designFileCount(j) > 0 || j.designStatus === 'submitted' || j.designStatus === 'approved' || j.designSource === 'doctor';
+}
+function sendToMillBtnHtml(j, extraCls) {
+  if (!canSendToMill(j)) return '';
+  const sub = j.designStatus === 'submitted';
+  return `<button type="button" class="btn btn-success btn-sm btn-to-mill ${extraCls || ''}" title="${sub ? 'Tasarımı onayla ve' : 'İşi'} doğrudan Kazıma panelinin sırasına gönder" onclick="event.stopPropagation();sendToMill(${Number(j.id)})">⚙️ ${sub ? 'Onayla → Kazımaya Gönder' : 'Kazımaya Gönder'}</button>`;
+}
+async function sendToMill(jobId) {
+  jobId = Number(jobId);
+  const t = typeof findQrTarget === 'function' ? findQrTarget(jobId) : null;
+  const j = (t && t.j) || allJobsList.find(x => Number(x.id) === jobId);
+  if (!j) { toast('İş bulunamadı', 'error'); return; }
+  if (!canSendToMill(j)) { toast('Bu iş kazımaya gönderilemez (durumu: ' + (j.status || '—') + ')', 'error'); return; }
+  const nFiles = _designFileCount(j);
+  const ask = `"${j.patient || 'Bu iş'}" kazımaya gönderilsin mi?\n\n` +
+    (j.designStatus === 'submitted' ? '• Teknisyenin tasarımı onaylanır\n' : '') +
+    '• İş "Üretimde" olur ve Kazıma panelinde sıraya girer\n• Kazıma personeline bildirim gider' +
+    (nFiles ? '' : '\n\n⚠️ Bu işte yüklü tasarım dosyası yok — kazımacı dosyayı bulamayabilir.');
+  if (!confirm(ask)) return;
+  const now = new Date().toISOString(), ms = Date.now();
+  const upd = { status: 'Üretimde', statusUpdatedAt: now, statusUpdatedBy: 'Gelen İşler Paneli',
+    'mill/state': 'queue', [`mill/log/${ms}`]: { at: ms, by: 'Gelen İşler', a: 'Kazımaya gönderildi' } };
+  if (j.designStatus === 'submitted') { upd.designStatus = 'approved'; upd.designApprovedAt = now; upd.designApprovedBy = 'Personel'; }
+  try {
+    await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(upd);
+    toast(`⚙️ ${j.patient || 'İş'} kazımaya gönderildi — Kazıma panelinde sırada`, 'success');
+  } catch (err) { toast('Kazımaya gönderilemedi: ' + (err.message || err), 'error'); }
+}
+
 async function approveDesign(jobId) {
   const j = allJobsList.find(x => x.id === jobId);
   if (!j) { toast('İş bulunamadı', 'error'); return; }
@@ -2358,12 +2398,13 @@ function renderProcessingList() {
     .sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
   const allActive = _processingRowFilters(allJobsList.filter(j => j.status !== 'Tamamlandı' && !j.isCarryForward));
   const todayStr = localDateStr();
-  const counts = { all: allActive.length, unassigned: 0, overdue: 0, today: 0, designSubmitted: 0, techDeclined: 0 };
+  const counts = { all: allActive.length, unassigned: 0, overdue: 0, today: 0, designSubmitted: 0, techDeclined: 0, millReady: 0 };
   TRACK_STATUSES.forEach(st => counts[st] = 0);
   allActive.forEach(j => {
     if (!j.techId) counts.unassigned++;
     if (j.designStatus === 'submitted') counts.designSubmitted++;
     if (j.techDeclinedAt) counts.techDeclined++;
+    if (canSendToMill(j)) counts.millReady++;
     if (j.dateout && j.dateout < todayStr) counts.overdue++;
     if (j.dateout === todayStr) counts.today++;
     if (counts[j.status] !== undefined) counts[j.status]++;
@@ -2375,12 +2416,13 @@ function renderProcessingList() {
     if (trackFilter === 'today') return j.dateout === todayStr;
     if (trackFilter === 'designSubmitted') return j.designStatus === 'submitted';
     if (trackFilter === 'techDeclined') return !!j.techDeclinedAt;
+    if (trackFilter === 'millReady') return canSendToMill(j);
     return j.status === trackFilter;
   }).sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
   const chip = (key, label, cls='') => `<button class="track-chip ${cls} ${trackFilter === key ? 'active' : ''}" onclick="setTrackFilter('${key}')">${label} <b>${counts[key] || 0}</b></button>`;
   const chipsHtml = `<div class="track-chips">
     ${chip('all','Tümü')}${chip('unassigned','Atanmamış','warn')}${chip('overdue','Geciken','danger')}${chip('today','Bugün Teslim','warn')}
-    ${chip('designSubmitted','🎨 Tasarım Geldi','warn')}${chip('techDeclined','⛔ Teknisyen Reddetti','danger')}
+    ${chip('millReady','⚙️ Kazımaya Hazır','warn')}${chip('designSubmitted','🎨 Tasarım Geldi','warn')}${chip('techDeclined','⛔ Teknisyen Reddetti','danger')}
     ${TRACK_STATUSES.map(st => chip(st, TRACK_STATUS_LABEL[st] || st)).join('')}
   </div>`;
 
@@ -2896,7 +2938,8 @@ function renderQrLive(j, pending) {
   if (pending) h += `<div class="qj-note warn">Bu iş yönetici onayı bekliyor. Bilgileri düzenleyebilirsiniz; aşaması onaydan sonra aynı kartla güncellenir.</div>`;
   else if (done) h += `<div class="qj-note ok">✅ Bu iş tamamlandı${j.deliveredAt ? ` ve ${fmtLocalDay(j.deliveredAt)} tarihinde teslim edildi.` : '.'}</div>
       <div class="qj-status"><button type="button" class="${j.deliveredAt ? '' : 'cur'}" style="grid-column:1/-1" onclick="toggleJobDelivered(${Number(j.id)})">${j.deliveredAt ? 'Teslim kaydını geri al' : '🚚 Teslim edildi'}</button></div>`;
-  else h += `<div class="qj-sec">Durumu güncelle</div>
+  if (!pending && !done && canSendToMill(j)) h += `<div style="margin:10px 0 4px">${sendToMillBtnHtml(j, 'qj-mill-btn')}</div>`;
+  if (!pending && !done) h += `<div class="qj-sec">Durumu güncelle</div>
       <div class="qj-status">${TRACK_STATUSES.map(st => `<button type="button" class="${j.status === st ? 'cur' : ''}" aria-pressed="${j.status === st}" onclick="setJobStatus(${Number(j.id)}, '${st}')">${escHtml(TRACK_STATUS_LABEL[st] || st)}</button>`).join('')}</div>`;
   h += qrFilesSection(j);
   h += `<div class="qj-actions">${pending ? '' : `<button type="button" class="btn btn-outline btn-sm" onclick="openJobChatModal(${Number(j.id)})">💬 Mesaj</button>
@@ -4541,6 +4584,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.20.0", "d": "14.12.2026", "t": "Kazımaya Gönder", "items": ["Tasarımı hazır işlerde yeşil \"⚙️ Kazımaya Gönder\" düğmesi (İş Takibi satırında ve QR ile açılan iş penceresinde): tek dokunuşla iş \"Üretimde\" olur, Kazıma panelinde sıraya girer, kazıma personeline bildirim gider", "Teknisyenin gönderdiği tasarımda düğme \"⚙️ Onayla → Kazımaya Gönder\": tasarım onayı ve kazımaya gönderme tek adımda", "Göndermeden önce onay sorulur; tasarım dosyası yoksa uyarır", "Yeni \"⚙️ Kazımaya Hazır\" filtresi: tasarımı bitmiş ama henüz kazımaya gönderilmemiş işler — atlanan iş kalmaz"]},
   {"v": "2.19.2", "d": "14.12.2026", "t": "Telefonda yazdırma düzeltmesi", "items": ["iPhone'da \"🖨 Form\" / \"🖨 Formu tekrar yazdır\" düğmelerinde çıkan \"Tarayıcı yeni pencereyi engelledi\" hatası giderildi: yazdırma penceresi dokunduğunuz anda açılır, form hazır olunca içine yazılır; açılır pencereler tamamen kapalıysa form sayfanın içinden yazdırılır", "WeTransfer bağlantısı sunucudan indirilemezse telefonda engellenen yeni sekme yerine düğmenin yanında dokunulabilir \"🔗 Bağlantıyı aç\" çıkar"]},
   {"v": "2.19.1", "d": "14.12.2026", "t": "Telefonda düzenli iş kartları", "items": ["Telefonda her iş sınırları belli tek bir kart: üstte hekim adı başlık olarak, ortada bilgiler ince çizgilerle ayrılmış, altta düğmeler ayrı gri bölümde ikişerli dizilir", "Kartın sol kenar rengi teslim durumunu gösterir: yeşil normal, sarı bugün teslim, kırmızı gecikmiş", "Dosya düğmeleri (indir / 3D / ekle) yan yana; Durum satırındaki etiketler artık taşmaz", "Silinemeyen işlerde soluk \"Sil\" düğmesi telefonda gizlendi"]},
   {"v": "2.19.0", "d": "14.12.2026", "t": "Açılış ekranı ve otomatik güncelleme", "items": ["Açılışta bir an görünüp kaybolan 4 haneli tuş takımı kaldırıldı: bağlantı kurulurken \"Bağlanıyor…\" yazar, sonraki açılışlarda doğrudan şifre ekranı gelir", "Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir.", "Önceden yazdırılan formlar: üstteki \"🖨 Yazdırılanlar\", İş Takibi satırındaki \"🖨 Form\" ve QR iş penceresindeki \"🖨 Formu tekrar yazdır\""]},
