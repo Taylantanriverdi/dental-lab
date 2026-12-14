@@ -755,6 +755,7 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 td:has(> .v3d-quick) > button:first-of-type{margin-left:auto}
 td:has(> .v3d-quick) > .v3d-quick{margin-left:6px!important}
 .cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:10px;border:1.5px dashed rgba(255,255,255,.35);background:transparent;color:#cfe0e2;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.cred-forget{display:block;margin:10px auto 0;border:0;background:none;color:#8a9a9c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -6844,6 +6845,9 @@ function changePass() {
 function showWorkspaceScreen() {
   // Eski veri yapısından (root /db) yeni yapıya (/db/digicad) bir kerelik migration
   migrateLegacyDataIfNeeded().then(() => {
+    // Son kullanılan sistem doğrudan açılır (değiştirmek için üstteki "Sistem değiştir")
+    let last = null; try { last = localStorage.getItem('primer_dental_last_workspace'); } catch (e) {}
+    if (last && WS_CONFIG[last] && !_workspace) { selectWorkspace(last); return; }
     document.getElementById('ws-screen').style.display = 'flex';
   });
 }
@@ -9555,60 +9559,112 @@ async function removeLoginAccount(kind, id, wsOverride) {
 }
 
 // ── Kullanıcı adı / şifre hatırlama (cihaz başına bir kez) ──────────
-// • Son kullanılan kullanıcı adı bu cihazda hatırlanır ve doldurulur.
-// • Chrome / Edge'de kullanıcı adı + şifre tarayıcının kendi şifre kasasına
-//   kaydedilir (şifre uygulamada düz metin olarak saklanmaz). Oturum bir gün
-//   kapanırsa giriş kendiliğinden yapılır ya da "🔑 Kayıtlı hesapla gir" ile tek
-//   dokunuşta girilir. Diğer tarayıcılarda tarayıcının "şifreyi kaydet" önerisi
-//   ve otomatik doldurma çalışır.
+// • "Beni hatırla" işaretliyken kullanıcı adı + şifre BU CİHAZDA şifrelenmiş
+//   olarak saklanır (AES-GCM; anahtar dışarı aktarılamaz, tarayıcının kendi
+//   deposunda durur — dosya kopyalansa bile okunamaz). Her tarayıcıda çalışır:
+//   iPhone Safari, Android, QR okutunca açılan tarayıcı, masaüstü.
+// • Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır.
+//   "Çıkış Yap" denmişse yalnız doldurur, "Giriş Yap"a basmanızı bekler.
+// • Chrome / Edge'de ayrıca tarayıcının şifre kasasına da kaydedilir.
 const CRED_APP = 'DIGICAD Yönetim Sistemi';
 const CRED_OK = !!(window.PasswordCredential && navigator.credentials && navigator.credentials.get);
+const _VAULT_LS = 'dg_vault_' + CRED_APP, _OUT_LS = 'dg_out_' + CRED_APP;
 function credLastUser() { try { return localStorage.getItem('dg_last_user_' + CRED_APP) || ''; } catch (e) { return ''; } }
+function _vaultDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('dg_vault', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function _vaultKey(create) {
+  const db = await _vaultDb();
+  const get = () => new Promise((res, rej) => { const t = db.transaction('k').objectStore('k').get('key'); t.onsuccess = () => res(t.result || null); t.onerror = () => rej(t.error); });
+  let key = await get();
+  if (!key && create) {
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await new Promise((res, rej) => { const t = db.transaction('k', 'readwrite').objectStore('k').put(key, 'key'); t.onsuccess = res; t.onerror = () => rej(t.error); });
+  }
+  return key;
+}
+const _b64 = u8 => btoa(String.fromCharCode.apply(null, u8));
+const _unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function vaultSave(u, p) {
+  try {
+    const key = await _vaultKey(true); if (!key) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ u, p }))));
+    localStorage.setItem(_VAULT_LS, _b64(iv) + '.' + _b64(ct));
+  } catch (e) { /* gizli sekme vb.: saklanamaz — düz metin olarak asla yazılmaz */ }
+}
+async function vaultLoad() {
+  try {
+    const v = localStorage.getItem(_VAULT_LS); if (!v) return null;
+    const key = await _vaultKey(false); if (!key) return null;
+    const [iv, ct] = v.split('.').map(_unb64);
+    const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct)));
+    return o && o.p ? o : null;
+  } catch (e) { return null; }
+}
+function vaultClear() { try { localStorage.removeItem(_VAULT_LS); } catch (e) {} }
 function credSave(id, pw) {
-  try { if (id) localStorage.setItem('dg_last_user_' + CRED_APP, id); } catch (e) {}
+  try { if (id) localStorage.setItem('dg_last_user_' + CRED_APP, id); localStorage.removeItem(_OUT_LS); } catch (e) {}
   const rb = document.getElementById('remember-me');
-  if (!CRED_OK || !id || !pw || (rb && !rb.checked)) return;
-  try { navigator.credentials.store(new PasswordCredential({ id, password: pw, name: CRED_APP })).catch(() => {}); } catch (e) {}
+  if (rb && !rb.checked) { vaultClear(); return; }        // "Beni hatırla" kapalı: bu cihazda şifre tutma
+  if (!id || !pw) return;
+  vaultSave(id, pw);
+  if (CRED_OK) { try { navigator.credentials.store(new PasswordCredential({ id, password: pw, name: CRED_APP })).catch(() => {}); } catch (e) {} }
 }
 async function credGet(mediation) {
   if (!CRED_OK) return null;
   try {
     const c = await navigator.credentials.get({ password: true, mediation });
-    // Aynı sitede başka uygulamaların (hekim / teknisyen / personel / yönetici)
-    // hesapları da durur: yalnız bu uygulama için kaydedileni kullan
     return c && c.type === 'password' && c.password && (!c.name || c.name === CRED_APP) ? c : null;
   } catch (e) { return null; }
 }
-function credForget() { try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {} }
+// "Çıkış Yap": kayıtlı şifre silinmez (bir sonraki girişte hazır bekler) ama kendiliğinden girilmez
+function credForget() {
+  try { localStorage.setItem(_OUT_LS, '1'); } catch (e) {}
+  try { navigator.credentials && navigator.credentials.preventSilentAccess && navigator.credentials.preventSilentAccess(); } catch (e) {}
+}
 let _credTried = false;
-// Giriş ekranı açıldığında: kullanıcı adını doldur, kayıtlı hesapla sessizce gir
 async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
   const u = userInputId && document.getElementById(userInputId);
   const last = credLastUser();
   if (u && !u.value && last) u.value = last;
+  const saved = await vaultLoad();
   const host = btnHostId && document.getElementById(btnHostId);
-  if (host && CRED_OK && !document.getElementById('cred-btn')) {
+  if (host && saved && !document.getElementById('cred-forget')) {
+    const a = document.createElement('button');
+    a.type = 'button'; a.id = 'cred-forget'; a.className = 'cred-forget';
+    a.textContent = '🗑 Bu cihazdaki kayıtlı şifreyi sil';
+    a.onclick = () => { if (!confirm('Bu cihazda kayıtlı kullanıcı adı ve şifre silinsin mi?')) return; vaultClear(); const p = document.getElementById(passInputId); if (p) p.value = ''; a.remove(); };
+    host.appendChild(a);
+  }
+  if (host && CRED_OK && !saved && !document.getElementById('cred-btn')) {
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'cred-btn'; b.className = 'cred-btn';
     b.textContent = '🔑 Kayıtlı hesapla gir';
-    b.onclick = async () => { const c = await credGet('optional'); if (c) credUse(c, userInputId, passInputId, loginFn); };
+    b.onclick = async () => { const c = await credGet('optional'); if (c) credUse({ u: c.id, p: c.password }, userInputId, passInputId, loginFn, true); };
     host.appendChild(b);
   }
-  if (_credTried) return;
+  if (_credTried) { if (saved) credUse(saved, userInputId, passInputId, loginFn, false); return; }
   _credTried = true;
-  // Hatırlanan oturum açılıyor olabilir: kısa bekle, giriş ekranı hâlâ görünüyorsa dene
+  // Hatırlanan oturum açılıyor olabilir: kısa bekle, giriş ekranı hâlâ görünüyorsa devam et
   await new Promise(r => setTimeout(r, 700));
   const pf = document.getElementById(passInputId);
-  if (!pf || pf.offsetParent === null || pf.value) return;
-  const c = await credGet('silent');
-  if (c) credUse(c, userInputId, passInputId, loginFn);
-  else { const p = document.getElementById(passInputId); if (p && u && u.value && window.matchMedia('(pointer:fine)').matches) p.focus(); }
+  if (!pf || pf.offsetParent === null) return;
+  let out = false; try { out = localStorage.getItem(_OUT_LS) === '1'; } catch (e) {}
+  let cred = saved;
+  if (!cred && !out) { const c = await credGet('silent'); if (c) cred = { u: c.id, p: c.password }; }
+  if (cred) credUse(cred, userInputId, passInputId, loginFn, !out);
+  else if (u && u.value && window.matchMedia('(pointer:fine)').matches) pf.focus();
 }
-function credUse(c, userInputId, passInputId, loginFn) {
+function credUse(c, userInputId, passInputId, loginFn, submit) {
   const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
-  if (u) u.value = c.id;
-  if (p) p.value = c.password;
-  try { loginFn(); } catch (e) {}
+  if (u && c.u) u.value = c.u;
+  if (p && !p.value) p.value = c.p;
+  if (submit) { try { loginFn(); } catch (e) {} }
 }
 function _adminRememberInit() { try { const rb = document.getElementById('remember-me'); if (rb) rb.checked = localStorage.getItem('dg_remember_admin') !== '0'; } catch (e) {} }
 // ── Yönetici girişi ───────────────────────────────────────
@@ -15029,6 +15085,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.18.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir", "Girişten sonra son kullanılan sistem (DIGICAD / PRIMER) doğrudan açılır; değiştirmek için üstteki \"Sistem değiştir\""]},
   {"v": "2.18.0", "d": "14.12.2026", "t": "Kullanıcı adı / şifre hatırlama", "items": ["Yönetici girişine \"Beni hatırla\" (varsayılan açık): bu cihazda oturum kalır, her açılışta şifre sorulmaz (eskiden pencere kapanınca oturum bitiyordu)", "Yönetici giriş alanları tarayıcının \"şifreyi kaydet\" önerisiyle çalışır", "Kullanıcı adı ve şifre her cihazda bir kez girilir: Chrome / Edge'de tarayıcının kendi şifre kasasına kaydedilir (uygulamada düz metin şifre tutulmaz)", "Oturum kapanmışsa uygulama kayıtlı hesapla kendiliğinden girer; olmazsa \"🔑 Kayıtlı hesapla gir\" ile tek dokunuş", "Son kullanılan kullanıcı adı giriş ekranında hazır gelir", "\"Çıkış Yap\" denince kendiliğinden geri girmez (istenirse tek dokunuşla girilir)"]},
   {"v": "2.17.1", "d": "14.12.2026", "t": "Boş kayıt temizliği", "items": ["Gelen İşler'in eski sürümünün bıraktığı boş sipariş formu kayıtları (hekim/hasta/dosya yok, 30 dk'dan eski) Yönetim Sistemi açılınca kendiliğinden temizlenir"]},
   {"v": "2.17.0", "d": "14.12.2026", "t": "Akış denetimi ve iyileştirmeler", "items": ["💄 Makyajcı rolü artık gerçek bir kuyruk açar (Kaydet'e basınca); yeni teknisyen eklerken de seçilebilir", "Devam Eden İşler'de makyaj adımı da görünür (Makyaj sırasında / Makyajda · kim); kazıma bilgisi korunur", "İş geçmişinde kazıma ve makyaj adımları birlikte", "1366 px gibi dar dizüstü ekranlarda geniş tablolar sayfayı taşırmıyor; tablo kendi kartında yana kayar (Hekimden Gelenler, Onay Bekleyen, Devam Eden, Teknisyenler, Genel Bakış)", "Sabah özetine kazımada / makyajda bekleyen iş sayıları eklendi"]},
