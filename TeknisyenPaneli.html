@@ -943,6 +943,15 @@ const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').
 const AUTH_MAIL_DOMAIN = 'hesap.digicad.app';
 function authEmail(kind, id) { return `${kind}${id}.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`; }
 function authPw(pw) { return String(pw) + '#DgC'; }
+// ⚙️ Kazıma / 💄 Makyaj linkleri laboratuvar PERSONEL şifresiyle de açılır:
+// kullanıcı adı "personel" + Gelen İşler Paneli'nin personel şifresi.
+const STAFF_STATION_ID = 'personel';
+function staffStationAllowed() { return (typeof MILL_MODE !== 'undefined' && MILL_MODE) || (typeof FINISH_MODE !== 'undefined' && FINISH_MODE); }
+function staffStationTech() {
+  return { id: STAFF_STATION_ID, name: 'Personel', spec: MILL_MODE ? 'Kazıma' : 'Makyaj', type: 'ic', _staff: true,
+    mill: !!MILL_MODE, finish: !!FINISH_MODE, roles: [MILL_MODE ? 'Kazımacı' : 'Makyajcı'] };
+}
+function isStaffStation() { return !!(currentTech && currentTech._staff); }
 
 // "Beni hatırla": işaretliyse oturum bu cihazda kalıcıdır (pencere kapansa da
 // şifre sormaz); işaretsizse pencere kapanınca oturum biter. Şifre saklanmaz;
@@ -956,6 +965,14 @@ async function applyRemember() {
   try { await fbAuth.setPersistence(on ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); } catch (e) {}
 }
 document.addEventListener('DOMContentLoaded', initRememberBox);
+document.addEventListener('DOMContentLoaded', () => {
+  if (!staffStationAllowed()) return;
+  const t = document.getElementById('login-title-text'); if (!t || document.getElementById('staff-login-hint')) return;
+  const h = document.createElement('div'); h.id = 'staff-login-hint';
+  h.style.cssText = 'margin:8px auto 0;max-width:320px;padding:8px 10px;border-radius:9px;background:#E1EFEC;color:#0E6B6B;font-size:12.5px;line-height:1.4;text-align:center';
+  h.innerHTML = 'Laboratuvar personeli: kullanıcı adı <b>personel</b>, şifre Gelen İşler Paneli\'nin personel şifresi.';
+  (t.nextElementSibling || t).insertAdjacentElement('afterend', h);
+});
 document.addEventListener('DOMContentLoaded', () => {
   if (!MILL_MODE) return;
   const ht = document.querySelector('.h-title'); if (ht) ht.textContent = 'Kazıma Paneli';
@@ -1197,7 +1214,7 @@ let techniciansList = [];
 let doctorsList = [];
 let allJobs = [];
 let allPendingJobs = [];
-function LAB_PUSH_TARGET() { return currentTech ? { path: dbRoot + '/pushTokensTech/' + String(currentTech.id) } : null; }
+function LAB_PUSH_TARGET() { return currentTech && !currentTech._staff ? { path: dbRoot + '/pushTokensTech/' + String(currentTech.id) } : null; }
 // ═══════════════════════════════════════════════════════
 //  🔔 BU CİHAZDA BİLDİRİMLER (laboratuvar / teknisyen)
 //  Yeni sipariş, tasarım yüklendi, sabah özeti (laboratuvar) ya da yeni iş /
@@ -1261,7 +1278,7 @@ function startLists() {
     const data = snap.val() || {};
     techniciansList = Object.values(data);
     _techLoaded = true;
-    if (currentTech) {
+    if (currentTech && !currentTech._staff) {
       const fresh = techniciansList.find(x => String(x.id) === String(currentTech.id));
       // Teknisyen silindiyse ya da (eski yöntemde) şifresi değiştiyse oturumu kapat
       if (!fresh || (!SECURE && pwSignature(fresh.password) !== currentTech.pwSig)) { forceTechLogout('Oturumunuz laboratuvar tarafından sonlandırıldı.'); return; }
@@ -1290,6 +1307,12 @@ function startLists() {
       }
       try {
         const role = (await rtdb.ref('roles/' + user.uid).once('value')).val();
+        if (role && role.role === 'staff' && role.ws === WORKSPACE && staffStationAllowed()) {
+          _pendingSecureTechId = STAFF_STATION_ID;
+          startLists();
+          if (_loadingDone && !currentTech) { enterSession(staffStationTech()); }
+          return;
+        }
         if (!role || role.role !== 'tech' || role.ws !== WORKSPACE) {
           await fbAuth.signOut();
           document.getElementById('loading-overlay').style.display = 'none';
@@ -1376,6 +1399,7 @@ function maybeFinishLoading() {
 
 function restoreSession() {
   if (SECURE) {
+    if (_pendingSecureTechId === STAFF_STATION_ID) { if (staffStationAllowed()) { enterSession(staffStationTech()); return; } }
     const t = techniciansList.find(x => String(x.id) === String(_pendingSecureTechId));
     if (t) { enterSession(t); return; }
     showLoginScreen(); showLoginError('Teknisyen kaydınız bulunamadı.');
@@ -1384,6 +1408,14 @@ function restoreSession() {
   }
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch(e) {}
+  if (saved && saved.id === STAFF_STATION_ID && saved.sig && staffStationAllowed()) {
+    rtdb.ref(dbRoot + '/pass').once('value').then(sn => {
+      const sig = pwSignature(String(sn.val() || '0000'));
+      if (sig === saved.sig) { _staffPassSig = sig; enterSession(staffStationTech()); }
+      else { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} showLoginScreen(); }
+    }).catch(() => showLoginScreen());
+    return;
+  }
   if (saved && saved.id && saved.sig) {
     const t = techniciansList.find(x => String(x.id) === String(saved.id));
     // Oturum şifre imzasıyla doğrulanır — localStorage'daki numarayı
@@ -1537,6 +1569,7 @@ async function techLogin() {
   const p = document.getElementById('login-password').value;
   document.getElementById('login-error').style.display = 'none';
   if (!u || !p) { showLoginError('Kullanıcı adı ve şifre zorunludur.'); return; }
+  if (u === STAFF_STATION_ID && staffStationAllowed()) { await staffStationLogin(p); return; }
   if (SECURE) {
     const btn = document.getElementById('login-btn');
     btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
@@ -1571,10 +1604,34 @@ async function techLogin() {
   setTimeout(() => enterSession(t), 150);
 }
 
+async function staffStationLogin(p) {
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.innerHTML = '⏳ Giriş yapılıyor…';
+  const fail = msg => { showLoginError(msg); btn.disabled = false; btn.innerHTML = '🔐 Giriş Yap'; };
+  if (SECURE) {
+    try {
+      _loadingDone = false;
+      await applyRemember();
+      const r = await signInWithCandidates(`personel.${WORKSPACE}@${AUTH_MAIL_DOMAIN}`, p);
+      credSave(STAFF_STATION_ID, r.pw);
+    } catch (err) { fail(authErrText(err && err.code || '', 'Personel şifresi hatalı. (Gelen İşler Paneli\'ne girdiğiniz şifre)')); }
+    return;
+  }
+  // Eski yöntem: Gelen İşler Paneli'nin 4 haneli şifresi
+  let pass = null;
+  try { pass = (await rtdb.ref(dbRoot + '/pass').once('value')).val() || '0000'; } catch (e) {}
+  if (!pass || String(pass) !== String(p)) { fail('Personel şifresi hatalı.'); return; }
+  applyRemember(); credSave(STAFF_STATION_ID, p);
+  try { if (rememberPref()) localStorage.setItem(SESSION_KEY, JSON.stringify({ id: STAFF_STATION_ID, sig: pwSignature(String(pass)) })); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  _staffPassSig = pwSignature(String(pass));
+  setTimeout(() => enterSession(staffStationTech()), 150);
+}
+let _staffPassSig = null;
+
 let techType = 'ic'; // 'ic' (İç Teknisyen) | 'dis' (Dış Teknisyen)
 
 function enterSession(t) {
-  currentTech = { id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password), mill: t.mill === true || (Array.isArray(t.roles) && t.roles.includes('Kazımacı')), finish: t.finish === true || (Array.isArray(t.roles) && t.roles.includes('Makyajcı')) };
+  currentTech = { _staff: !!t._staff, id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password), mill: t.mill === true || (Array.isArray(t.roles) && t.roles.includes('Kazımacı')), finish: t.finish === true || (Array.isArray(t.roles) && t.roles.includes('Makyajcı')) };
   setTimeout(() => { updateLabPushUI(); if (labPushActive()) enableLabPush(true); }, 600);
   techType = t.type === 'dis' ? 'dis' : 'ic'; // tip tanımlı değilse varsayılan: İç Teknisyen
   initNotificationSystem();
@@ -1588,8 +1645,9 @@ function enterSession(t) {
   if (btn) { btn.disabled = false; btn.innerHTML = '🔐 Giriş Yap'; }
 
   applyTechTypeUI();
-  startLiveData();
-  startChatDataListener();
+  if (!t._staff) { startLiveData(); startChatDataListener(); }
+  // Personel girişi: yalnız Kazıma / Makyaj ekranı (teknisyenin "İşlerim" sekmeleri gizli)
+  ['tab-dashboard', 'tab-orderform'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle('hidden', !!t._staff); });
   if (currentTech.mill) {
     try { document.getElementById('mill-group-cb').checked = millGroupByDisk = localStorage.getItem('mill_group') === '1'; } catch (e) {}
     startMillData();
@@ -4239,6 +4297,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.12.0", "d": "14.12.2026", "t": "Kazıma paneline personel şifresiyle giriş", "items": ["Kazıma (ve Makyaj) linki laboratuvar personel şifresiyle de açılır: kullanıcı adı \"personel\", şifre Gelen İşler Paneli'nin personel şifresi", "Personel girişinde yalnız Kazıma ekranı görünür; yapılan işlemler \"Personel\" adıyla kaydedilir", "\"Beni hatırla\" ile cihazda açık kalır; giriş ekranında kısa açıklama", "Kazımacı teknisyenlerin kendi kullanıcı adıyla girişi aynen devam eder; normal Teknisyen Paneli personel şifresini kabul etmez"]},
   {"v": "2.11.3", "d": "14.12.2026", "t": "Yazdırmadan geri dönüş", "items": ["Yazdırma sayfalarının üstünde \"✕ Kapat\" ve \"🖨 Yazdır\" çubuğu: yazdırmaktan vazgeçince tek dokunuşla uygulamaya dönülür (çubuk kâğıda basılmaz); sayfa telefonda ekrana sığacak şekilde küçültülür"]},
   {"v": "2.11.2", "d": "14.12.2026", "t": "Otomatik güncelleme", "items": ["Otomatik güncelleme: uygulama açılınca / öne gelince sitedeki yeni sürümü kendiliğinden yükler (telefonda ana ekrana eklenen uygulama artık eski sürümde kalmaz). Açık bir form varsa veri kaybolmasın diye beklemeye alır ve \"🔄 Yeni sürüm — yenile\" düğmesi gösterir."]},
   {"v": "2.11.1", "d": "14.12.2026", "t": "Şifre cihazda hazır bekler", "items": ["Şifre bu cihazda bir kez girilir: \"Beni hatırla\" açıkken kullanıcı adı + şifre cihazda ŞİFRELENMİŞ saklanır (anahtar dışarı alınamaz); iPhone Safari, Android, QR okutunca açılan tarayıcı dahil her yerde çalışır", "Sonraki açılışta alanlar dolu gelir ve giriş kendiliğinden yapılır; \"Çıkış Yap\" sonrası alanlar dolu bekler, tek dokunuşla \"Giriş Yap\"", "Giriş ekranında \"🗑 Bu cihazdaki kayıtlı şifreyi sil\"; \"Beni hatırla\" kapatılırsa kayıtlı şifre silinir"]},
