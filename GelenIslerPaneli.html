@@ -2332,6 +2332,8 @@ function _designSubStateHtml(j) {
 // sırasına koyar: durum "Üretimde", kazıma adımı "sırada" (kazıma personeline
 // anlık bildirim gider). Bekleyen tasarım varsa aynı anda onaylanır.
 function _designFileCount(j) { const d = j && j.designFiles; return Array.isArray(d) ? d.filter(Boolean).length : (d && typeof d === 'object' ? Object.values(d).filter(Boolean).length : 0); }
+// Tasarım kontrol bekliyor mu? Tasarımcı işi kendisi kazımaya gönderdiyse (Üretimde ve sonrası) beklemez
+function _dsAwaiting(j) { return !!j && j.designStatus === 'submitted' && (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda'); }
 function canSendToMill(j) {
   if (!j || j._pending || j.deleted) return false;
   if (j.status && j.status !== 'Bekliyor' && j.status !== 'Tasarımda') return false;
@@ -2450,7 +2452,7 @@ function renderProcessingList() {
   TRACK_STATUSES.forEach(st => counts[st] = 0);
   allActive.forEach(j => {
     if (!j.techId) counts.unassigned++;
-    if (j.designStatus === 'submitted') counts.designSubmitted++;
+    if (_dsAwaiting(j)) counts.designSubmitted++;
     if (j.techDeclinedAt) counts.techDeclined++;
     if (canSendToMill(j)) counts.millReady++;
     if (j.dateout && j.dateout < todayStr) counts.overdue++;
@@ -2462,7 +2464,7 @@ function renderProcessingList() {
     if (trackFilter === 'unassigned') return !j.techId;
     if (trackFilter === 'overdue') return j.dateout && j.dateout < todayStr;
     if (trackFilter === 'today') return j.dateout === todayStr;
-    if (trackFilter === 'designSubmitted') return j.designStatus === 'submitted';
+    if (trackFilter === 'designSubmitted') return _dsAwaiting(j);
     if (trackFilter === 'techDeclined') return !!j.techDeclinedAt;
     if (trackFilter === 'millReady') return canSendToMill(j);
     return j.status === trackFilter;
@@ -4632,6 +4634,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.21.5", "d": "16.12.2026", "t": "Tasarımcı kazımaya gönderebiliyor", "items": ["Tasarımcı teknisyen işi kendisi kazımaya gönderdiyse \"Tasarım geldi — kontrol bekliyor\" sayacında ve filtresinde görünmez"]},
   {"v": "2.21.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
   {"v": "2.21.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
   {"v": "2.21.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},

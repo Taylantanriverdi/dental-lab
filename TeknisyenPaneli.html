@@ -507,6 +507,9 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .tk-list{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 150px 176px 196px;border:1.5px solid #CFD8D5}
 .tk-list.dis{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 300px}
 .tk-list.done{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 146px}
+/* Tasarımcı görünümü (2.17.0): 📤 Yükle · ⚙️ Kazımaya · 📝 · 💬 · ⋯ */
+.tk-list.ds{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 140px 176px 326px}
+.tk-list.done.ds{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 140px 176px 196px}
 .tk-head,.tk-row{display:grid;grid-template-columns:var(--tkc);column-gap:12px;align-items:center}
 .tk-head{padding:8px 14px 8px 17px;background:#E7ECEA;border-bottom:1.5px solid #CFD8D5;font-size:11.5px;font-weight:800;color:#56686B;text-transform:uppercase;letter-spacing:.04em}
 .tk-head .c{text-align:center}
@@ -536,6 +539,9 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .tk-acts{grid-template-columns:150px 44px 44px 40px;justify-content:end}
 .tk-acts.ic{grid-template-columns:46px 44px 44px 40px}
 .tk-list.done .tk-acts.ic{grid-template-columns:44px 44px 40px}
+.tk-acts.ds{grid-template-columns:46px 124px 44px 44px 40px}
+.tk-list.done .tk-acts.ds{grid-template-columns:44px 44px 44px 40px}
+.tk-acts .tk-send{font-weight:800}
 .tk-files .btn,.tk-acts .btn{font-size:13px;padding:0 6px;height:38px;min-height:38px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;box-sizing:border-box}
 .tk-files .btn:disabled,.tk-acts .btn:disabled{background:#F1F3F2!important;color:#A7B3B1!important;border:1.5px solid #E1E6E4!important;box-shadow:none!important;cursor:not-allowed;opacity:1;filter:none!important}
 .tk-acc{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
@@ -566,6 +572,8 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
   .tk-list.dis{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 120px 160px 284px}
   .tk-files{grid-template-columns:48px 48px 52px}
   .tk-acts{grid-template-columns:140px 42px 42px 38px}
+  .tk-list.ds{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 124px 160px 306px}
+  .tk-acts.ds{grid-template-columns:44px 112px 42px 42px 38px}
 }
 @media(max-width:860px){
   .tk-head{display:none}
@@ -1791,6 +1799,9 @@ function enterSession(t) {
   techType = t.type === 'dis' ? 'dis' : 'ic'; // tip tanımlı değilse varsayılan: İç Teknisyen
   // Dış teknisyen Makyaj ekranını kullanmaz (Makyajcı rolü işaretli olsa bile)
   if (techType === 'dis') currentTech.finish = false;
+  // İç teknisyende Tasarımcı rolü: İşlerim yalnız tasarım işini gösterir (tasarla → kazımaya gönder)
+  currentTech.designer = techType === 'ic' && _tkHasDesignerRole(t);
+  _tkApplyDesignerLabels();
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
   document.getElementById('app-screen').classList.remove('hidden');
@@ -2238,15 +2249,67 @@ function displayDoctorName(name) {
 function isDisDoneJob(j) {
   return j.designStatus === 'approved' || !(j.status === 'Bekliyor' || j.status === 'Tasarımda' || !j.status);
 }
+// ── Tasarımcı görünümü (2.17.0) ──
+// Tasarımcı teknisyenin işi: tasarlamak ve tasarımı kazımaya göndermek. Kazıma,
+// makyaj ve son kontrol onun takibinde değildir; iş kazımaya gidince listesinden
+// çıkar, "Kazımaya gönderilenler"de görünür. Rol, Yönetim'deki teknisyen
+// rollerinden okunur (roller yoksa eski uzmanlık alanından; Genel = hepsi).
+function _tkHasDesignerRole(t) {
+  if (!t) return false;
+  if (Array.isArray(t.roles) && t.roles.length) return t.roles.includes('Tasarımcı');
+  const spec = String(t.spec || '').trim();
+  if (!spec || spec === 'Genel' || /Tasarım/i.test(spec)) return true;
+  return !/Üret|Makyaj|Kazım/i.test(spec);
+}
+function tkDesigner() { return techType === 'ic' && !!(currentTech && currentTech.designer); }
+function _tkDesignOpen(j) { return !j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda' || (j.designStatus === 'revision' && j.status !== 'Tamamlandı'); }
+function _tkReadyMill(j) { return _tkArr(j.designFiles).length > 0 && j.designStatus !== 'revision' && (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda'); }
+function _tkApplyDesignerLabels() {
+  const d = tkDesigner();
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  set('jobs-subtab-active', d ? '🎨 Tasarımdaki İşler' : '🔧 Devam Eden İşler');
+  set('jobs-subtab-done', d ? '⚙️ Kazımaya Gönderilenler' : '✅ Tamamlananlar');
+  const lbl = document.querySelector('#stb-done .stat-label'); if (lbl) lbl.textContent = d ? 'Bu ay kazımaya giden' : 'Bu ay tamamlanan';
+  const sb = document.getElementById('stb-done'); if (sb) sb.title = d ? 'Bu ay kazımaya gönderdiklerinizi aç' : 'Bu ayın tamamlananlarını aç';
+}
+async function tkSendToMill(jid, skipConfirm) {
+  jid = Number(jid);
+  if (!tkDesigner()) return;
+  const j = allJobs.find(x => Number(x.id) === jid); if (!j) { toast('İş bulunamadı', 'error'); return; }
+  if (!_tkArr(j.designFiles).length) { toast('Önce tasarımı yükleyin', 'error'); return; }
+  if (j.designStatus === 'revision') { toast('Revizyon istendi — önce düzeltilmiş tasarımı yükleyin', 'error'); return; }
+  if (!_tkReadyMill(j)) { toast('Bu iş zaten kazıma sırasında ya da sonraki aşamada', 'info'); return; }
+  if (!skipConfirm && !confirm(`${j.patient || 'Bu iş'} (#${jid}) kazımaya gönderilsin mi?\n\nİş Kazıma sırasına girer, listenizden çıkar ve "Kazımaya Gönderilenler"de görünür.`)) return;
+  const now = new Date().toISOString();
+  try {
+    await rtdb.ref(`${dbRoot}/jobs/${jid}`).update({ status: 'Üretimde', statusUpdatedAt: now, statusUpdatedBy: String((currentTech && currentTech.name) || 'Tasarımcı').slice(0, 80) });
+    toast('⚙️ Kazımaya gönderildi — iş Kazıma sırasında', 'success');
+  } catch (e) { toast('Gönderilemedi: ' + e.message, 'error'); }
+}
+// Yanlışlıkla gönderildiyse: kazıma henüz başlamadıysa iş tasarıma geri alınır
+function _tkCanUndoMill(j) { return j.status === 'Üretimde' && (!j.mill || !j.mill.state || j.mill.state === 'queue'); }
+async function tkUndoMill(jid) {
+  jid = Number(jid);
+  const j = allJobs.find(x => Number(x.id) === jid); if (!j || !tkDesigner()) return;
+  if (!_tkCanUndoMill(j)) { toast('Kazıma başladı — geri almak için laboratuvarla konuşun', 'error'); return; }
+  if (!confirm(`${j.patient || 'Bu iş'} (#${jid}) kazıma sırasından çıkarılıp tasarıma geri alınsın mı?`)) return;
+  try {
+    await rtdb.ref(`${dbRoot}/jobs/${jid}`).update({ status: 'Tasarımda', statusUpdatedAt: new Date().toISOString(), statusUpdatedBy: String((currentTech && currentTech.name) || 'Tasarımcı').slice(0, 80) });
+    toast('↩ İş tasarıma geri alındı', 'success');
+  } catch (e) { toast('Geri alınamadı: ' + e.message, 'error'); }
+}
 function isActiveTechJob(j) {
+  if (tkDesigner()) return _tkDesignOpen(j);
   return techType === 'dis' ? !isDisDoneJob(j) : j.status !== 'Tamamlandı';
 }
 function isDoneTechJob(j) {
+  if (tkDesigner()) return !_tkDesignOpen(j);
   return techType === 'dis' ? isDisDoneJob(j) : j.status === 'Tamamlandı';
 }
 // Tamamlanan sekmesindeki tarih: dış teknisyende tasarım onay/gönderim
 // tarihi, iç teknisyende tamamlanma tarihi.
 function techDoneDate(j) {
+  if (tkDesigner()) return (j.designStatus === 'approved' && j.designApprovedAt) || j.designSubmittedAt || j.statusUpdatedAt || j.completedAt || '';
   return techType === 'dis' ? (j.designApprovedAt || j.designSubmittedAt || '') : (j.completedAt || '');
 }
 function techDoneDateKey(j) {
@@ -2329,6 +2392,7 @@ const TK_QUICK = {
   late: { label: '⏰ Geciken', fn: j => millUrgency(j).cls === 'late' },
   soon: { label: '📅 Bugün · yarın', fn: j => ['today', 'soon'].includes(millUrgency(j).cls) },
   nodesign: { label: '📤 Tasarımı yüklenmemiş', fn: j => _tkNoDesign(j) },
+  ready: { label: '⚙️ Kazımaya hazır', fn: j => tkDesigner() && _tkReadyMill(j) },
   msg: { label: '💬 Yeni mesaj', fn: j => _tkUnread.has(Number(j.id)) }
 };
 function setTechQuick(k) {
@@ -2377,7 +2441,7 @@ function tkCopyInfo(id) {
 function _tkDue(j, done) {
   if (done) {
     const dd = techDoneDate(j);
-    return `<div class="tk-due ok"><b>${dd ? escHtml(new Date(dd).toLocaleDateString('tr-TR')) : '—'}</b><small>${techType === 'dis' ? 'onaylandı' : 'tamamlandı'}</small></div>`;
+    return `<div class="tk-due ok"><b>${dd ? escHtml(new Date(dd).toLocaleDateString('tr-TR')) : '—'}</b><small>${tkDesigner() ? 'tasarım gönderildi' : techType === 'dis' ? 'onaylandı' : 'tamamlandı'}</small></div>`;
   }
   const k = j.dateout ? String(j.dateout).slice(0, 10) : '';
   if (!k) return '<div class="tk-due"><b>—</b><small>tarih yok</small></div>';
@@ -2391,6 +2455,14 @@ function _tkStatusCell(j, done) {
   const ds = j.designStatus === 'revision' ? '<small class="tk-ds bad">🔁 Revizyon istendi</small>'
     : j.designStatus === 'submitted' ? '<small class="tk-ds wait">⏳ Tasarım kontrolde</small>'
     : (j.designStatus === 'approved' && !done) ? '<small class="tk-ds ok">✅ Tasarım onaylı</small>' : '';
+  if (tkDesigner()) {
+    if (done) return '<span class="tk-chip ok">⚙️ Kazımaya gitti</span>';
+    const hasD = _tkArr(j.designFiles).length > 0;
+    if (j.designStatus === 'revision') return `<span class="tk-chip bad">🔁 Revizyon</span>${j.status === 'Üretimde' ? '<small class="tk-ds wait">Kazıma sırasında bekliyor</small>' : ''}`;
+    if (hasD) return '<span class="tk-chip ok">✅ Tasarım hazır</span><small class="tk-ds wait">Kazımaya gönderin</small>';
+    if (!j.status || j.status === 'Bekliyor') return '<span class="tk-chip new">🆕 Yeni iş</span>';
+    return '<span class="tk-chip on">🎨 Tasarımda</span>';
+  }
   if (done) return `<span class="tk-chip ok">✅ ${techType === 'dis' ? 'Onaylandı' : 'Tamamlandı'}</span>`;
   if (techType === 'ic') {
     const opts = [['Tasarımda', '🎨 Tasarımda'], ['Üretimde', '🔧 Üretimde'], ['Makyajda', '💄 Makyajda'], ['Tamamlama Onayı', '✅ Bitti → Son kontrol']];
@@ -2418,7 +2490,19 @@ function _tkFileBtns(j, open) {
 function _tkActBtns(j, done) {
   const jid = Number(j.id);
   let prim = '';
-  if (!done) {
+  if (tkDesigner()) {
+    const rev = j.designStatus === 'revision';
+    if (!done) {
+      const ready = _tkReadyMill(j);
+      const why = rev ? 'Önce düzeltilmiş tasarımı yükleyin' : !_tkArr(j.designFiles).length ? 'Önce tasarımı yükleyin' : 'İş zaten kazıma sırasında';
+      prim = `<button type="button" class="btn ${rev ? 'btn-danger' : 'btn-outline'}" onclick="tkPickDesign(${jid})" title="${rev ? 'Revize tasarım yükle' : 'Tasarım yükle'}" aria-label="Tasarım yükle">📤</button>`
+        + (ready ? `<button type="button" class="btn btn-success tk-send" onclick="tkSendToMill(${jid})" title="Tasarım hazır: işi Kazıma sırasına gönder">⚙️ Kazımaya</button>`
+                 : `<button type="button" class="btn btn-outline tk-send" disabled title="${why}">⚙️ Kazımaya</button>`);
+    } else {
+      prim = _tkCanUndoMill(j) ? `<button type="button" class="btn btn-outline" onclick="tkUndoMill(${jid})" title="Kazıma başlamadı: tasarıma geri al" aria-label="Tasarıma geri al">↩</button>`
+        : '<button type="button" class="btn btn-outline" disabled title="Kazıma başladı ya da iş sonraki aşamada" aria-label="Geri alınamaz">↩</button>';
+    }
+  } else if (!done) {
     if (techType === 'ic') prim = `<button type="button" class="btn ${j.designStatus === 'revision' ? 'btn-danger' : 'btn-outline'}" onclick="tkPickDesign(${jid})" title="${j.designStatus === 'revision' ? 'Revize tasarım yükle' : 'Tasarım yükle'}" aria-label="Tasarım yükle">📤</button>`;
     else if (_tkDeclined(j)) prim = `<button type="button" class="btn btn-outline tk-prim" onclick="acceptJob(${jid})">✅ Yine de kabul et</button>`;
     else if (!j.acceptedByTech) prim = `<div class="tk-acc"><button type="button" class="btn btn-success tk-prim" onclick="acceptJob(${jid})">✅ Kabul Et</button><button type="button" class="btn btn-outline tk-no" onclick="declineJob(${jid})" title="Reddet" aria-label="Reddet">⛔</button></div>`;
@@ -2432,7 +2516,7 @@ function _tkActBtns(j, done) {
     + `<button type="button" class="btn btn-outline tk-more-btn" onclick="tkToggleMore(${jid})" title="Ayrıntılar" aria-label="Ayrıntılar" aria-expanded="${_tkOpen.has(jid)}">⋯</button>`;
 }
 function _tkHeadHtml(done) {
-  return `<div class="tk-head" aria-hidden="true"><span>Hasta</span><span>İş · Hekim</span><span>${done ? (techType === 'dis' ? 'Onay' : 'Bitiş') : 'Teslim'}</span><span>Durum</span><span class="c">Dosyalar</span><span class="c">İşlemler</span></div>`;
+  return `<div class="tk-head" aria-hidden="true"><span>Hasta</span><span>İş · Hekim</span><span>${done ? (tkDesigner() ? 'Gönderim' : techType === 'dis' ? 'Onay' : 'Bitiş') : 'Teslim'}</span><span>Durum</span><span class="c">Dosyalar</span><span class="c">İşlemler</span></div>`;
 }
 // ─── 📝 Not düğmesi (2.16.2) ───
 // Notlar satırın altına yazılmaz; İşlemler'deki düğmede durur. Not varsa düğme renkli
@@ -2505,7 +2589,7 @@ function techRowHtml(j, done) {
     <div class="tk-c">${_tkDue(j, done)}</div>
     <div class="tk-c tk-st">${_tkStatusCell(j, done)}</div>
     <div class="tk-c tk-files">${_tkFileBtns(j, open)}</div>
-    <div class="tk-c tk-acts ${techType === 'ic' || done ? 'ic' : ''}">${_tkActBtns(j, done)}</div>
+    <div class="tk-c tk-acts ${tkDesigner() ? 'ds' : (techType === 'ic' || done ? 'ic' : '')}">${_tkActBtns(j, done)}</div>
     ${more}
     ${canUp ? `<input type="file" id="design-upload-${jid}" multiple style="display:none" onchange="onDesignFilesPicked(${jid}, this.files); this.value=''">` : ''}
   </div>`;
@@ -2541,10 +2625,10 @@ function renderJobsByStage() {
     if (!active.length) {
       el.innerHTML = (q || techQuick !== 'all')
         ? `<div class="empty-state"><div class="icon">🔍</div><h4>Bu seçimde iş yok</h4><p style="font-size:12px">${techQuick !== 'all' ? `<button type="button" class="btn btn-outline btn-sm" onclick="setTechQuick('all')">Tüm işleri göster</button>` : 'Arama kriterinize uyan bir kayıt yok.'}</p></div>`
-        : `<div class="empty-state"><div class="icon">🎉</div><h4>Devam eden işiniz yok</h4><p style="font-size:12px">Tüm işler tamamlandı!</p></div>`;
+        : `<div class="empty-state"><div class="icon">🎉</div><h4>${tkDesigner() ? 'Tasarım bekleyen işiniz yok' : 'Devam eden işiniz yok'}</h4><p style="font-size:12px">${tkDesigner() ? 'Bütün tasarımlar kazımaya gitti.' : 'Tüm işler tamamlandı!'}</p></div>`;
       return;
     }
-    el.innerHTML = `<div class="jl tk-list ${techType === 'dis' ? 'dis' : ''}"><div class="jl-h"><span class="jl-hn">${active.length} iş · ${techType === 'ic' ? 'yeni gelenler ve revizyonlar üstte, sonra teslim tarihine göre' : 'kabul bekleyenler ve revizyonlar üstte, sonra teslim tarihine göre'}</span></div>${_tkHeadHtml(false)}${active.map(j => techRowHtml(j, false)).join('')}</div>`;
+    el.innerHTML = `<div class="jl tk-list ${techType === 'dis' ? 'dis' : ''}${tkDesigner() ? ' ds' : ''}"><div class="jl-h"><span class="jl-hn">${active.length} iş · ${tkDesigner() ? 'tasarımı bitince ⚙️ Kazımaya ile gönderin; yeni gelenler ve revizyonlar üstte' : techType === 'ic' ? 'yeni gelenler ve revizyonlar üstte, sonra teslim tarihine göre' : 'kabul bekleyenler ve revizyonlar üstte, sonra teslim tarihine göre'}</span></div>${_tkHeadHtml(false)}${active.map(j => techRowHtml(j, false)).join('')}</div>`;
   });
 }
 function renderCompletedJobs() {
@@ -2567,7 +2651,7 @@ function renderCompletedJobs() {
         : `<div class="empty-state"><div class="icon">✅</div><h4>Tamamlanan iş yok</h4><p style="font-size:12px">Henüz tamamladığınız bir iş yok.</p></div>`;
       return;
     }
-    el.innerHTML = `<div class="jl tk-list done"><div class="jl-h"><span class="jl-hn">${done.length} iş · en son ${techType === 'dis' ? 'onaylanan' : 'tamamlanan'} üstte</span></div>${_tkHeadHtml(true)}${done.map(j => techRowHtml(j, true)).join('')}</div>`;
+    el.innerHTML = `<div class="jl tk-list done${tkDesigner() ? ' ds' : ''}"><div class="jl-h"><span class="jl-hn">${done.length} iş · en son ${tkDesigner() ? 'kazımaya giden' : techType === 'dis' ? 'onaylanan' : 'tamamlanan'} üstte${tkDesigner() ? ' · kazıma başlamadıysa ↩ ile geri alabilirsiniz' : ''}</span></div>${_tkHeadHtml(true)}${done.map(j => techRowHtml(j, true)).join('')}</div>`;
   });
 }
 // Tasarım dosyasını satırın üstüne sürükle-bırak ile yükleme (bilgisayarda)
@@ -4682,8 +4766,19 @@ async function onDesignFilesPicked(jobId, fileListObj) {
       designStatus: 'submitted',
       designSubmittedAt: nowIso
     };
+    const designer = tkDesigner();
+    if (designer && (!j.status || j.status === 'Bekliyor')) { updates.status = 'Tasarımda'; updates.statusUpdatedAt = nowIso; }
     await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(updates);
-    toast('✅ Tasarım laboratuvara gönderildi — kontrol bekleniyor', 'success');
+    if (designer) {
+      if (j.status === 'Üretimde') toast('✅ Düzeltilmiş tasarım yüklendi — iş zaten kazıma sırasında, kazımacı yeni dosyayı görür', 'success');
+      else {
+        toast('✅ Tasarım yüklendi', 'success');
+        if (confirm(`Tasarım yüklendi.\n\n${j.patient || 'Bu iş'} (#${jobId}) şimdi kazımaya gönderilsin mi?\n(İsterseniz sonra satırdaki ⚙️ Kazımaya düğmesiyle de gönderebilirsiniz.)`)) {
+          Object.assign(j, updates);
+          await tkSendToMill(jobId, true);
+        }
+      }
+    } else toast('✅ Tasarım laboratuvara gönderildi — kontrol bekleniyor', 'success');
   } catch (err) {
     console.error(err);
     toast('❌ Kaydedilemedi: ' + err.message, 'error');
@@ -5195,6 +5290,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.17.0", "d": "16.12.2026", "t": "Tasarımcı: tasarla → kazımaya gönder", "items": ["Tasarımcı rolündeki iç teknisyenin İşlerim listesi yalnız tasarım bekleyen işleri gösterir; kazıma, makyaj ve son kontrol aşamalarını takip etmez", "Tasarımı yükleyince \"şimdi kazımaya gönderilsin mi?\" diye sorulur; sonra da satırdaki ⚙️ Kazımaya düğmesiyle gönderilebilir. Gönderilen iş Kazıma sırasına girer ve listeden çıkar", "Yanlışlıkla gönderilen iş, kazıma başlamadıysa \"Kazımaya Gönderilenler\" sekmesindeki ↩ ile tasarıma geri alınır", "Durum seçimi (Üretimde / Makyajda / Son kontrol) tasarımcı ekranından kalktı; yerine Yeni iş / Tasarımda / Tasarım hazır / Revizyon etiketi var", "Yeni hızlı filtre: ⚙️ Kazımaya hazır. Sayaçlar ve \"Bu ay kazımaya giden\" buna göre sayar", "Kazımacı ya da Makyajcı rolü de olan teknisyen kendi Kazıma / Makyaj sekmelerini eskisi gibi kullanır; tasarımcı rolü olmayan iç teknisyende değişiklik yok"]},
   {"v": "2.16.2", "d": "16.12.2026", "t": "Notlar düğmede", "items": ["Notlar artık satırın altına yazılmıyor, liste düzenli kalıyor; İşlemler sütununda 📝 Not düğmesi var", "Not varsa düğme renkli (revizyon, son kontrol reddi ya da sorun notunda kırmızı), not yoksa gri ve pasif; birden çok not varsa üstünde sayısı yazar", "Fareyle üzerine gelince notun önizlemesi çıkar, tıklayınca notların tamamı açılır", "Aynı düğme Kazıma ve Makyaj listelerinde de var"]},
   {"v": "2.16.1", "d": "16.12.2026", "t": "Sipariş formunda iş QR'ı", "items": ["Sipariş Formu'nda \"Onaya Gönder\"e basıldığı an formun sağ üst köşesinde işin QR kodu ve iş numarası çıkar; Yazdır'da QR forma basılır", "QR, Gelen İşler Paneli'nde işi açar. İş laboratuvarca onaylanıp yeni numara alsa da aynı QR çalışır (Gelen İşler ve Kazıma/Makyaj QR okutması eski numarayı tanır)", "\"Yeni Form\" / \"Temizle\" QR'ı kaldırır; gönderim başarısız olursa QR geri çekilir"]},
   {"v": "2.16.0", "d": "16.12.2026", "t": "Sınırları belli İşlerim listesi", "items": ["İşlerim listesi başlıklı sütunlara ayrıldı: Hasta · İş/Hekim · Teslim · Durum · Dosyalar · İşlemler; her bilgi kendi sütununda, yazılar iç içe geçmez", "Satırlar arasında belirgin çizgi ve sırayla açık/beyaz zemin; geciken / bugün / yarın teslim işler soldaki renkli çizgiden tanınır", "Teslim sütunu tarihi ve altında \"2 gün gecikti / bugün / yarın / 5 gün var\" yazar", "Durum tek yerde: iç teknisyende yalnız açılır menü (ayrı rozet kaldırıldı), dış teknisyende tek etiket", "Uzun hekim/diş/renk yazısı tek satırda kısalır, üzerine gelince tamamı görünür; not ve revizyon açıklaması satırın altında ayrı kutuda tek satır, tamamı ⋯ içinde", "Telefonda satır düzenli bir kart olarak alt alta dizilir"]},

@@ -5464,7 +5464,8 @@ function fmtIsoDay(iso) {
 
 // Tasarım kontrolü bekleyen işler (teknisyen tasarımı yükledi, lab henüz bakmadı)
 function isDesignSubmitted(j) {
-  return !!j && !j.deleted && j.designStatus === 'submitted' && j.status !== 'Tamamlandı';
+  // Tasarımcı işi kendisi kazımaya gönderdiyse (durum Üretimde ve sonrası) kontrol bekleyen sayılmaz
+  return !!j && !j.deleted && j.designStatus === 'submitted' && (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda');
 }
 function designReviewJobs() {
   return jobArr().filter(isDesignSubmitted).sort((a,b) => String(a.designSubmittedAt||'').localeCompare(String(b.designSubmittedAt||'')));
@@ -15310,6 +15311,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.25.1", "d": "16.12.2026", "t": "Tasarımcı kazımaya gönderebiliyor", "items": ["Tasarımcı teknisyen tasarımı yükleyip işi kendisi kazımaya gönderebiliyor; böyle işler \"Tasarım kontrol bekliyor\" listesinde görünmez", "Laboratuvar gerekirse yine Revizyon İste ile tasarımı geri gönderebilir"]},
   {"v": "2.25.0", "d": "16.12.2026", "t": "İş Düzenle: tasarım dosyası da eklenebiliyor", "items": ["İş Düzenle penceresinde iki ayrı kutu var: 📦 Tarama dosyaları ve 🎨 Tasarım dosyaları; her birinin kendi yükleme alanı var", "Bir kutuya bırakılan dosya yalnız o kutunun listesine eklenir: taramalar tarama, tasarımlar tasarım olarak kaydedilir, birbirine karışmaz (depoda da ayrı klasörlerde)", "Buradan eklenen tasarımlar teknisyenin yüklediği tasarımlarla aynı yere yazılır: Dosyalar düğmeleri, 3D görüntüleyici ve Kazıma paneli bunları tasarım olarak görür", "Tasarım listesinden yanlış dosya ✕ ile kaldırılabilir; pencere açıkken teknisyen yeni tasarım yüklerse kaydedince o dosya kaybolmaz", "Tamamlanmış işte dosya ekleyip çıkarmak da düzeltme olarak sayılır ve onay özetinde görünür"]},
   {"v": "2.24.0", "d": "16.12.2026", "t": "Devam Eden İşler, Tamamlanan İşler düzeninde", "items": ["Devam Eden İşler satırları Tamamlanan İşler gibi tek satır ve sade: her satırda aynı yerde aynı düğmeler", "Durum sütunu dört sabit yuva: durum menüsü · şu anki aşama · ✅ tasarımı onayla · ↩ revizyon iste. Tasarım gelmediyse ✅ ve ↩ gri/pasif görünür", "Aşama kutusu renkli tek satır: Tasarlanıyor, Kabul bekleniyor, Tasarım geldi · kontrol edin, Makinede · makine saat, Makyajda · kim; sorunlar kırmızı, dikkat isteyenler sarı. Uzun yazının tamamı üzerine gelince görünür", "Teknisyen tek etiket: reddettiyse kırmızı etiket, tıklayınca başka teknisyene atama açılır; atanmamışsa 👤 Ata", "Mail, implant notu ve hekimden hazır tasarım küçük simgeler oldu (üzerine gelince açıklama), diş rengi küçük renk etiketi", "Tamamlama Onayı kutusuna tıklayınca Onay Bekleyen sayfası açılır"]},
   {"v": "2.23.0", "d": "16.12.2026", "t": "Sipariş Formu geçmiş tablosu ekrana sığıyor", "items": ["Geçmiş Sipariş Formları tablosu artık dar form sütununa sıkışmıyor, sayfanın tam genişliğini kullanıyor; son sütun ve düğmeler kesilmiyor", "Satırdaki 🖨️ Yazdır ve 🗑️ Sil düğmeleri aynı boyda, sağa hizalı; Sil artık dolu kırmızı değil, kırmızı çerçeveli", "Tarih tek satırda duruyor"]},
