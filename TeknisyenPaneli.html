@@ -444,6 +444,7 @@ select.of-input{cursor:pointer;font-size:13px}
 .mill-due{font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:20px;background:#EEF1EF;color:#3d4f52;white-space:nowrap}
 .mill-due.late{background:#B83A32;color:#fff}.mill-due.today{background:#C8963E;color:#fff}.mill-due.soon{background:#E1EFEC;color:#0E6B6B}
 .mill-id{font-size:11.5px;color:var(--text-soft);font-weight:600}
+.mill-units{display:inline-block;font-size:12.5px;font-weight:800;padding:1px 9px;border-radius:20px;background:#172A2E;color:#fff;white-space:nowrap;margin-left:6px;vertical-align:1px}
 .mill-issue{font-size:12.5px;background:#FBF3E4;border:1px solid #E8CFA0;border-radius:8px;padding:6px 9px;color:#7A5717}
 .mill-selbar{position:sticky;bottom:10px;z-index:50;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;background:#172A2E;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(23,42,46,.3)}
 .mill-selbar>b{margin-right:auto;font-size:14px}
@@ -4201,6 +4202,10 @@ let millFilter = 'queue', millGroupByDisk = false, millSearch = '';
 function isMillTech() { return !!(currentTech && currentTech.mill); }
 function millStateOf(j) { const s = j && j.mill && j.mill.state; return s === 'machine' || s === 'sinter' ? 'machine' : 'queue'; }
 const _millSel = new Set();   // listede işaretlenen işler (toplu işlem)
+// Kaç üye kazınacak: diş listesindeki diş sayısı ile Adet'in büyüğü (ikisi de yoksa 1)
+function millUnits(j) { const t = Array.isArray(j.teeth) && j.teeth.length ? j.teeth : (j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth : []); const n = t.filter(x => Number(x) > 0).length; const q = Number(j.qty) > 0 ? Math.floor(Number(j.qty)) : 0; return Math.max(n, q, 1); }
+function millUnitsSum(list) { return (list || []).reduce((a, j) => a + millUnits(j), 0); }
+function millUnitsHtml(j) { const n = millUnits(j); return `<span class="mill-units" title="Kazınacak üye sayısı">${n} üye</span>`; }
 function _jobTeeth(j) { const t = Array.isArray(j.teeth) && j.teeth.length ? j.teeth : (j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth : []); return t.join(', '); }
 function findAnyJob(id) {
   id = Number(id);
@@ -4318,7 +4323,7 @@ function renderMill() {
     el.innerHTML = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b, 'tr')).map(k => {
       const g = groups[k], ids = g.map(j => j.id), q = g.filter(j => millStateOf(j) === 'queue').map(j => j.id);
       return `<section class="jl">
-        <div class="jl-h">${_millSelAllBox(ids, `<b>💿 ${escHtml(k)}</b> <span class="jl-hn">${g.length} iş</span>`)}
+        <div class="jl-h">${_millSelAllBox(ids, `<b>💿 ${escHtml(k)}</b> <span class="jl-hn">${g.length} iş · ${millUnitsSum(g)} üye</span>`)}
           <div class="jl-h-a">
             <button type="button" class="btn btn-sm btn-outline" onclick="millDownloadMany(${escHtml(JSON.stringify(ids))}, ${escHtml(JSON.stringify(k))})">⬇ Grubun tasarımları</button>
             <button type="button" class="btn btn-sm btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi makineye al</button>
@@ -4328,7 +4333,7 @@ function renderMill() {
     }).join('');
   } else {
     const ids = list.map(j => j.id);
-    el.innerHTML = `<section class="jl"><div class="jl-h">${_millSelAllBox(ids, `<span>Tümünü seç</span> <span class="jl-hn">${list.length} iş · teslim tarihine göre sıralı</span>`)}</div>${list.map(millRowHtml).join('')}</section>`;
+    el.innerHTML = `<section class="jl"><div class="jl-h">${_millSelAllBox(ids, `<span>Tümünü seç</span> <span class="jl-hn">${list.length} iş · <b>${millUnitsSum(list)} üye</b> · teslim tarihine göre sıralı</span>`)}</div>${list.map(millRowHtml).join('')}</section>`;
   }
   renderMillSelBar();
 }
@@ -4345,7 +4350,7 @@ function renderMillSelBar() {
   const sel = millJobs.filter(j => _millSel.has(j.id));
   if (!sel.length || millFilter === 'done') { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
   const q = sel.filter(j => millStateOf(j) === 'queue').map(j => j.id), m = sel.filter(j => millStateOf(j) === 'machine').map(j => j.id);
-  bar.innerHTML = `<b>${sel.length} iş seçili</b>
+  bar.innerHTML = `<b>${sel.length} iş · ${millUnitsSum(sel)} üye seçili</b>
     <button type="button" class="btn btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi makineye al</button>
     <button type="button" class="btn btn-success" ${m.length ? `onclick="millFinish(${escHtml(JSON.stringify(m))})"` : 'disabled'}>✅ ${m.length} iş bitti → Makyaja</button>
     <button type="button" class="btn btn-outline" onclick="millDownloadMany(${escHtml(JSON.stringify(sel.map(j => j.id)))}, 'Secilenler')">⬇ Tasarımlar</button>
@@ -4370,7 +4375,7 @@ function millRowHtml(j) {
     <input type="checkbox" class="jl-cb" ${sel ? 'checked' : ''} onchange="millToggleSel(${j.id}, this.checked)" aria-label="${escHtml(j.patient || 'İş')} seç">
     <div class="jl-main">
       <div class="jl-l1"><span class="jl-pt">${escHtml(j.patient || '—')}</span><span class="mill-id">#${j.id}</span><span class="mill-due ${u.cls}">${escHtml(u.label)}</span>${badge}</div>
-      <div class="jl-l2">${escHtml(displayDoctorName(j.drName) || '—')} · <b>${escHtml(j.type || '—')}</b>${j.qty > 1 ? ' × ' + Number(j.qty) : ''}${teeth ? ' · 🦷 ' + escHtml(teeth) : ''} · 💿 ${escHtml(millDiskKey(j))}${j.techName ? ' · tasarım: ' + escHtml(j.techName) : ''}</div>
+      <div class="jl-l2">${escHtml(displayDoctorName(j.drName) || '—')} · <b>${escHtml(j.type || '—')}</b>${millUnitsHtml(j)}${teeth ? ' · 🦷 ' + escHtml(teeth) : ''} · 💿 ${escHtml(millDiskKey(j))}${j.techName ? ' · tasarım: ' + escHtml(j.techName) : ''}</div>
       ${subs.join('')}
     </div>
     <div class="jl-act">
@@ -4418,9 +4423,10 @@ function millStartDialog(ids) {
   if (!_millDlgIds.length) return;
   const noFile = _millDlgIds.filter(id => !_millArr((findAnyJob(id) || {}).designFiles).length);
   const dl = (id, f) => `<datalist id="${id}">${_millRecent(f).map(v => `<option value="${escHtml(v)}">`).join('')}</datalist>`;
-  const names = _millDlgIds.map(id => { const j = findAnyJob(id); return `${escHtml(j.patient || '—')} <span class="mill-id">#${id}</span>`; }).join(', ');
+  const names = _millDlgIds.map(id => { const j = findAnyJob(id); return `${escHtml(j.patient || '—')} <span class="mill-id">#${id}</span> <b>(${millUnits(j)} üye)</b>`; }).join(', ');
+  const unitSum = _millDlgIds.reduce((a, id) => a + millUnits(findAnyJob(id) || {}), 0);
   millModal(`<h3>▶ Makineye al</h3>
-    <p class="mill-dlg-sub">${_millDlgIds.length > 1 ? `<b>${_millDlgIds.length} iş</b>: ` : ''}${names}</p>
+    <p class="mill-dlg-sub">${_millDlgIds.length > 1 ? `<b>${_millDlgIds.length} iş · ${unitSum} üye</b>: ` : ''}${names}</p>
     ${noFile.length ? `<div class="mill-issue">📂 ${noFile.length} işte tasarım dosyası yok — yine de devam edebilirsiniz.</div>` : ''}
     <label class="mill-lbl">Makine<input id="mill-in-machine" class="inp" list="mill-dl-machine" maxlength="60" placeholder="örn. Imes 1" value="${escHtml(_millRecent('machine')[0] || '')}"></label>${dl('mill-dl-machine', 'machine')}
     <label class="mill-lbl">Disk / blok <small>(isteğe bağlı — lot no, renk, kalınlık)</small><input id="mill-in-disk" class="inp" list="mill-dl-disk" maxlength="60" placeholder="örn. Zr A2 98×16 · lot 2411"></label>${dl('mill-dl-disk', 'disk')}
@@ -4635,7 +4641,7 @@ function renderFinish() {
   const s = finSearch.trim().toLocaleLowerCase('tr-TR');
   if (s) list = list.filter(j => [j.patient, j.drName, displayDoctorName(j.drName), j.type, String(j.id), _jobTeeth(j), j.toothColor].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(s)));
   list.sort((a, b) => millUrgency(a).rank - millUrgency(b).rank || String(a.dateout || '9').localeCompare(String(b.dateout || '9')) || a.id - b.id);
-  el.innerHTML = list.length ? `<section class="jl"><div class="jl-h"><span>${list.length} iş</span><span class="jl-hn">teslim tarihine göre sıralı</span></div>${list.map(finCardHtml).join('')}</section>` : `<div class="mill-empty">${s ? 'Aramaya uyan iş yok.' : finFilter === 'queue' ? '🎉 Makyaj sırası boş — kazıması biten işler burada belirir.' : 'Bu adımda iş yok.'}</div>`;
+  el.innerHTML = list.length ? `<section class="jl"><div class="jl-h"><span>${list.length} iş · ${millUnitsSum(list)} üye</span><span class="jl-hn">teslim tarihine göre sıralı</span></div>${list.map(finCardHtml).join('')}</section>` : `<div class="mill-empty">${s ? 'Aramaya uyan iş yok.' : finFilter === 'queue' ? '🎉 Makyaj sırası boş — kazıması biten işler burada belirir.' : 'Bu adımda iş yok.'}</div>`;
 }
 function finCardHtml(j) {
   const st = finStateOf(j), u = millUrgency(j), f = j.finish || {}, m = j.mill || {};
@@ -4650,7 +4656,7 @@ function finCardHtml(j) {
   return `<div class="jl-row nocb ${u.cls}" id="fin-job-${j.id}">
     <div class="jl-main">
       <div class="jl-l1"><span class="jl-pt">${escHtml(j.patient || '—')}</span><span class="mill-id">#${j.id}</span><span class="mill-due ${u.cls}">${escHtml(u.label)}</span>${badge}</div>
-      <div class="jl-l2">${escHtml(displayDoctorName(j.drName) || '—')} · <b>${escHtml(j.type || '—')}</b>${j.qty > 1 ? ' × ' + Number(j.qty) : ''}${teeth ? ' · 🦷 ' + escHtml(teeth) : ''}${j.toothColor ? ' · 🎨 <b>' + escHtml(j.toothColor) + '</b>' : ''}</div>
+      <div class="jl-l2">${escHtml(displayDoctorName(j.drName) || '—')} · <b>${escHtml(j.type || '—')}</b>${millUnitsHtml(j)}${teeth ? ' · 🦷 ' + escHtml(teeth) : ''}${j.toothColor ? ' · 🎨 <b>' + escHtml(j.toothColor) + '</b>' : ''}</div>
       ${subs.join('')}
     </div>
     <div class="jl-act fin">
@@ -5469,6 +5475,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.18.2", "d": "16.12.2026", "t": "Kaç üye yapılacak", "items": ["Kazıma ve Makyaj satırlarında iş türünün yanında koyu etiketle kaç üye yapılacağı yazar (örn. 8 üye)", "Sayı diş listesinden alınır; Adet daha büyükse Adet kullanılır, ikisi de yoksa 1 üye", "Liste başlığında, disk gruplarında ve seçim çubuğunda toplam üye sayısı da görünür"]},
   {"v": "2.18.1", "d": "16.12.2026", "t": "Uyarı şeritleri kaldırıldı", "items": ["Kazıma ve Makyaj listelerinin üstündeki uyarı şeritleri (teslimi geçmiş / uzun süredir makinede / tasarım dosyası yok) kaldırıldı", "Gecikme ve teslim etiketleri ile \"Tasarım dosyası yok\" notu satırlarda görünmeye devam eder"]},
   {"v": "2.18.0", "d": "16.12.2026", "t": "İş ayrıntı ekranı ve sürükle-bırak tasarım", "items": ["İşlerim listesinde bir işin satırına tıklayınca (ya da Enter) o işin ayrıntı ekranı açılır", "Hekimden gelen tarama dosyaları ile sizin yüklediğiniz tasarım dosyaları ayrı, adı yazılı iki bölmede durur; karışmaz", "Tasarım bölmesindeki alana dosyaları sürükleyip bırakın ya da tıklayıp seçin: doğrudan tasarım olarak yüklenir", "Yükleme biter bitmez ekrandaki ⚙️ Kazımaya Gönder yeşil olur; tek tıkla iş kazımaya gider", "Ekranda notlar, teslim tarihi, durum, 3D ve sohbet de var. Satırın üstüne sürükle-bırak eskisi gibi çalışır"]},
   {"v": "2.17.1", "d": "16.12.2026", "t": "⚙️ Kazımaya Gönder tek tık", "items": ["Tasarım yüklenene kadar ⚙️ Kazımaya Gönder düğmesi gri ve tıklanamaz; tasarım yüklenince hemen yeşil olur ve kısa bir süre yanıp söner", "Düğmeye basınca iş soru sormadan Kazıma sırasına gider; yanlış gönderilen iş kazıma başlamadıysa ↩ ile tasarıma geri alınır", "Düğme tasarım yükleyen bütün iç teknisyenlerde var (tasarımcı rolü yazılmamış olsa da)", "Tasarım yüklenince artık \"kazımaya gönderilsin mi?\" penceresi açılmıyor"]},
