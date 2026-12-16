@@ -1315,15 +1315,15 @@ body{background:var(--bg)}
       <div class="form-group ef-box ef-scan">
         <div class="ef-head"><b>📦 Tarama dosyaları</b><span>hekimden gelen ağız taraması · alt/üst çene, kapanış</span></div>
         <div id="edit-files-list" class="ef-list"></div>
-        <div id="edit-dropzone" class="ef-drop" onclick="document.getElementById('edit-file-input').click()">☁️ <b>Tarama</b> eklemek için dokunun ya da buraya sürükleyin</div>
-        <input type="file" id="edit-file-input" multiple style="display:none" onchange="onEditFilesPicked(this.files)">
+        <div id="edit-dropzone" class="ef-drop" onclick="document.getElementById('edit-file-input').click()">☁️ <b>Tarama</b> eklemek için dokunun, buraya sürükleyin ya da tıklayıp Ctrl+V ile yapıştırın</div>
+        <input type="file" id="edit-file-input" data-paste="Tarama" multiple style="display:none" onchange="onEditFilesPicked(this.files)">
         <div id="edit-upload-note" style="font-size:11px;color:var(--warning);margin-top:6px;display:none">⏳ Dosya yükleme servisine bağlanılıyor…</div>
       </div>
       <div class="form-group ef-box ef-design" id="edit-design-files-group" style="display:none">
         <div class="ef-head"><b>🎨 Tasarım dosyaları</b><span>kazımaya gidecek tasarım · Kazıma panelinde yalnız bunlar görünür</span></div>
         <div id="edit-design-files-list" class="ef-list"></div>
-        <div id="edit-design-dropzone" class="ef-drop" onclick="document.getElementById('edit-design-input').click()">☁️ <b>Tasarım</b> eklemek için dokunun ya da buraya sürükleyin</div>
-        <input type="file" id="edit-design-input" multiple style="display:none" onchange="onEditDesignPicked(this.files)">
+        <div id="edit-design-dropzone" class="ef-drop" onclick="document.getElementById('edit-design-input').click()">☁️ <b>Tasarım</b> eklemek için dokunun, buraya sürükleyin ya da tıklayıp Ctrl+V ile yapıştırın</div>
+        <input type="file" id="edit-design-input" data-paste="Tasarım" multiple style="display:none" onchange="onEditDesignPicked(this.files)">
         <div class="ef-acts">
           <button type="button" class="btn btn-sm btn-outline" id="edit-design-download-btn" onclick="downloadAllJobDesignFiles(editingJobId)">📦 Tümünü İndir</button>
           <button type="button" class="btn btn-sm btn-primary" id="edit-design-3d-btn" onclick="open3DById(editingJobId)">🦷 3D görüntüle</button>
@@ -2871,10 +2871,10 @@ body{background:var(--bg)}
         <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px">📎 Tarama dosyaları <span id="of-files-count" style="font-size:12px;color:var(--text-soft);font-weight:600"></span></div>
         <label class="of-drop" id="of-drop" for="of-file-input">
           <span style="font-size:22px" aria-hidden="true">⬆️</span>
-          <b>Hekimden gelen taramaları buraya bırakın ya da seçin</b>
+          <b>Hekimden gelen taramaları buraya bırakın, seçin ya da Ctrl+V ile yapıştırın</b>
           <span>STL, PLY, OBJ, fotoğraf, PDF, ZIP… Onaya gönderildiğinde dosyalar vakaya eklenir; QR okutulunca telefonda 3D açılır.</span>
         </label>
-        <input type="file" id="of-file-input" multiple style="display:none" onchange="onOrderFilesPicked(this.files)">
+        <input type="file" id="of-file-input" data-paste="Tarama" multiple style="display:none" onchange="onOrderFilesPicked(this.files)">
         <div id="of-file-list" style="margin-top:10px"></div>
       </div>
 
@@ -15337,6 +15337,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.27.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Gezgin'de kopyalanan dosyalar (ya da ekran görüntüsü) yükleme alanlarına Ctrl+V ile yapıştırılabiliyor: İş Düzenle'deki tarama ve tasarım kutuları, Sipariş Formu taramaları", "Dosya, farenin üzerinde durduğu ya da en son tıklanan kutuya gider; tarama kutusuna yapıştırılan tarama, tasarım kutusuna yapıştırılan tasarım olarak kaydedilir", "İki kutu açıkken hiçbirine tıklanmadıysa dosya yüklenmez, hangi kutu olduğu sorulur; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
   {"v": "2.26.0", "d": "16.12.2026", "t": "İş listeleri ekrana sığıyor, çizgiler belirgin", "items": ["Devam Eden İşler tablosu yana taşmıyor: hücre boşlukları ve düğmeler biraz küçüldü, son sütundaki düğmeler kesilmiyor", "Satır ve sütun çizgileri belirgin, tablonun dış çerçevesi var; çift satırlar hafif gölgeli, üzerine gelinen satır vurgulu", "Uzun renk notları kısaltılır, tamamı üzerine gelince görünür", "Aynı görünüm Tamamlanan İşler tablosunda da geçerli"]},
   {"v": "2.25.1", "d": "16.12.2026", "t": "Tasarımcı kazımaya gönderebiliyor", "items": ["Tasarımcı teknisyen tasarımı yükleyip işi kendisi kazımaya gönderebiliyor; böyle işler \"Tasarım kontrol bekliyor\" listesinde görünmez", "Laboratuvar gerekirse yine Revizyon İste ile tasarımı geri gönderebilir"]},
   {"v": "2.25.0", "d": "16.12.2026", "t": "İş Düzenle: tasarım dosyası da eklenebiliyor", "items": ["İş Düzenle penceresinde iki ayrı kutu var: 📦 Tarama dosyaları ve 🎨 Tasarım dosyaları; her birinin kendi yükleme alanı var", "Bir kutuya bırakılan dosya yalnız o kutunun listesine eklenir: taramalar tarama, tasarımlar tasarım olarak kaydedilir, birbirine karışmaz (depoda da ayrı klasörlerde)", "Buradan eklenen tasarımlar teknisyenin yüklediği tasarımlarla aynı yere yazılır: Dosyalar düğmeleri, 3D görüntüleyici ve Kazıma paneli bunları tasarım olarak görür", "Tasarım listesinden yanlış dosya ✕ ile kaldırılabilir; pencere açıkken teknisyen yeni tasarım yüklerse kaydedince o dosya kaybolmaz", "Tamamlanmış işte dosya ekleyip çıkarmak da düzeltme olarak sayılır ve onay özetinde görünür"]},
@@ -16786,5 +16787,62 @@ function withPrintBar(html) {
   return html;
 }
 </script>
+<script>
+/* 📋 Dosya yapıştırma (Ctrl+V) — Gezgin'de kopyalanan dosyalar ya da ekran
+   görüntüsü, yükleme alanlarına yapıştırılabilir. Hedef alan şöyle seçilir:
+   1) fare hangi yükleme alanının üzerindeyse o, 2) en son tıklanan alan,
+   3) ekranda (açık pencerede) tek alan varsa o. Birden çok alan varsa ve
+   hiçbiri seçilmediyse dosya yüklenmez; kullanıcıdan alana tıklaması istenir.
+   Dosya, alanın kendi dosya seçicisine verilir; böylece tarama alanına
+   yapıştırılan tarama, tasarım alanına yapıştırılan tasarım olarak kaydedilir. */
+(function () {
+  if (window.__pasteUploadInstalled) return; window.__pasteUploadInstalled = true;
+  let mx = -1, my = -1, lastZone = null, lastAt = 0;
+  const vis = el => !!el && el.getClientRects().length > 0 && (typeof el.checkVisibility !== 'function' || el.checkVisibility());
+  const zoneOf = inp => (inp.dataset.pasteZone && document.getElementById(inp.dataset.pasteZone)) || inp.parentElement;
+  function candidates() {
+    const all = Array.from(document.querySelectorAll('input[type=file][data-paste]')).map(inp => ({ inp, zone: zoneOf(inp) })).filter(c => c.zone && vis(c.zone) && !c.inp.disabled);
+    const inModal = all.filter(c => { const m = c.zone.closest('.modal-overlay'); return m && vis(m); });
+    return inModal.length ? inModal : all.filter(c => !c.zone.closest('.modal-overlay'));
+  }
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+  ['pointerdown', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
+    const c = candidates().find(c => c.zone.contains(e.target));
+    if (c) { lastZone = c.zone; lastAt = Date.now(); }
+  }, true));
+  function flash(zone) {
+    zone.classList.add('paste-flash');
+    setTimeout(() => zone.classList.remove('paste-flash'), 1200);
+  }
+  function say(msg, type) { try { toast(msg, type || 'info'); } catch (e) { alert(msg); } }
+  document.addEventListener('paste', e => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let files = Array.from(dt.files || []);
+    if (!files.length && dt.items) files = Array.from(dt.items).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (!files.length) return; // metin yapıştırma: normal davranış
+    const t = e.target;
+    if (t && t.closest && t.closest('[id*="chat"],[class*="chat"]')) return; // sohbet kutusu kendi işini yapsın
+    const cands = candidates();
+    if (!cands.length) return;
+    let pick = null;
+    if (mx >= 0) { const under = document.elementFromPoint(mx, my); if (under) pick = cands.find(c => c.zone.contains(under)); }
+    if (!pick && lastZone && Date.now() - lastAt < 10 * 60 * 1000) pick = cands.find(c => c.zone === lastZone);
+    if (!pick && cands.length === 1) pick = cands[0];
+    e.preventDefault();
+    if (!pick) { say('📋 Birden fazla yükleme alanı var — önce dosyayı koymak istediğiniz alana (tarama ya da tasarım) tıklayın, sonra Ctrl+V', 'info'); return; }
+    const good = files.filter(f => !(f.size === 0 && !f.type));
+    if (!good.length) { say('Klasör yapıştırılamaz — klasörün içindeki dosyaları seçip kopyalayın', 'error'); return; }
+    let list;
+    try { const d = new DataTransfer(); good.forEach(f => d.items.add(f)); list = d.files; pick.inp.files = list; }
+    catch (err) { say('Bu tarayıcı dosya yapıştırmayı desteklemiyor — dosyaları sürükleyip bırakın', 'error'); return; }
+    pick.inp.dispatchEvent(new Event('change', { bubbles: true }));
+    flash(pick.zone);
+    say(`📋 ${good.length} dosya yapıştırıldı → ${pick.inp.dataset.paste}${good.length < files.length ? ' (klasörler atlandı)' : ''}`, 'success');
+  });
+})();
+</script>
+<style>.paste-flash{outline:3px solid #0E6B6B !important;outline-offset:2px;transition:outline-color .3s}</style>
+
 </body>
 </html>

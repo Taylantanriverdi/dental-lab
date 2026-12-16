@@ -2246,7 +2246,7 @@ function _processingFileCell(j, kind) {
     ${count ? `<button type="button" class="btn btn-outline btn-sm" title="${count} dosyayı indir" onclick="${downloadFn}(${j.id})">${isScan?'📦':'🎨'} ${count}<span class="fl-txt"> indir</span></button>` : ''}
     ${(isScan ? v3dBtnHtml(j) : v3dBtnIfNoScan(j)).replace('margin-left:4px', 'margin:0')}
     <button type="button" class="btn btn-outline btn-sm" title="${count ? 'Dosya ekle' : 'Dosya yükle'}" onclick="document.getElementById('${inputId}').click()">📤${count ? '<span class="fl-txt"> Ekle</span>' : ' Yükle'}</button>
-    <input type="file" id="${inputId}" multiple style="display:none" onchange="${uploadFn}(${j.id}, this.files)">
+    <input type="file" id="${inputId}" data-paste="${isScan ? 'Tarama' : 'Tasarım'}" multiple style="display:none" onchange="${uploadFn}(${j.id}, this.files)">
   </div>`;
 }
 
@@ -3394,7 +3394,7 @@ function openDetailModal(id, silentRefresh) {
           </div>`
         : `<span style="color:var(--text-soft)">Henüz dosya yok</span>
            <div style="margin-top:8px"><button class="btn btn-outline btn-sm" onclick="document.getElementById('detail-scan-upload').click()">📤 Tarama Yükle</button></div>`
-    }<input type="file" id="detail-scan-upload" multiple style="display:none" onchange="onDetailScanFilesPicked(${s.id}, this.files)"></div></div>
+    }<input type="file" id="detail-scan-upload" data-paste="Tarama" multiple style="display:none" onchange="onDetailScanFilesPicked(${s.id}, this.files)"></div></div>
     ${(() => {
       const linkedJobs = getLinkedJobsFor(s);
       if (!linkedJobs.length) return '';
@@ -3974,11 +3974,11 @@ function openOrderFormEditor(id) {
         ℹ️ Bu form Hekim Portalı'ndan gelen bilgilerle önceden dolduruldu. Gerekirse düzenleyip <b>Yazdır</b> ya da <b>Onaya Gönder</b> butonunu kullanabilirsiniz — onaya gönderildiğinde bu iş, ana yönetim panelindeki "Onay Bekleyen" listesine ve "Sipariş Formu" geçmişine otomatik eklenir.
       </div>
 
-      <div style="margin-top:12px;padding:12px 14px;background:#F4F7F6;border:1.5px solid var(--border);border-radius:10px">
+      <div id="of2-scan-box" style="margin-top:12px;padding:12px 14px;background:#F4F7F6;border:1.5px solid var(--border);border-radius:10px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:${(s.files && s.files.length) ? '8px' : '0'}">
           <span style="font-size:12.5px;font-weight:700;color:var(--text)">📎 Tarama Dosyaları ${s.files && s.files.length ? `(${s.files.length})` : ''}</span>
           <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('of2-scan-upload').click()">📤 Dosya Yükle</button>
-          <input type="file" id="of2-scan-upload" multiple style="display:none" onchange="onOf2ScanFilesPicked(${s.id}, this.files)">
+          <input type="file" id="of2-scan-upload" data-paste="Tarama" data-paste-zone="of2-scan-box" multiple style="display:none" onchange="onOf2ScanFilesPicked(${s.id}, this.files)">
         </div>
         ${(s.files && s.files.length) ? `
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin-bottom:8px">
@@ -4634,6 +4634,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.22.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Gezgin'de kopyalanan dosyalar Ctrl+V ile yüklenebiliyor: farenin üzerinde durduğu ya da en son tıklanan tarama/tasarım hücresine gider, birbirine karışmaz", "Hekim talebi ayrıntısında ve sipariş formunda tarama alanına yapıştırma çalışıyor; klasör yapıştırılamaz"]},
   {"v": "2.21.5", "d": "16.12.2026", "t": "Tasarımcı kazımaya gönderebiliyor", "items": ["Tasarımcı teknisyen işi kendisi kazımaya gönderdiyse \"Tasarım geldi — kontrol bekliyor\" sayacında ve filtresinde görünmez"]},
   {"v": "2.21.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
   {"v": "2.21.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
@@ -5959,5 +5960,62 @@ function withPrintBar(html) {
   return html;
 }
 </script>
+<script>
+/* 📋 Dosya yapıştırma (Ctrl+V) — Gezgin'de kopyalanan dosyalar ya da ekran
+   görüntüsü, yükleme alanlarına yapıştırılabilir. Hedef alan şöyle seçilir:
+   1) fare hangi yükleme alanının üzerindeyse o, 2) en son tıklanan alan,
+   3) ekranda (açık pencerede) tek alan varsa o. Birden çok alan varsa ve
+   hiçbiri seçilmediyse dosya yüklenmez; kullanıcıdan alana tıklaması istenir.
+   Dosya, alanın kendi dosya seçicisine verilir; böylece tarama alanına
+   yapıştırılan tarama, tasarım alanına yapıştırılan tasarım olarak kaydedilir. */
+(function () {
+  if (window.__pasteUploadInstalled) return; window.__pasteUploadInstalled = true;
+  let mx = -1, my = -1, lastZone = null, lastAt = 0;
+  const vis = el => !!el && el.getClientRects().length > 0 && (typeof el.checkVisibility !== 'function' || el.checkVisibility());
+  const zoneOf = inp => (inp.dataset.pasteZone && document.getElementById(inp.dataset.pasteZone)) || inp.parentElement;
+  function candidates() {
+    const all = Array.from(document.querySelectorAll('input[type=file][data-paste]')).map(inp => ({ inp, zone: zoneOf(inp) })).filter(c => c.zone && vis(c.zone) && !c.inp.disabled);
+    const inModal = all.filter(c => { const m = c.zone.closest('.modal-overlay'); return m && vis(m); });
+    return inModal.length ? inModal : all.filter(c => !c.zone.closest('.modal-overlay'));
+  }
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+  ['pointerdown', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
+    const c = candidates().find(c => c.zone.contains(e.target));
+    if (c) { lastZone = c.zone; lastAt = Date.now(); }
+  }, true));
+  function flash(zone) {
+    zone.classList.add('paste-flash');
+    setTimeout(() => zone.classList.remove('paste-flash'), 1200);
+  }
+  function say(msg, type) { try { toast(msg, type || 'info'); } catch (e) { alert(msg); } }
+  document.addEventListener('paste', e => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let files = Array.from(dt.files || []);
+    if (!files.length && dt.items) files = Array.from(dt.items).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (!files.length) return; // metin yapıştırma: normal davranış
+    const t = e.target;
+    if (t && t.closest && t.closest('[id*="chat"],[class*="chat"]')) return; // sohbet kutusu kendi işini yapsın
+    const cands = candidates();
+    if (!cands.length) return;
+    let pick = null;
+    if (mx >= 0) { const under = document.elementFromPoint(mx, my); if (under) pick = cands.find(c => c.zone.contains(under)); }
+    if (!pick && lastZone && Date.now() - lastAt < 10 * 60 * 1000) pick = cands.find(c => c.zone === lastZone);
+    if (!pick && cands.length === 1) pick = cands[0];
+    e.preventDefault();
+    if (!pick) { say('📋 Birden fazla yükleme alanı var — önce dosyayı koymak istediğiniz alana (tarama ya da tasarım) tıklayın, sonra Ctrl+V', 'info'); return; }
+    const good = files.filter(f => !(f.size === 0 && !f.type));
+    if (!good.length) { say('Klasör yapıştırılamaz — klasörün içindeki dosyaları seçip kopyalayın', 'error'); return; }
+    let list;
+    try { const d = new DataTransfer(); good.forEach(f => d.items.add(f)); list = d.files; pick.inp.files = list; }
+    catch (err) { say('Bu tarayıcı dosya yapıştırmayı desteklemiyor — dosyaları sürükleyip bırakın', 'error'); return; }
+    pick.inp.dispatchEvent(new Event('change', { bubbles: true }));
+    flash(pick.zone);
+    say(`📋 ${good.length} dosya yapıştırıldı → ${pick.inp.dataset.paste}${good.length < files.length ? ' (klasörler atlandı)' : ''}`, 'success');
+  });
+})();
+</script>
+<style>.paste-flash{outline:3px solid #0E6B6B !important;outline-offset:2px;transition:outline-color .3s}</style>
+
 </body>
 </html>

@@ -787,9 +787,9 @@ body{background:var(--bg)}
             <div class="drop-zone" id="hp-dropzone" onclick="document.getElementById('hp-file-input').click()">
               <div class="dz-icon">☁️</div>
               <div class="dz-text" id="hp-dropzone-text">Dosyaları sürükleyin ya da seçmek için dokunun</div>
-              <div class="dz-sub">Birden fazla dosya seçebilirsiniz</div>
+              <div class="dz-sub">Birden fazla dosya seçebilirsiniz · bilgisayarda Ctrl+V ile yapıştırabilirsiniz</div>
             </div>
-            <input type="file" id="hp-file-input" multiple style="display:none" onchange="onFilesPicked(this.files)">
+            <input type="file" id="hp-file-input" data-paste="Dosya yükleme" data-paste-zone="hp-dropzone" multiple style="display:none" onchange="onFilesPicked(this.files)">
             <div class="hp-link-or">ya da WeTransfer / Drive bağlantısı</div>
             <div class="hp-link-row">
               <input type="url" id="hp-link-input" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://we.tl/… bağlantısını yapıştırın" aria-label="İndirme bağlantısı"
@@ -4962,7 +4962,7 @@ function renderHistDetailView(s) {
           ${editable ? `<button type="button" onclick="removeHistDetailFile(${i})" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:8px;padding:5px 10px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer">🗑️</button>` : ''}
         </div>`).join('')}</div>` : (editable ? '' : '—')}
       ${editable ? `<button type="button" class="btn btn-outline" style="font-size:12px;padding:8px 12px" onclick="document.getElementById('hd-edit-file-input').click()">📤 Dosya Ekle</button>
-        <input type="file" id="hd-edit-file-input" multiple style="display:none" onchange="onHistDetailFilesPicked(this.files)">
+        <input type="file" id="hd-edit-file-input" data-paste="${s.designSource === 'doctor' ? 'Tasarım' : 'Tarama'}" multiple style="display:none" onchange="onHistDetailFilesPicked(this.files)">
         <div id="hd-upload-status" style="font-size:11px;color:var(--text-soft);margin-top:6px"></div>` : ''}
     </div></div>
     <div class="hist-detail-row"><div class="hd-label">Gönderim Tarihi</div><div class="hd-val" style="font-size:12px;color:var(--text-soft)">${dt}</div></div>
@@ -5148,6 +5148,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.13.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Bilgisayarda Gezgin'de kopyalanan tarama/tasarım dosyaları yeni iş formundaki yükleme alanına Ctrl+V ile yapıştırılabiliyor", "Gönderilmiş bir işe dosya eklerken de yapıştırma çalışıyor; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
   {"v": "2.12.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
   {"v": "2.12.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
   {"v": "2.12.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
@@ -5368,5 +5369,62 @@ function withPrintBar(html) {
   return html;
 }
 </script>
+<script>
+/* 📋 Dosya yapıştırma (Ctrl+V) — Gezgin'de kopyalanan dosyalar ya da ekran
+   görüntüsü, yükleme alanlarına yapıştırılabilir. Hedef alan şöyle seçilir:
+   1) fare hangi yükleme alanının üzerindeyse o, 2) en son tıklanan alan,
+   3) ekranda (açık pencerede) tek alan varsa o. Birden çok alan varsa ve
+   hiçbiri seçilmediyse dosya yüklenmez; kullanıcıdan alana tıklaması istenir.
+   Dosya, alanın kendi dosya seçicisine verilir; böylece tarama alanına
+   yapıştırılan tarama, tasarım alanına yapıştırılan tasarım olarak kaydedilir. */
+(function () {
+  if (window.__pasteUploadInstalled) return; window.__pasteUploadInstalled = true;
+  let mx = -1, my = -1, lastZone = null, lastAt = 0;
+  const vis = el => !!el && el.getClientRects().length > 0 && (typeof el.checkVisibility !== 'function' || el.checkVisibility());
+  const zoneOf = inp => (inp.dataset.pasteZone && document.getElementById(inp.dataset.pasteZone)) || inp.parentElement;
+  function candidates() {
+    const all = Array.from(document.querySelectorAll('input[type=file][data-paste]')).map(inp => ({ inp, zone: zoneOf(inp) })).filter(c => c.zone && vis(c.zone) && !c.inp.disabled);
+    const inModal = all.filter(c => { const m = c.zone.closest('.modal-overlay'); return m && vis(m); });
+    return inModal.length ? inModal : all.filter(c => !c.zone.closest('.modal-overlay'));
+  }
+  document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+  ['pointerdown', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
+    const c = candidates().find(c => c.zone.contains(e.target));
+    if (c) { lastZone = c.zone; lastAt = Date.now(); }
+  }, true));
+  function flash(zone) {
+    zone.classList.add('paste-flash');
+    setTimeout(() => zone.classList.remove('paste-flash'), 1200);
+  }
+  function say(msg, type) { try { toast(msg, type || 'info'); } catch (e) { alert(msg); } }
+  document.addEventListener('paste', e => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let files = Array.from(dt.files || []);
+    if (!files.length && dt.items) files = Array.from(dt.items).filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (!files.length) return; // metin yapıştırma: normal davranış
+    const t = e.target;
+    if (t && t.closest && t.closest('[id*="chat"],[class*="chat"]')) return; // sohbet kutusu kendi işini yapsın
+    const cands = candidates();
+    if (!cands.length) return;
+    let pick = null;
+    if (mx >= 0) { const under = document.elementFromPoint(mx, my); if (under) pick = cands.find(c => c.zone.contains(under)); }
+    if (!pick && lastZone && Date.now() - lastAt < 10 * 60 * 1000) pick = cands.find(c => c.zone === lastZone);
+    if (!pick && cands.length === 1) pick = cands[0];
+    e.preventDefault();
+    if (!pick) { say('📋 Birden fazla yükleme alanı var — önce dosyayı koymak istediğiniz alana (tarama ya da tasarım) tıklayın, sonra Ctrl+V', 'info'); return; }
+    const good = files.filter(f => !(f.size === 0 && !f.type));
+    if (!good.length) { say('Klasör yapıştırılamaz — klasörün içindeki dosyaları seçip kopyalayın', 'error'); return; }
+    let list;
+    try { const d = new DataTransfer(); good.forEach(f => d.items.add(f)); list = d.files; pick.inp.files = list; }
+    catch (err) { say('Bu tarayıcı dosya yapıştırmayı desteklemiyor — dosyaları sürükleyip bırakın', 'error'); return; }
+    pick.inp.dispatchEvent(new Event('change', { bubbles: true }));
+    flash(pick.zone);
+    say(`📋 ${good.length} dosya yapıştırıldı → ${pick.inp.dataset.paste}${good.length < files.length ? ' (klasörler atlandı)' : ''}`, 'success');
+  });
+})();
+</script>
+<style>.paste-flash{outline:3px solid #0E6B6B !important;outline-offset:2px;transition:outline-color .3s}</style>
+
 </body>
 </html>
