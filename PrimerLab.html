@@ -127,6 +127,35 @@ select.inp{cursor:pointer}
 .btn-icon-grid{display:grid;grid-template-columns:repeat(2, 32px);gap:6px;justify-content:center}
 .pending-actions-grid{display:grid;grid-template-columns:32px 1fr 1fr;gap:6px;align-items:stretch;min-width:200px}
 .pending-actions-grid .btn{white-space:nowrap;padding:6px 4px;font-size:11px;justify-content:center}
+/* v2.20 — hizalı liste düğmeleri (Kazıma paneli gibi): her satırda aynı yuvalar,
+   kullanılamayan düğme gizlenmez, gri ve basılamaz görünür */
+.btn:disabled,.btn[disabled]{background:#F1F3F2 !important;color:#A7B3B1 !important;border:1.5px solid #E1E6E4 !important;box-shadow:none !important;cursor:not-allowed !important;filter:grayscale(1) !important;opacity:1;transform:none !important}
+.btn-outline-danger{background:#fff;border:1.5px solid rgba(184,58,50,.35);color:var(--danger)}
+.btn-outline-danger:hover{background:#FBEDEC;border-color:var(--danger)}
+.row-acts{display:grid;grid-auto-flow:column;grid-auto-columns:34px;gap:5px;justify-content:end}
+.row-acts .btn{width:34px;height:34px;min-height:34px;padding:0;justify-content:center;font-size:14px;margin:0}
+.file-acts{display:grid;grid-template-columns:repeat(3,52px);gap:5px}
+.file-acts .btn{width:100%;height:32px;min-height:32px;padding:0 4px;justify-content:center;font-size:11.5px;margin:0}
+.stat-cell{width:164px;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.stat-cell > select.inp{width:100%;padding:6px 8px;font-size:12px;height:34px}
+.stat-box{height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:12px;font-weight:700;background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+.stat-note{font-size:10.5px;color:var(--text-soft);text-align:center;line-height:1.3}
+.stat-cell > div,.stat-cell > span{max-width:100%}
+.review-acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.review-acts .btn{justify-content:center;padding:5px 2px;font-size:10.5px;margin:0;white-space:nowrap}
+.deliv-btn{width:132px;justify-content:center}
+.dl2-acts{display:grid;grid-template-columns:164px 60px;gap:5px;justify-content:end}
+.dl2-acts .btn{width:100%;height:32px;min-height:32px;justify-content:center;padding:0 6px;margin:0}
+.badge.fixed{display:inline-block;min-width:112px;text-align:center}
+.job-tbl td{vertical-align:middle}
+.job-tbl td.c-act{width:1%;white-space:nowrap}
+.page-header .filter-row .btn{height:38px}
+@media(max-width:768px){
+  .stat-cell{width:100%;max-width:240px}
+  .file-acts{grid-template-columns:repeat(3,58px)}
+  .row-acts{grid-auto-columns:40px}
+  .row-acts .btn{width:40px;height:40px;min-height:40px}
+}
 
 /* SECTIONS */
 .section{display:none;animation:fadeIn .25s ease}
@@ -1356,7 +1385,7 @@ body{background:var(--bg)}
             <option value="Makyajda">💄 Makyajda</option>
             <option value="Tamamlama Onayı">📨 Tamamlama Onayı</option>
           </select>
-          <button class="btn btn-danger btn-sm" onclick="exportJobsPDF()">📄 PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="exportJobsPDF()" title="Listeyi PDF rapor olarak al">📄 PDF</button>
           <button class="btn btn-outline btn-sm" onclick="cleanupEmptyJobs()" title="Hekim, hasta ve iş türü hiç girilmemiş, tamamen boş kayıtları toplu temizler">🧹 Boş Kayıtları Temizle</button>
         </div>
       </div>
@@ -1370,7 +1399,7 @@ body{background:var(--bg)}
           <input type="text" class="inp" placeholder="🔍 Ara..." id="done-search" oninput="renderDoneJobs()" style="width:200px">
           <input type="date" class="inp" id="done-start" onchange="renderDoneJobs()">
           <input type="date" class="inp" id="done-end" onchange="renderDoneJobs()">
-          <button class="btn btn-danger btn-sm" onclick="exportDonePDF()">📄 PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="exportDonePDF()" title="Listeyi PDF rapor olarak al">📄 PDF</button>
         </div>
       </div>
       <div class="card"><div id="done-job-list"></div></div>
@@ -5077,7 +5106,7 @@ function renderDash() {
       <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
-      <td><span class="badge ${cl}">${j.status}</span>${millChipHtml(j)}</td>
+      <td><span class="badge fixed ${cl}">${escHtml(j.status||'')}</span>${millChipHtml(j)}</td>
     </tr>`;
   });
   document.getElementById('dash-jobs-table').innerHTML = h + '</tbody></table>';
@@ -5114,43 +5143,29 @@ function renderJobs(resetFilter) {
     pre = `<div style="font-size:13px;font-weight:700;color:#a21caf;margin-bottom:10px">🎨 Tasarım Geldi — teknisyenin yüklediği tasarımı inceleyin, onaylayın ya da revizyon isteyin</div>`;
   }
   if (!list.length) { document.getElementById('main-job-list').innerHTML = pre + emptyState('🎉', sf === '__design' ? 'Kontrol bekleyen tasarım yok' : 'Devam eden iş yok'); return; }
-  let h = pre + `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th>Durum</th><th></th></tr></thead><tbody>`;
+  let h = pre + `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
     const overdue = j.dateout && j.dateout < today();
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     const mailBadge = j.mailRef ? `<span title="Kaynak: ${escHtml(j.mailFrom||'')}" style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;margin-left:4px">📧 Mail</span>` : '';
     const colorHex = j.toothColor ? getColorHex(j.toothColor) : '';
     const colorChip = j.toothColor ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#fff;border:1px solid #ddd;margin-left:4px"><span style="width:10px;height:10px;border-radius:3px;background:${colorHex};border:1px solid #ccc;display:inline-block"></span>${escHtml(j.toothColor)}</span>` : '';
-    const scanCount = Array.isArray(j.files) ? j.files.length : 0;
-    const designCount = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
+    const implant = j.implantParts && String(j.implantParts).trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="font-size:12px;cursor:help">🔩</span>` : '';
     h += `<tr>
       <td><strong>${escHtml(j.drName||'—')}</strong>${mailBadge}</td>
       <td>${escHtml(j.patient||'-')}</td>
-      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${j.designSource === 'doctor' ? ` <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>` : ''}</td>
-      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>${j.techDeclinedAt ? `<div style="font-size:10px;color:#b91c1c;font-weight:800;margin-top:3px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:2px 6px" title="${escHtml(new Date(j.techDeclinedAt).toLocaleString('tr-TR'))}">⛔ REDDETTİ${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''}<br><a href="#" onclick="event.preventDefault();openAssignModal(${j.id})" style="color:#b91c1c;text-decoration:underline">Başka teknisyene ata</a></div>` : (tech.type === 'dis' ? (j.acceptedByTech ? `<div style="font-size:9.5px;color:#047857;font-weight:700;margin-top:3px" title="${j.acceptedAt ? escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR')) : ''}">✅ Kabul Etti</div>` : `<div style="font-size:9.5px;color:#b45309;font-weight:700;margin-top:3px">⏳ Kabul Bekliyor</div>`) : '')}` : '<span style="color:var(--text-soft);font-size:11px">Atanmamış</span>'}</td>
+      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${implant}${j.designSource === 'doctor' ? ` <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>` : ''}</td>
+      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>${j.techDeclinedAt ? `<div style="font-size:10px;color:#b91c1c;font-weight:800;margin-top:3px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:2px 6px" title="${escHtml(new Date(j.techDeclinedAt).toLocaleString('tr-TR'))}">⛔ REDDETTİ${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''}<br><a href="#" onclick="event.preventDefault();openAssignModal(${j.id})" style="color:#b91c1c;text-decoration:underline">Başka teknisyene ata</a></div>` : (tech.type === 'dis' ? (j.acceptedByTech ? `<div style="font-size:9.5px;color:#047857;font-weight:700;margin-top:3px" title="${j.acceptedAt ? escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR')) : ''}">✅ Kabul Etti</div>` : `<div style="font-size:9.5px;color:#b45309;font-weight:700;margin-top:3px">⏳ Kabul Bekliyor</div>`) : '')}` : `<button class="btn btn-sm btn-outline" title="Bu işi bir teknisyene ata" onclick="openAssignModal(${j.id})">👤 Ata</button>`}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
-      <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
-      <td>${scanCount ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'scan')">📦 ${scanCount}</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>${v3dBtnIfNoScan(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
-      <td>${j.status === 'Tamamlama Onayı'
-        ? `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">
-             <span class="badge badge-pending-done" style="text-align:center">📨 Tamamlama Onayı</span>
-             <span style="font-size:10px;color:var(--text-soft);font-style:italic;text-align:center">Onay Bekleyen sayfasından onaylayın</span>
-           </div>`
-        : `<select class="inp" style="padding:5px 8px;font-size:12px" onchange="updateStat(${j.id},this.value)">
-            <option value="Bekliyor"   ${j.status==='Bekliyor'  ?'selected':''}>⏳ Bekliyor</option>
-            <option value="Tasarımda"  ${j.status==='Tasarımda' ?'selected':''}>🎨 Tasarımda</option>
-            <option value="Üretimde"   ${j.status==='Üretimde'  ?'selected':''}>🔧 Üretimde</option>
-            <option value="Makyajda"   ${j.status==='Makyajda'  ?'selected':''}>💄 Makyajda</option>
-            <option value="Tamamlandı" ${j.status==='Tamamlandı'?'selected':''}>✅ Tamamla</option>
-          </select>${millChipHtml(j)}${designStateChips(j, { noAccept: true, noDecline: true })}${isDesignSubmitted(j) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${designReviewButtons(j)}</div>` : ''}`}
-      </td>
-      <td><div class="btn-icon-grid">
-        <button class="btn btn-sm btn-outline btn-icon" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
-        <button class="btn btn-sm btn-outline btn-icon" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
-        <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openJobEditModal(${j.id})">✏️</button>
-        <button class="btn btn-sm btn-outline btn-icon" title="Onay Bekleyen'e geri al (bir yanlışlık olduysa)" onclick="revertJobToPending(${j.id})" style="color:#b45309;border-color:rgba(180,83,9,.3)">↩️</button>
-        <button class="btn btn-sm btn-danger btn-icon" title="Sil" onclick="delJob(${j.id})">🗑️</button>
+      <td style="white-space:nowrap;${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
+      <td>${jobFileActs(j)}</td>
+      <td>${jobStatusCell(j)}</td>
+      <td class="c-act"><div class="row-acts">
+        <button class="btn btn-sm btn-outline" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
+        <button class="btn btn-sm btn-outline" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
+        <button class="btn btn-sm btn-outline" title="Düzenle" onclick="openJobEditModal(${j.id})">✏️</button>
+        <button class="btn btn-sm btn-outline" title="Onay Bekleyen'e geri al (bir yanlışlık olduysa)" onclick="revertJobToPending(${j.id})">↩️</button>
+        <button class="btn btn-sm btn-outline-danger" title="Sil (Silinenler'den geri yüklenebilir)" onclick="delJob(${j.id})">🗑️</button>
       </div></td>
     </tr>`;
   });
@@ -5174,29 +5189,27 @@ function renderDoneJobs() {
   list.forEach(j => dSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j));
   
   let h = `<div style="margin-bottom:12px"><span class="chip">Toplam: ${formatMultiInline(dSums)} · ${list.length} kayıt</span></div>`;
-  h += `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Tarama</th><th>Tasarım</th><th>Hekime Teslim</th><th></th></tr></thead><tbody>`;
+  h += `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Hekime Teslim</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     const corrected = Array.isArray(j.corrections) && j.corrections.length > 0;
     const correctedBadge = corrected
       ? `<span onclick="showCorrectionHistory(${j.id});event.stopPropagation()" title="Düzeltme tarihçesini görüntüle" style="display:inline-block;margin-left:6px;background:rgba(245,158,11,.15);color:#b45309;border:1px solid rgba(245,158,11,.35);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:600;cursor:pointer">🛠️ ${j.corrections.length}× düzeltildi</span>`
       : '';
-    const scanCount = Array.isArray(j.files) ? j.files.length : 0;
-    const designCount = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
+    const implant = j.implantParts && String(j.implantParts).trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="font-size:12px;cursor:help">🔩</span>` : '';
     h += `<tr>
       <td><strong>${escHtml(j.drName||'—')}</strong>${correctedBadge}</td>
-      <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
+      <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${implant}</td>
       <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
-      <td>${fmtDate(j.dateout)}</td>
-      <td>${scanCount ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'scan')">📦 ${scanCount}</button>${v3dBtnHtml(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td>${designCount ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${j.id}, 'design')">🎨 ${designCount}</button>${v3dBtnIfNoScan(j)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}${j.implantParts && j.implantParts.trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="display:inline-block;margin-left:4px;font-size:13px;cursor:help">🦷</span>` : ''}</td>
+      <td style="white-space:nowrap">${fmtDate(j.dateout)}</td>
+      <td>${jobFileActs(j)}</td>
       <td>${deliveryButtonHtml(j)}</td>
-      <td><div class="btn-group">
-        <button class="btn btn-sm btn-outline btn-icon" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
-        <button class="btn btn-sm btn-outline btn-icon" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
-        <button class="btn btn-sm btn-outline btn-icon" title="Düzelt (adet, fiyat, renk vb.)" onclick="openJobEditModal(${j.id})" style="color:#b45309;border-color:rgba(245,158,11,.4)">🛠️</button>
-        <button class="btn btn-sm btn-outline" onclick="revertJob(${j.id})">↩ Geri Al</button>
+      <td class="c-act"><div class="row-acts">
+        <button class="btn btn-sm btn-outline" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
+        <button class="btn btn-sm btn-outline" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
+        <button class="btn btn-sm btn-outline" title="Düzelt (adet, fiyat, renk vb.)" onclick="openJobEditModal(${j.id})">🛠️</button>
+        <button class="btn btn-sm btn-outline" title="Geri al — Devam Eden İşler'e döndür" onclick="revertJob(${j.id})">↩️</button>
       </div></td>
     </tr>`;
   });
@@ -5408,8 +5421,8 @@ function applyTechAssignment(j, tech, files, skipConfirm) {
 function deliveryButtonHtml(j) {
   if (!j || j.isCarryForward || j.status !== 'Tamamlandı') return '';
   return j.deliveredAt
-    ? `<button class="btn btn-sm btn-outline" style="color:#047857;border-color:rgba(4,120,87,.35);white-space:nowrap" title="Teslim edildi${j.deliveredBy ? ' — ' + escHtml(j.deliveredBy) : ''} · geri almak için tıklayın" onclick="toggleDelivered(${Number(j.id)})">✓ Teslim: ${fmtIsoDay(j.deliveredAt)}</button>`
-    : `<button class="btn btn-sm btn-outline" style="white-space:nowrap" title="Hekime teslim edildi olarak işaretle" onclick="toggleDelivered(${Number(j.id)})">🚚 Teslim Edildi</button>`;
+    ? `<button class="btn btn-sm btn-outline deliv-btn" style="color:#047857;border-color:rgba(4,120,87,.35);white-space:nowrap" title="Teslim edildi${j.deliveredBy ? ' — ' + escHtml(j.deliveredBy) : ''} · geri almak için tıklayın" onclick="toggleDelivered(${Number(j.id)})">✓ Teslim: ${fmtIsoDay(j.deliveredAt)}</button>`
+    : `<button class="btn btn-sm btn-outline deliv-btn" style="white-space:nowrap" title="Hekime teslim edildi olarak işaretle" onclick="toggleDelivered(${Number(j.id)})">🚚 Teslim Edildi</button>`;
 }
 function toggleDelivered(id) {
   const j = DB.jobs[id]; if (!j) return;
@@ -10982,7 +10995,7 @@ function renderFilesPage() {
         <td>${fmtDate(j.dateout)}</td>
         <td>${fileCount} dosya</td>
         <td><span class="badge ${JOB_STATUS_BADGE[j.status]||'badge-wait'}">${escHtml(j.status||'-')}</span></td>
-        <td><button class="btn btn-outline btn-sm" onclick="openFileManager(${j.id}, 'scan')">📦 İndir</button>${v3dBtnHtml(j)}</td>
+        <td class="c-act">${fileDl2(j, 'scan', '📦 İndir', 'btn-outline')}</td>
       </tr>`;
     });
     el.innerHTML = h + '</tbody></table>';
@@ -11001,7 +11014,7 @@ function renderFilesPage() {
         <td>${hasDesign
           ? `<span class="badge badge-done">🎨 ${fileCount} dosya — hazır</span>`
           : `<span class="badge badge-wait">⏳ Tasarım bekleniyor</span>`}${designStateChips(j)}</td>
-        <td>${hasDesign ? `<button class="btn btn-primary btn-sm" title="Tasarımı indir; kontrol bekliyorsa onaylanıp Üretime alınır" onclick="openFileManager(${j.id}, 'design')">📦 İndir → Üretime Al</button>${v3dBtnHtml(j)}` : ''}</td>
+        <td class="c-act">${fileDl2(j, 'design', '📦 İndir → Üretime Al', 'btn-primary', 'Tasarımı indir; kontrol bekliyorsa onaylanıp Üretime alınır')}</td>
       </tr>`;
     });
     el.innerHTML = h + '</tbody></table>';
@@ -11017,7 +11030,7 @@ function renderFilesPage() {
         <td>${escHtml(j.type||'-')}</td>
         <td>${escHtml(j.techName||'-')}</td>
         <td>${j.designDownloadedAt ? new Date(j.designDownloadedAt).toLocaleString('tr-TR') : '-'} <span style="color:var(--text-soft);font-size:11px">(${fileCount} dosya)</span></td>
-        <td><button class="btn btn-outline btn-sm" onclick="openFileManager(${j.id}, 'design')">📦 Tekrar İndir</button>${v3dBtnHtml(j)}</td>
+        <td class="c-act">${fileDl2(j, 'design', '📦 Tekrar İndir', 'btn-outline')}</td>
       </tr>`;
     });
     el.innerHTML = h + '</tbody></table>';
@@ -11625,7 +11638,7 @@ function renderIncomingApprovalList() {
 
   let h = `<table><thead><tr>
     <th>Teknisyen</th><th>Hekim</th><th>Hasta</th><th>İş</th>
-    <th>Tutar</th><th>Adet</th><th>Teslim</th><th>Renk</th><th>Tarama</th><th>Tasarım</th><th>Not</th><th>Tarih</th><th>Durum</th><th>İşlem</th>
+    <th>Tutar</th><th>Adet</th><th>Teslim</th><th>Renk</th><th>Dosyalar</th><th>Not</th><th>Tarih</th><th>Durum</th><th>İşlem</th>
   </tr></thead><tbody>`;
 
   list.forEach(p => {
@@ -11638,7 +11651,11 @@ function renderIncomingApprovalList() {
       : `<span class="badge" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a">Bekliyor</span>`;
 
     const actions = p.status === 'Reddedildi'
-      ? `<button class="btn btn-sm btn-outline" style="width:100%" onclick="adminDeletePending(${p.id})">🗑️ Sil</button>`
+      ? `<div class="pending-actions-grid">
+          <button class="btn btn-sm btn-outline btn-icon" disabled title="Reddedilen iş düzenlenemez">✏️</button>
+          <button class="btn btn-sm btn-success" disabled title="Reddedilen iş onaylanamaz">✅ Onayla</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="adminDeletePending(${p.id})">🗑️ Sil</button>
+        </div>`
       : `<div class="pending-actions-grid">
           <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openPendingEditModal(${p.id})" style="color:#0E6B6B;border-color:rgba(14,107,107,.3)">✏️</button>
           <button class="btn btn-sm btn-success" onclick="approvePendingJob(${p.id})">✅ Onayla</button>
@@ -11664,8 +11681,7 @@ function renderIncomingApprovalList() {
       <td>${p.qty}</td>
       <td>${fmtDate(p.dateout)}</td>
       <td>${colorChip}</td>
-      <td>${Array.isArray(p.files) && p.files.length ? `<button class="btn btn-sm btn-outline" title="Tarama dosyalarını görüntüle / indir / sil" onclick="openFileManager(${p.id}, 'scan')">📦 ${p.files.length}</button>${v3dBtnHtml(p)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td>${Array.isArray(p.designFiles) && p.designFiles.length ? `<button class="btn btn-sm btn-outline" title="Tasarım dosyalarını görüntüle / indir / sil" onclick="openFileManager(${p.id}, 'design')">🎨 ${p.designFiles.length}</button>${v3dBtnIfNoScan(p)}` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
+      <td>${jobFileActs(p)}</td>
       <td style="max-width:180px;font-size:11px;color:var(--text-soft)">${escHtml(p.note || '')}${p.rejectReason ? `<div style="color:var(--danger);margin-top:3px">Red: ${escHtml(p.rejectReason)}</div>` : ''}</td>
       <td style="font-size:10px;color:var(--text-soft)">${submitted}</td>
       <td>${statusBadge}</td>
@@ -11719,10 +11735,10 @@ function renderCompletionApprovalList(list) {
       <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
       <td>${colorChip}</td>
       <td style="font-size:11px;color:var(--text-soft)">${submittedAt}</td>
-      <td><div class="btn-group">
+      <td><div class="pending-actions-grid">
         <button class="btn btn-sm btn-outline btn-icon" title="Düzenle" onclick="openJobEditModal(${j.id})" style="color:#0E6B6B;border-color:rgba(14,107,107,.3)">✏️</button>
         <button class="btn btn-sm btn-success" onclick="approveCompletion(${j.id})">✅ Onayla</button>
-        <button class="btn btn-sm btn-outline" onclick="rejectCompletion(${j.id})">↩ Reddet</button>
+        <button class="btn btn-sm btn-outline" title="Teknisyene geri gönder" onclick="rejectCompletion(${j.id})">↩ Reddet</button>
       </div></td>
     </tr>`;
   });
@@ -15094,6 +15110,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.20.0", "d": "16.12.2026", "t": "Hizalı ve sade iş listeleri", "items": ["Devam Eden İşler: her satırın düğmeleri tek sırada, aynı boyda ve aynı yerde (QR, sohbet, düzenle, geri al, sil); satırlar kısaldı", "Tarama ve Tasarım tek \"Dosyalar\" sütununda: her satırda aynı üç düğme (📦 tarama, 🎨 tasarım, 🦷 3D); dosya yoksa düğme gri ve basılamaz görünür, çizgi yerine", "Durum menüsü her satırda aynı genişlikte; tasarım geldiyse altında eşit iki düğme (✅ Onayla, ↩ Revizyon)", "Teknisyeni atanmamış işte \"👤 Ata\" düğmesi", "Sil düğmesi artık göz alıcı kırmızı blok değil, kırmızı çerçeveli sade düğme; PDF düğmesi de sadeleşti", "Tamamlanan İşler, Onay Bekleyen ve Dosyalar sayfalarında da aynı hizalı düğmeler; reddedilen işte basılamayan düğmeler pasif", "Uygulamanın her yerinde basılamayan düğmeler gri görünür"]},
   {"v": "2.19.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
   {"v": "2.19.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
   {"v": "2.19.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
@@ -16354,6 +16371,50 @@ function v3dBtnHtml(j, cls) {
   const n = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
   if (!n) return '';
   return ` <button type="button" class="${cls || 'btn btn-sm btn-primary'} v3d-quick" style="margin-left:4px" title="Üst/alt çene, kapanış ve tasarımı 3D göster" onclick="event.stopPropagation();open3DById(${Number(j.id)})">🦷 3D</button>`;
+}
+// v2.20 — iş listelerinde hizalı dosya düğmeleri: her satırda aynı üç yuva
+// (Tarama · Tasarım · 3D). Dosya yoksa düğme gizlenmez, gri/pasif görünür.
+function jobFileActs(j) {
+  if (!j) return '';
+  const id = Number(j.id);
+  const sc = Array.isArray(j.files) ? j.files.length : 0;
+  const ds = Array.isArray(j.designFiles) ? j.designFiles.length : 0;
+  let v = 0;
+  try { v = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length; } catch (e) { v = 0; }
+  const dis = (n, t) => n ? `title="${t}"` : `disabled title="${t.split(' — ')[0]} yok"`;
+  return `<div class="file-acts">
+    <button type="button" class="btn btn-sm btn-outline" ${dis(sc, 'Tarama dosyaları — görüntüle / indir / sil')} onclick="openFileManager(${id}, 'scan')">📦 ${sc}</button>
+    <button type="button" class="btn btn-sm btn-outline" ${dis(ds, 'Tasarım dosyaları — görüntüle / indir / sil')} onclick="openFileManager(${id}, 'design')">🎨 ${ds}</button>
+    <button type="button" class="btn btn-sm btn-primary" ${v ? 'title="Üst/alt çene, kapanış ve tasarımı 3D göster"' : 'disabled title="3D gösterilecek dosya yok"'} onclick="event.stopPropagation();open3DById(${id})">🦷 3D</button>
+  </div>`;
+}
+// v2.20 — Dosyalar sayfası: [İndir][3D] iki sabit yuva; dosya yoksa pasif
+function fileDl2(j, kind, label, cls, title) {
+  const id = Number(j.id);
+  const n = kind === 'scan' ? (Array.isArray(j.files) ? j.files.length : 0) : (Array.isArray(j.designFiles) ? j.designFiles.length : 0);
+  let v = 0;
+  try { v = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length; } catch (e) { v = 0; }
+  return `<div class="dl2-acts">
+    <button type="button" class="btn btn-sm ${cls}" ${n ? `title="${escHtml(title || 'Dosyaları görüntüle / indir')}"` : 'disabled title="Henüz dosya yok"'} onclick="openFileManager(${id}, '${kind}')">${label}</button>
+    <button type="button" class="btn btn-sm btn-primary" ${v ? 'title="3D göster"' : 'disabled title="3D gösterilecek dosya yok"'} onclick="event.stopPropagation();open3DById(${id})">🦷 3D</button>
+  </div>`;
+}
+// v2.20 — Devam Eden İşler durum hücresi: sabit genişlikte menü, altında
+// varsa kazıma/makyaj ve tasarım bilgisi, tasarım geldiyse iki eşit düğme
+function jobStatusCell(j) {
+  if (j.status === 'Tamamlama Onayı') {
+    return `<div class="stat-cell"><div class="stat-box">📨 Tamamlama Onayı</div><div class="stat-note">Onay Bekleyen sayfasından onaylayın</div></div>`;
+  }
+  const opt = (v, l) => `<option value="${v}" ${j.status === v ? 'selected' : ''}>${l}</option>`;
+  const extra = millChipHtml(j) + designStateChips(j, { noAccept: true, noDecline: true });
+  const rev = isDesignSubmitted(j)
+    ? `<div class="review-acts">
+        <button class="btn btn-sm btn-primary" title="Tasarımı onayla; iş Üretime geçer ve Kazıma panelinde sıraya girer" onclick="event.stopPropagation();approveDesign(${Number(j.id)})">✅ Onayla</button>
+        <button class="btn btn-sm btn-outline" title="Teknisyenden tasarım revizyonu iste" onclick="event.stopPropagation();requestDesignRevision(${Number(j.id)})">↩ Revizyon</button>
+      </div>` : '';
+  return `<div class="stat-cell"><select class="inp" title="Durumu değiştir" onchange="updateStat(${Number(j.id)},this.value)">
+      ${opt('Bekliyor', '⏳ Bekliyor')}${opt('Tasarımda', '🎨 Tasarımda')}${opt('Üretimde', '🔧 Üretimde')}${opt('Makyajda', '💄 Makyajda')}${opt('Tamamlandı', '✅ Tamamla')}
+    </select>${extra ? `<div>${extra}</div>` : ''}${rev}</div>`;
 }
 // Tarama düğmesi zaten 3D içeriyorsa aynı satırda ikinci kez gösterme
 function v3dBtnIfNoScan(j, cls) {
