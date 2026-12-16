@@ -1729,6 +1729,8 @@ function enterSession(t) {
   currentTech = { _staff: !!t._staff, id: t.id, name: t.name || '', spec: t.spec || '', pwSig: pwSignature(t.password), mill: t.mill === true || (Array.isArray(t.roles) && t.roles.includes('Kazımacı')), finish: t.finish === true || (Array.isArray(t.roles) && t.roles.includes('Makyajcı')) };
   setTimeout(() => { updateLabPushUI(); if (labPushActive()) enableLabPush(true); }, 600);
   techType = t.type === 'dis' ? 'dis' : 'ic'; // tip tanımlı değilse varsayılan: İç Teknisyen
+  // Dış teknisyen Makyaj ekranını kullanmaz (Makyajcı rolü işaretli olsa bile)
+  if (techType === 'dis') currentTech.finish = false;
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
   document.getElementById('app-screen').classList.remove('hidden');
@@ -1742,7 +1744,9 @@ function enterSession(t) {
   applyTechTypeUI();
   if (!t._staff) { startLiveData(); startChatDataListener(); }
   // Personel girişi: yalnız Kazıma / Makyaj ekranı (teknisyenin "İşlerim" sekmeleri gizli)
-  ['tab-dashboard', 'tab-orderform'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle('hidden', !!t._staff); });
+  // Sipariş Formu yalnız iç teknisyende (dış teknisyende sekme hiç görünmez)
+  document.getElementById('tab-dashboard').classList.toggle('hidden', !!t._staff);
+  document.getElementById('tab-orderform').classList.toggle('hidden', !!t._staff || techType !== 'ic');
   if (currentTech.mill) {
     try { document.getElementById('mill-group-cb').checked = millGroupByDisk = localStorage.getItem('mill_group') === '1'; } catch (e) {}
     startMillData();
@@ -1751,6 +1755,9 @@ function enterSession(t) {
     if (MILL_MODE || onlyMill) switchTechPage('mill');
   } else if (MILL_MODE) {
     toast('Bu hesapta ⚙️ Kazımacı rolü yok — yönetici Teknisyenler sayfasından ekleyebilir', 'error');
+  }
+  if (!currentTech.finish && FINISH_MODE) {
+    toast(techType === 'dis' ? 'Makyaj ekranı dış teknisyenlere kapalı' : 'Bu hesapta 💄 Makyajcı rolü yok — yönetici Teknisyenler sayfasından ekleyebilir', 'error');
   }
   if (currentTech.finish) {
     startFinishData();
@@ -4180,7 +4187,7 @@ async function millDownloadMany(ids, label) {
 let finJobs = [], finDoneToday = [];
 let _finRef = null, _finDoneRef = null, _finPrevIds = null, _finDayKey = '';
 let finFilter = 'queue', finSearch = '';
-function isFinishTech() { return !!(currentTech && currentTech.finish); }
+function isFinishTech() { return !!(currentTech && currentTech.finish && techType !== 'dis'); }
 function finStateOf(j) { const s = j && j.finish && j.finish.state; return s === 'work' ? 'work' : 'queue'; }
 function startFinishData() {
   if (_finRef || !isFinishTech()) return;
@@ -5027,6 +5034,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.15.1", "d": "16.12.2026", "t": "Dış teknisyende sade sekmeler", "items": ["Dış teknisyende Sipariş Formu ve Makyaj sekmeleri artık görünmez ve açılamaz (Makyajcı rolü işaretli olsa bile); yalnız İşlerim kalır", "Sipariş Formu sekmesinin dış teknisyende yanlışlıkla görünmesi düzeltildi", "İç teknisyende değişiklik yok"]},
   {"v": "2.15.0", "d": "16.12.2026", "t": "Sade İşlerim listesi", "items": ["İşlerim listesi tablo yerine sade satırlar: her iş tek satır (hasta, teslim, durum / hekim, iş, dişler, renk); dişler kısaltılır (11–18, 21–28 (16 diş))", "Düğmeler her satırda aynı yerde ve aynı genişlikte: ana düğme (Kabul Et / Tasarım Yükle / Revize Yükle), 📦 tarama, 🎨 tasarım, 🦷 3D, 💬 sohbet, ⋯ ayrıntı. Kullanılamayan düğme gri ve tıklanamaz (ör. kabul etmeden tarama)", "Üstteki kutular dokunulabilir: Kabul bekleyen / Geciken / Bugün·yarın teslim listeyi süzer, Bu ay tamamlanan o ayın listesini açar", "Hızlı süzgeçler: Yeni, Revizyon, Geciken, Bugün·yarın, Tasarımı yüklenmemiş, Yeni mesaj (sayılarıyla); seçim hatırlanır", "Yeni mesaj gelen işte 💬 üstünde kırmızı nokta; sohbet açılınca kaybolur", "İmplant parçaları kutusu ve uzun notlar \"⋯\" ayrıntıya taşındı; ayrıntıda \"📋 İş bilgisini kopyala\" düğmesi", "Bilgisayarda tasarım dosyalarını işin satırına sürükleyip bırakarak yükleme", "Aramada iş no, diş numarası, renk ve not da bulunur (birden çok kelime yazılabilir); \"/\" tuşu aramaya gider", "Bu ay tamamlanan sayısı dış teknisyende de doğru (tasarım onay tarihine göre); yazarken liste yenilense de yazdığınız not silinmez"]},
   {"v": "2.14.3", "d": "16.12.2026", "t": "Kazımada yalnız tasarımın 3D'si", "items": ["Kazıma ekranında 🦷 3D düğmesi yalnız tasarlanan işi (kron/köprü) gösterir; hekimin taraması ve çene modelleri açılmaz (gerekirse görüntüleyicideki listeden açılabilir)", "3D düğmesi yalnız işte 3D tasarım dosyası varsa tıklanabilir; tasarım yoksa gri görünür", "Üzerine gelince açılan küçük önizleme de yalnız tasarımı gösterir; Makyaj ekranı değişmedi"]},
   {"v": "2.14.2", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
