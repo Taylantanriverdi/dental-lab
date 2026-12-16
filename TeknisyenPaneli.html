@@ -476,37 +476,13 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .tk-q.warn b{background:#FBECEA;color:#8E2A23}
 .tk-q.on{background:#172A2E;border-color:#172A2E;color:#fff}.tk-q.on b{background:#0E6B6B;color:#fff}
 .tk-list .jl-h{border-left-width:0}
-.tk-row{position:relative}
-.tk-row.tk-isnew{background:#FFFBF0}
-.tk-row.tk-off{background:#F4F5F5}.tk-row.tk-off .jl-pt,.tk-row.tk-off .jl-l2{color:#7C8A8C}
-.tk-row.tk-drop{background:#E9F3F1;box-shadow:inset 0 0 0 3px #0E6B6B}
-.tk-row .jl-pt{font-size:14.5px}
-.tk-1l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.jl-sub.tk-red{color:#9C2F28;font-weight:600}
-.jl-st.tk-new{background:#FBF3E4;color:#7A5717}.jl-st.tk-bad{background:#FBECEA;color:#8E2A23}.jl-st.tk-wait{background:#FFF7E0;color:#8A5A12}
-.jl-act.tk{grid-template-columns:168px 58px 58px 62px 46px 42px}
-.jl-act.tk.ic{grid-template-columns:150px 46px 58px 58px 62px 46px 42px}
-.jl-act.tk.done{grid-template-columns:58px 58px 62px 46px 42px}
-.jl-act.tk .tk-status{height:40px;width:100%;font-size:12.5px;font-weight:600;padding:0 6px}
-.tk-acc{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:6px}
-.tk-acc .btn{width:100%}
-.tk-no{color:#9C2F28!important;padding:0!important}
 .tk-chat{position:relative}
 .tk-dot{position:absolute;top:5px;right:6px;width:9px;height:9px;border-radius:50%;background:#B83A32;box-shadow:0 0 0 2px #fff}
 .tk-more{display:none;grid-column:1/-1;background:#F7F9F8;border:1px solid #E3E8E6;border-radius:10px;padding:10px 12px;font-size:13px;color:#3d4f52;flex-direction:column;gap:6px}
-.tk-row.open .tk-more{display:flex}
-.tk-row.open .tk-more-btn{background:#172A2E;color:#fff;border-color:#172A2E}
 .tk-lbl{font-size:12.5px;font-weight:700;margin-top:2px}.tk-lbl small{font-weight:400;color:var(--text-soft)}
 .tk-more .implant-note-input{width:100%;max-width:520px;font:inherit;font-size:13px;padding:7px 9px;border:1.5px solid var(--border);border-radius:8px;resize:vertical}
 .tk-more-a{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tk-hint{font-size:12px;color:var(--text-soft)}
-@media(max-width:700px){
-  .jl-act.tk{grid-template-columns:minmax(0,1fr) 50px 50px 56px 44px 40px}
-  .jl-act.tk.ic{grid-template-columns:minmax(0,1fr) 44px 50px 50px 56px 44px 40px}
-  .jl-act.tk.done{grid-template-columns:repeat(3,minmax(0,1fr)) 44px 40px}
-  .jl-act.tk .btn{font-size:12.5px;padding:0 4px}
-  .tk-1l{white-space:normal}
-}
 .cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cred-forget{display:block;margin:10px auto 0;border:0;background:none;color:#8a9a9c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
 .v3d-any{font-weight:700}.v3d-none{opacity:.55;border-style:dashed !important}
@@ -520,6 +496,67 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .v3d-al-st.warn{color:#FFE3A6}.v3d-al-st.ok{color:#C9F2DE}
 .v3d-align .v3d-view{background:rgba(23,42,46,.9);color:#fff;padding:9px 13px}
 .v3d-align .v3d-view.on{background:#C8963E;color:#172A2E}
+/* İşlerim — sütunlu, sınırları belli liste (2.16.0) */
+.tk-row.open .tk-more{display:flex}
+.tk-row.open .tk-more-btn{background:#172A2E;color:#fff;border-color:#172A2E}
+.tk-list{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 150px 176px 146px;border:1.5px solid #CFD8D5}
+.tk-list.dis{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 250px}
+.tk-list.done{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 96px}
+.tk-head,.tk-row{display:grid;grid-template-columns:var(--tkc);column-gap:12px;align-items:center}
+.tk-head{padding:8px 14px 8px 17px;background:#E7ECEA;border-bottom:1.5px solid #CFD8D5;font-size:11.5px;font-weight:800;color:#56686B;text-transform:uppercase;letter-spacing:.04em}
+.tk-head .c{text-align:center}
+.tk-row{padding:10px 14px 10px 12px;border-bottom:1px solid #DCE3E1;border-left:5px solid transparent;row-gap:6px;background:#fff;transition:background .15s}
+.tk-list .tk-row:nth-of-type(odd){background:#FAFBFB}
+.tk-row:last-child{border-bottom:0}
+.tk-row:hover{background:#F1F6F4!important}
+.tk-row.late{border-left-color:#B83A32}.tk-row.today{border-left-color:#C8963E}.tk-row.soon{border-left-color:#0E6B6B}
+.tk-row.tk-isnew{background:#FFFBF0!important}
+.tk-row.tk-off{background:#F2F3F3!important}.tk-row.tk-off .tk-pt b,.tk-row.tk-off .tk-job b{color:#7C8A8C}
+.tk-row.tk-drop{background:#E9F3F1!important;box-shadow:inset 0 0 0 3px #0E6B6B}
+.tk-c{min-width:0;display:flex;flex-direction:column;gap:2px}
+.tk-pt b,.tk-job b{font-size:14px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-job b{font-weight:700;font-size:13.5px}
+.tk-pt small,.tk-job small{font-size:12px;color:#617376;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-due{display:flex;flex-direction:column;gap:1px;padding:4px 8px;border-radius:8px;background:#EEF1EF;color:#3d4f52;line-height:1.2}
+.tk-due b{font-size:13px;font-weight:800}.tk-due small{font-size:11.5px;font-weight:700}
+.tk-due.late{background:#FBECEA;color:#9C2F28}.tk-due.today{background:#FBF1DE;color:#87601A}.tk-due.soon{background:#E1EFEC;color:#0E6B6B}.tk-due.ok{background:#E8F4EC;color:#1E6B3A}
+.tk-st .tk-status{height:38px;width:100%;font-size:12.5px;font-weight:700;padding:0 6px;border-radius:8px}
+.tk-st .tk-status.isnew{border-color:#C8963E;background:#FFF8EA}
+.tk-ds{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-ds.bad{color:#9C2F28}.tk-ds.wait{color:#8A5A12}.tk-ds.ok{color:#1E6B3A}
+.tk-chip{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:700;background:#EEF1EF;color:#3d4f52;white-space:nowrap}
+.tk-chip.on{background:#E1EFEC;color:#0E6B6B}.tk-chip.new{background:#FBF3E4;color:#7A5717}.tk-chip.bad{background:#FBECEA;color:#8E2A23}.tk-chip.wait{background:#FFF7E0;color:#8A5A12}.tk-chip.ok{background:#E8F4EC;color:#1E6B3A}
+.tk-files,.tk-acts{display:grid;gap:6px;align-items:stretch}
+.tk-files{grid-template-columns:52px 52px 60px;justify-content:center}
+.tk-acts{grid-template-columns:150px 44px 40px;justify-content:end}
+.tk-acts.ic{grid-template-columns:46px 44px 40px}
+.tk-list.done .tk-acts.ic{grid-template-columns:44px 40px}
+.tk-files .btn,.tk-acts .btn{font-size:13px;padding:0 6px;height:38px;min-height:38px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;box-sizing:border-box}
+.tk-files .btn:disabled,.tk-acts .btn:disabled{background:#F1F3F2!important;color:#A7B3B1!important;border:1.5px solid #E1E6E4!important;box-shadow:none!important;cursor:not-allowed;opacity:1;filter:none!important}
+.tk-acc{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
+.tk-acc .btn{width:100%}
+.tk-no{color:#9C2F28!important;padding:0!important}
+.tk-notes{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;padding:6px 10px;margin-left:2px;border-radius:8px;background:#F4F6F5;border:1px solid #E3E8E6}
+.tk-note{font-size:12.5px;color:#4a5c5f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-note.bad{color:#9C2F28;font-weight:700}.tk-note.info{color:#0E6B6B;font-weight:600}
+@media(max-width:1100px){
+  .tk-list{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 140px 160px 140px}
+  .tk-list.dis{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 120px 160px 230px}
+  .tk-files{grid-template-columns:48px 48px 52px}
+  .tk-acts{grid-template-columns:140px 42px 38px}
+}
+@media(max-width:860px){
+  .tk-head{display:none}
+  .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pt due" "job job" "st st" "fi ac" "no no" "mo mo";padding:11px 12px}
+  .tk-row>.tk-pt{grid-area:pt}.tk-row>.tk-job{grid-area:job}.tk-row>.tk-c:nth-child(3){grid-area:due}.tk-row>.tk-st{grid-area:st}
+  .tk-row>.tk-files{grid-area:fi;justify-content:start}.tk-row>.tk-acts{grid-area:ac}.tk-row>.tk-notes{grid-area:no}.tk-row>.tk-more{grid-area:mo}
+  .tk-job small{white-space:normal}
+  .tk-st{flex-direction:row;align-items:center;gap:8px}.tk-st .tk-status{max-width:240px}
+}
+@media(max-width:480px){
+  .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-areas:"pt due" "job job" "st st" "fi fi" "ac ac" "no no" "mo mo"}
+  .tk-acts{justify-content:start}
+}
 </style>
 
 <!-- ═══ DIGICAD görsel kimliği (v2026-12) ═══
@@ -2313,61 +2350,85 @@ function tkCopyInfo(id) {
   if (j.dateout) lines.push(`Teslim: ${fmtDateTr(String(j.dateout).slice(0, 10))}`);
   tkCopy(lines.join('\n'), 'İş bilgisi');
 }
-function _tkFileBtns(j, open) {
-  const jid = Number(j.id), sc = _tkArr(j.files).length, dc = _tkArr(j.designFiles).length;
-  const v3 = _tkArr(j.files).concat(_tkArr(j.designFiles)).some(f => f && f.url && Viewer3D.isViewable(f.name || ''));
-  const lock = open ? '' : ' disabled title="Önce işi kabul edin"';
-  return `<button type="button" class="btn btn-outline"${!open ? lock : sc ? ` onclick="openFileManager(${jid},'scan')" title="Tarama dosyaları (${sc})"` : ' disabled title="Tarama dosyası yok"'}>📦 ${sc}</button>`
-    + `<button type="button" class="btn btn-outline"${dc ? ` onclick="openFileManager(${jid},'design')" title="Tasarım dosyaları (${dc})"` : ' disabled title="Henüz tasarım yüklenmedi"'}>🎨 ${dc}</button>`
-    + (open && v3 ? `<button type="button" class="btn btn-outline v3d-any" onclick="event.stopPropagation();openJob3D(${jid})" title="Tarama ve tasarımı 3D göster">🦷 3D</button>`
-      : `<button type="button" class="btn btn-outline" disabled title="${open ? 'Bu işte 3D dosya yok' : 'Önce işi kabul edin'}">🦷 3D</button>`)
-    + `<button type="button" class="btn btn-outline tk-chat" onclick="openJobChatById(${jid})" title="Sohbet" aria-label="Sohbet">💬${_tkUnread.has(jid) ? '<i class="tk-dot" aria-label="yeni mesaj"></i>' : ''}</button>`
-    + `<button type="button" class="btn btn-outline tk-more-btn" onclick="tkToggleMore(${jid})" title="Ayrıntılar" aria-label="Ayrıntılar" aria-expanded="${_tkOpen.has(jid)}">⋯</button>`;
+// ── Satır: sütunlu düzen (Hasta | İş · Hekim | Teslim | Durum | Dosyalar | İşlemler) ──
+function _tkDue(j, done) {
+  if (done) {
+    const dd = techDoneDate(j);
+    return `<div class="tk-due ok"><b>${dd ? escHtml(new Date(dd).toLocaleDateString('tr-TR')) : '—'}</b><small>${techType === 'dis' ? 'onaylandı' : 'tamamlandı'}</small></div>`;
+  }
+  const k = j.dateout ? String(j.dateout).slice(0, 10) : '';
+  if (!k) return '<div class="tk-due"><b>—</b><small>tarih yok</small></div>';
+  const days = Math.round((new Date(k + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+  const cls = days < 0 ? 'late' : days === 0 ? 'today' : days === 1 ? 'soon' : '';
+  const lbl = days < 0 ? `${-days} gün gecikti` : days === 0 ? 'bugün' : days === 1 ? 'yarın' : `${days} gün var`;
+  return `<div class="tk-due ${cls}"><b>${escHtml(fmtDateTr(k))}</b><small>${lbl}</small></div>`;
 }
-function _tkPrimary(j) {
+function _tkStatusCell(j, done) {
   const jid = Number(j.id);
+  const ds = j.designStatus === 'revision' ? '<small class="tk-ds bad">🔁 Revizyon istendi</small>'
+    : j.designStatus === 'submitted' ? '<small class="tk-ds wait">⏳ Tasarım kontrolde</small>'
+    : (j.designStatus === 'approved' && !done) ? '<small class="tk-ds ok">✅ Tasarım onaylı</small>' : '';
+  if (done) return `<span class="tk-chip ok">✅ ${techType === 'dis' ? 'Onaylandı' : 'Tamamlandı'}</span>`;
   if (techType === 'ic') {
     const opts = [['Tasarımda', '🎨 Tasarımda'], ['Üretimde', '🔧 Üretimde'], ['Makyajda', '💄 Makyajda'], ['Tamamlama Onayı', '✅ Bitti → Son kontrol']];
     const known = opts.some(o => o[0] === j.status);
-    return `<select class="status-select tk-status" onchange="techSetStatus(${jid},this.value)" aria-label="Durum">
-        ${known ? '' : `<option value="" disabled selected>${escHtml((JOB_STATUS_ICONS[j.status] || '') + ' ' + (j.status || '—'))}</option>`}
+    return `<select class="status-select tk-status${j.status === 'Bekliyor' ? ' isnew' : ''}" onchange="techSetStatus(${jid},this.value)" aria-label="Durum">
+        ${known ? '' : `<option value="" disabled selected>${escHtml(j.status === 'Bekliyor' ? '🆕 Yeni · Bekliyor' : ((JOB_STATUS_ICONS[j.status] || '') + ' ' + (j.status || '—')))}</option>`}
         ${opts.map(o => `<option value="${escHtml(o[0])}" ${j.status === o[0] ? 'selected' : ''}>${escHtml(o[1])}</option>`).join('')}
-      </select><button type="button" class="btn ${j.designStatus === 'revision' ? 'btn-danger' : 'btn-outline'}" onclick="tkPickDesign(${jid})" title="${j.designStatus === 'revision' ? 'Revize tasarım yükle' : 'Tasarım yükle'}" aria-label="Tasarım yükle">📤</button>`;
+      </select>${ds}`;
   }
-  if (_tkDeclined(j)) return `<button type="button" class="btn btn-outline tk-prim" onclick="acceptJob(${jid})">✅ Yine de kabul et</button>`;
-  if (!j.acceptedByTech) return `<div class="tk-acc"><button type="button" class="btn btn-success tk-prim" onclick="acceptJob(${jid})">✅ Kabul Et</button><button type="button" class="btn btn-outline tk-no" onclick="declineJob(${jid})" title="Reddet" aria-label="Reddet">⛔</button></div>`;
-  if (j.designStatus === 'approved') return `<button type="button" class="btn btn-outline tk-prim" disabled title="Tasarım onaylandı">✅ Onaylandı</button>`;
-  if (j.designStatus === 'revision') return `<button type="button" class="btn btn-danger tk-prim" onclick="tkPickDesign(${jid})">🔁 Revize Yükle</button>`;
-  return `<button type="button" class="btn btn-primary tk-prim" onclick="tkPickDesign(${jid})">📤 ${j.designStatus === 'submitted' ? 'Yeniden Yükle' : 'Tasarım Yükle'}</button>`;
+  if (_tkDeclined(j)) return '<span class="tk-chip bad">⛔ Reddettiniz</span>';
+  if (!j.acceptedByTech) return '<span class="tk-chip new">🆕 Kabul bekliyor</span>';
+  if (j.designStatus === 'revision') return '<span class="tk-chip bad">🔁 Revizyon</span>';
+  if (j.designStatus === 'submitted') return '<span class="tk-chip wait">⏳ Kontrolde</span>';
+  if (j.designStatus === 'approved') return '<span class="tk-chip ok">✅ Onaylandı</span>';
+  return '<span class="tk-chip on">🎨 Tasarımda</span>';
+}
+function _tkFileBtns(j, open) {
+  const jid = Number(j.id), sc = _tkArr(j.files).length, dc = _tkArr(j.designFiles).length;
+  const v3 = _tkArr(j.files).concat(_tkArr(j.designFiles)).some(f => f && f.url && Viewer3D.isViewable(f.name || ''));
+  return `<button type="button" class="btn btn-outline"${!open ? ' disabled title="Önce işi kabul edin"' : sc ? ` onclick="openFileManager(${jid},'scan')" title="Tarama dosyaları (${sc})"` : ' disabled title="Tarama dosyası yok"'}>📦 ${sc}</button>`
+    + `<button type="button" class="btn btn-outline"${dc ? ` onclick="openFileManager(${jid},'design')" title="Tasarım dosyaları (${dc})"` : ' disabled title="Henüz tasarım yüklenmedi"'}>🎨 ${dc}</button>`
+    + (open && v3 ? `<button type="button" class="btn btn-outline v3d-any" onclick="event.stopPropagation();openJob3D(${jid})" title="Tarama ve tasarımı 3D göster">🦷 3D</button>`
+      : `<button type="button" class="btn btn-outline" disabled title="${open ? 'Bu işte 3D dosya yok' : 'Önce işi kabul edin'}">🦷 3D</button>`);
+}
+function _tkActBtns(j, done) {
+  const jid = Number(j.id);
+  let prim = '';
+  if (!done) {
+    if (techType === 'ic') prim = `<button type="button" class="btn ${j.designStatus === 'revision' ? 'btn-danger' : 'btn-outline'}" onclick="tkPickDesign(${jid})" title="${j.designStatus === 'revision' ? 'Revize tasarım yükle' : 'Tasarım yükle'}" aria-label="Tasarım yükle">📤</button>`;
+    else if (_tkDeclined(j)) prim = `<button type="button" class="btn btn-outline tk-prim" onclick="acceptJob(${jid})">✅ Yine de kabul et</button>`;
+    else if (!j.acceptedByTech) prim = `<div class="tk-acc"><button type="button" class="btn btn-success tk-prim" onclick="acceptJob(${jid})">✅ Kabul Et</button><button type="button" class="btn btn-outline tk-no" onclick="declineJob(${jid})" title="Reddet" aria-label="Reddet">⛔</button></div>`;
+    else if (j.designStatus === 'approved') prim = `<button type="button" class="btn btn-outline tk-prim" disabled title="Tasarım onaylandı">✅ Onaylandı</button>`;
+    else if (j.designStatus === 'revision') prim = `<button type="button" class="btn btn-danger tk-prim" onclick="tkPickDesign(${jid})">🔁 Revize Yükle</button>`;
+    else prim = `<button type="button" class="btn btn-primary tk-prim" onclick="tkPickDesign(${jid})">📤 ${j.designStatus === 'submitted' ? 'Yeniden Yükle' : 'Tasarım Yükle'}</button>`;
+  }
+  return prim
+    + `<button type="button" class="btn btn-outline tk-chat" onclick="openJobChatById(${jid})" title="Sohbet" aria-label="Sohbet">💬${_tkUnread.has(jid) ? '<i class="tk-dot" aria-label="yeni mesaj"></i>' : ''}</button>`
+    + `<button type="button" class="btn btn-outline tk-more-btn" onclick="tkToggleMore(${jid})" title="Ayrıntılar" aria-label="Ayrıntılar" aria-expanded="${_tkOpen.has(jid)}">⋯</button>`;
+}
+function _tkHeadHtml(done) {
+  return `<div class="tk-head" aria-hidden="true"><span>Hasta</span><span>İş · Hekim</span><span>${done ? (techType === 'dis' ? 'Onay' : 'Bitiş') : 'Teslim'}</span><span>Durum</span><span class="c">Dosyalar</span><span class="c">İşlemler</span></div>`;
 }
 function techRowHtml(j, done) {
   const jid = Number(j.id), u = millUrgency(j), open = _tkAccepted(j), isNew = _tkIsNew(j), declined = _tkDeclined(j);
   const tt = _tkTeethText(j);
-  const chips = [];
-  if (done) { const dd = techDoneDate(j); chips.push(`<span class="mill-due">✅ ${dd ? escHtml(new Date(dd).toLocaleDateString('tr-TR')) : 'Tamamlandı'}</span>`); }
-  else chips.push(`<span class="mill-due ${u.cls}">${escHtml(u.label)}</span>`);
-  if (isNew) chips.push(`<span class="jl-st tk-new">🆕 ${techType === 'ic' ? 'Yeni' : 'Kabul bekliyor'}</span>`);
-  if (declined) chips.push('<span class="jl-st tk-bad">⛔ Reddettiniz</span>');
-  // Dış teknisyende durum hep "Tasarımda" olduğu için yalnız tasarım henüz gönderilmemişken gösterilir
-  if (!done && j.status && !isNew && !declined && (techType === 'ic' || !j.designStatus)) chips.push(`<span class="jl-st on">${escHtml((JOB_STATUS_ICONS[j.status] || '') + ' ' + j.status)}</span>`);
-  if (j.designStatus === 'revision') chips.push('<span class="jl-st tk-bad">🔁 Revizyon</span>');
-  else if (j.designStatus === 'submitted') chips.push('<span class="jl-st tk-wait">⏳ Kontrolde</span>');
-  else if (j.designStatus === 'approved' && !done) chips.push('<span class="jl-st on">✅ Tasarım onaylı</span>');
-  if (j.orderGroupId) chips.push(`<span class="jl-st" title="Aynı siparişin ${escHtml(j.orderGroupTotal || '')} kaleminden biri">🔗 ${(Number(j.orderGroupIndex) || 0) + 1}/${escHtml(j.orderGroupTotal || '?')}</span>`);
-  const l2 = [`<span>${displayDoctorName(j.drName)}</span>`, `<b>${escHtml(j.type || '—')}</b>`];
-  if (tt) l2.push(`<span title="${escHtml(_tkTeethArr(j).join(', '))}">🦷 ${escHtml(tt)}</span>`);
-  if (j.toothColor) l2.push(`🎨 ${escHtml(j.toothColor)}`);
-  if (j.implantBrand) l2.push(`🔩 ${escHtml(j.implantBrand)}`);
-  const subs = [];
-  if (j.designStatus === 'revision') subs.push(`<div class="jl-sub tk-red">🔁 Revizyon istendi${j.designRevisionNote ? ': ' + escHtml(j.designRevisionNote) : ''}</div>`);
-  if (techType === 'ic' && j.completionRejectReason && j.status !== 'Tamamlandı') subs.push(`<div class="jl-sub tk-red">↩ Son kontrol reddi: ${escHtml(j.completionRejectReason)}</div>`);
-  if (declined) subs.push(`<div class="jl-sub tk-red">⛔ Reddettiniz${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''} — laboratuvar yeniden atayacak</div>`);
-  if (j.note) { const n = String(j.note); subs.push(`<div class="jl-sub tk-1l" title="${escHtml(n)}">📝 ${escHtml(n.length > 110 ? n.slice(0, 110) + '…' : n)}</div>`); }
-  if (j.implantParts) subs.push(`<div class="jl-sub info">🔩 Parça notu: ${escHtml(String(j.implantParts).slice(0, 90))}${String(j.implantParts).length > 90 ? '…' : ''}</div>`);
-  const cls = ['jl-row', 'nocb', 'tk-row', done ? '' : u.cls, j.designStatus === 'revision' && !done ? 'late' : '', declined ? 'tk-off' : '', isNew ? 'tk-isnew' : '', _tkOpen.has(jid) ? 'open' : ''].filter(Boolean).join(' ');
+  const dr = techType === 'dis' ? maskDoctorName(j.drName) : (j.drName || '—');
+  const meta = [dr];
+  if (tt) meta.push('🦷 ' + tt);
+  if (j.toothColor) meta.push('🎨 ' + j.toothColor);
+  if (j.implantBrand) meta.push('🔩 ' + j.implantBrand);
+  const notes = [];
+  if (!done && j.designStatus === 'revision') notes.push(['bad', '🔁 Revizyon: ' + (j.designRevisionNote || 'istendi')]);
+  if (techType === 'ic' && j.completionRejectReason && j.status !== 'Tamamlandı') notes.push(['bad', '↩ Son kontrol reddi: ' + j.completionRejectReason]);
+  if (declined) notes.push(['bad', '⛔ Reddettiniz' + (j.techDeclineReason ? ': ' + j.techDeclineReason : '') + ' — laboratuvar yeniden atayacak']);
+  if (j.note) notes.push(['', '📝 ' + j.note]);
+  if (j.implantParts) notes.push(['info', '🔩 Parça notu: ' + j.implantParts]);
+  const cls = ['tk-row', done ? 'done' : (j.designStatus === 'revision' ? 'late' : u.cls), declined ? 'tk-off' : '', isNew ? 'tk-isnew' : '', _tkOpen.has(jid) ? 'open' : ''].filter(Boolean).join(' ');
   const canUp = !done && open && j.designStatus !== 'approved';
   const more = `<div class="tk-more">
       ${tt ? `<div><b>Dişler:</b> ${escHtml(_tkTeethArr(j).join(', '))}</div>` : ''}
+      ${j.toothColor ? `<div><b>Renk:</b> ${escHtml(j.toothColor)}</div>` : ''}
       ${j.note ? `<div><b>Not:</b> ${escHtml(j.note)}</div>` : ''}
       ${j.dispatchNote ? `<div><b>🚚 Gönderim notu:</b> ${escHtml(j.dispatchNote)}</div>` : ''}
       ${j.acceptedAt && techType !== 'ic' ? `<div><b>Kabul:</b> ${escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR'))}</div>` : ''}
@@ -2377,12 +2438,13 @@ function techRowHtml(j, done) {
       <div class="tk-more-a"><button type="button" class="btn btn-outline btn-sm" onclick="tkCopyInfo(${jid})">📋 İş bilgisini kopyala</button>${canUp ? '<span class="tk-hint">İpucu: tasarım dosyalarını bu satırın üstüne sürükleyip bırakarak da yükleyebilirsiniz</span>' : ''}</div>
     </div>`;
   return `<div class="${cls}" id="tk-row-${jid}" data-id="${jid}"${canUp ? ' data-drop="1"' : ''}>
-    <div class="jl-main">
-      <div class="jl-l1"><span class="jl-pt">${escHtml(j.patient || '—')}</span><span class="mill-id">#${jid}</span>${chips.join('')}</div>
-      <div class="jl-l2">${l2.join(' · ')}</div>
-      ${subs.join('')}
-    </div>
-    <div class="jl-act tk ${techType === 'ic' ? 'ic' : ''} ${done ? 'done' : ''}">${done ? '' : _tkPrimary(j)}${_tkFileBtns(j, open)}</div>
+    <div class="tk-c tk-pt"><b title="${escHtml(j.patient || '')}">${escHtml(j.patient || '—')}</b><small>#${jid}${j.orderGroupId ? ` · 🔗 ${(Number(j.orderGroupIndex) || 0) + 1}/${escHtml(j.orderGroupTotal || '?')}` : ''}</small></div>
+    <div class="tk-c tk-job"><b title="${escHtml(j.type || '')}">${escHtml(j.type || '—')}</b><small title="${escHtml(meta.join(' · '))}">${escHtml(meta.join(' · '))}</small></div>
+    <div class="tk-c">${_tkDue(j, done)}</div>
+    <div class="tk-c tk-st">${_tkStatusCell(j, done)}</div>
+    <div class="tk-c tk-files">${_tkFileBtns(j, open)}</div>
+    <div class="tk-c tk-acts ${techType === 'ic' || done ? 'ic' : ''}">${_tkActBtns(j, done)}</div>
+    ${notes.length ? `<div class="tk-notes">${notes.map(n => `<div class="tk-note ${n[0]}" title="${escHtml(n[1])}">${escHtml(n[1])}</div>`).join('')}</div>` : ''}
     ${more}
     ${canUp ? `<input type="file" id="design-upload-${jid}" multiple style="display:none" onchange="onDesignFilesPicked(${jid}, this.files); this.value=''">` : ''}
   </div>`;
@@ -2421,7 +2483,7 @@ function renderJobsByStage() {
         : `<div class="empty-state"><div class="icon">🎉</div><h4>Devam eden işiniz yok</h4><p style="font-size:12px">Tüm işler tamamlandı!</p></div>`;
       return;
     }
-    el.innerHTML = `<div class="jl tk-list"><div class="jl-h"><span class="jl-hn">${active.length} iş · ${techType === 'ic' ? 'yeni gelenler ve revizyonlar üstte, sonra teslim tarihine göre' : 'kabul bekleyenler ve revizyonlar üstte, sonra teslim tarihine göre'}</span></div>${active.map(j => techRowHtml(j, false)).join('')}</div>`;
+    el.innerHTML = `<div class="jl tk-list ${techType === 'dis' ? 'dis' : ''}"><div class="jl-h"><span class="jl-hn">${active.length} iş · ${techType === 'ic' ? 'yeni gelenler ve revizyonlar üstte, sonra teslim tarihine göre' : 'kabul bekleyenler ve revizyonlar üstte, sonra teslim tarihine göre'}</span></div>${_tkHeadHtml(false)}${active.map(j => techRowHtml(j, false)).join('')}</div>`;
   });
 }
 function renderCompletedJobs() {
@@ -2444,7 +2506,7 @@ function renderCompletedJobs() {
         : `<div class="empty-state"><div class="icon">✅</div><h4>Tamamlanan iş yok</h4><p style="font-size:12px">Henüz tamamladığınız bir iş yok.</p></div>`;
       return;
     }
-    el.innerHTML = `<div class="jl tk-list"><div class="jl-h"><span class="jl-hn">${done.length} iş · en son ${techType === 'dis' ? 'onaylanan' : 'tamamlanan'} üstte</span></div>${done.map(j => techRowHtml(j, true)).join('')}</div>`;
+    el.innerHTML = `<div class="jl tk-list done"><div class="jl-h"><span class="jl-hn">${done.length} iş · en son ${techType === 'dis' ? 'onaylanan' : 'tamamlanan'} üstte</span></div>${_tkHeadHtml(true)}${done.map(j => techRowHtml(j, true)).join('')}</div>`;
   });
 }
 // Tasarım dosyasını satırın üstüne sürükle-bırak ile yükleme (bilgisayarda)
@@ -5034,6 +5096,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.16.0", "d": "16.12.2026", "t": "Sınırları belli İşlerim listesi", "items": ["İşlerim listesi başlıklı sütunlara ayrıldı: Hasta · İş/Hekim · Teslim · Durum · Dosyalar · İşlemler; her bilgi kendi sütununda, yazılar iç içe geçmez", "Satırlar arasında belirgin çizgi ve sırayla açık/beyaz zemin; geciken / bugün / yarın teslim işler soldaki renkli çizgiden tanınır", "Teslim sütunu tarihi ve altında \"2 gün gecikti / bugün / yarın / 5 gün var\" yazar", "Durum tek yerde: iç teknisyende yalnız açılır menü (ayrı rozet kaldırıldı), dış teknisyende tek etiket", "Uzun hekim/diş/renk yazısı tek satırda kısalır, üzerine gelince tamamı görünür; not ve revizyon açıklaması satırın altında ayrı kutuda tek satır, tamamı ⋯ içinde", "Telefonda satır düzenli bir kart olarak alt alta dizilir"]},
   {"v": "2.15.1", "d": "16.12.2026", "t": "Dış teknisyende sade sekmeler", "items": ["Dış teknisyende Sipariş Formu ve Makyaj sekmeleri artık görünmez ve açılamaz (Makyajcı rolü işaretli olsa bile); yalnız İşlerim kalır", "Sipariş Formu sekmesinin dış teknisyende yanlışlıkla görünmesi düzeltildi", "İç teknisyende değişiklik yok"]},
   {"v": "2.15.0", "d": "16.12.2026", "t": "Sade İşlerim listesi", "items": ["İşlerim listesi tablo yerine sade satırlar: her iş tek satır (hasta, teslim, durum / hekim, iş, dişler, renk); dişler kısaltılır (11–18, 21–28 (16 diş))", "Düğmeler her satırda aynı yerde ve aynı genişlikte: ana düğme (Kabul Et / Tasarım Yükle / Revize Yükle), 📦 tarama, 🎨 tasarım, 🦷 3D, 💬 sohbet, ⋯ ayrıntı. Kullanılamayan düğme gri ve tıklanamaz (ör. kabul etmeden tarama)", "Üstteki kutular dokunulabilir: Kabul bekleyen / Geciken / Bugün·yarın teslim listeyi süzer, Bu ay tamamlanan o ayın listesini açar", "Hızlı süzgeçler: Yeni, Revizyon, Geciken, Bugün·yarın, Tasarımı yüklenmemiş, Yeni mesaj (sayılarıyla); seçim hatırlanır", "Yeni mesaj gelen işte 💬 üstünde kırmızı nokta; sohbet açılınca kaybolur", "İmplant parçaları kutusu ve uzun notlar \"⋯\" ayrıntıya taşındı; ayrıntıda \"📋 İş bilgisini kopyala\" düğmesi", "Bilgisayarda tasarım dosyalarını işin satırına sürükleyip bırakarak yükleme", "Aramada iş no, diş numarası, renk ve not da bulunur (birden çok kelime yazılabilir); \"/\" tuşu aramaya gider", "Bu ay tamamlanan sayısı dış teknisyende de doğru (tasarım onay tarihine göre); yazarken liste yenilense de yazdığınız not silinmez"]},
   {"v": "2.14.3", "d": "16.12.2026", "t": "Kazımada yalnız tasarımın 3D'si", "items": ["Kazıma ekranında 🦷 3D düğmesi yalnız tasarlanan işi (kron/köprü) gösterir; hekimin taraması ve çene modelleri açılmaz (gerekirse görüntüleyicideki listeden açılabilir)", "3D düğmesi yalnız işte 3D tasarım dosyası varsa tıklanabilir; tasarım yoksa gri görünür", "Üzerine gelince açılan küçük önizleme de yalnız tasarımı gösterir; Makyaj ekranı değişmedi"]},
