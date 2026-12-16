@@ -161,6 +161,28 @@ select.inp{cursor:pointer}
 .col-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:20px;font-size:9.5px;font-weight:700;background:#fff;border:1px solid #ddd;margin-left:4px;white-space:nowrap;vertical-align:middle}
 .col-chip i{width:9px;height:9px;border-radius:3px;border:1px solid #ccc;display:inline-block}
 .ic-tag{font-size:12px;cursor:help;margin-left:3px}
+/* v2.25 — İş Düzenle: tarama ve tasarım iki ayrı, renkli kutu; birbirine karışmaz */
+.ef-box{border:1.5px solid var(--border);border-radius:12px;padding:10px 12px 12px;background:#FAFCFB}
+.ef-box.ef-design{border-color:#f0abfc;background:#fdf8ff}
+.ef-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-bottom:8px}
+.ef-head b{font-size:12.5px;letter-spacing:.2px;color:var(--text)}
+.ef-design .ef-head b{color:#a21caf}
+.ef-head span{font-size:10.5px;color:var(--text-soft)}
+.ef-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.ef-list:empty{display:none}
+.ef-row{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#fff;border-radius:8px;border:1px solid var(--border)}
+.ef-design .ef-row{border-color:#f5d0fe}
+.ef-row .nm{flex:1;min-width:0;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ef-row .by{font-size:10px;color:var(--text-soft);white-space:nowrap}
+.ef-row a{font-size:11px;color:var(--primary)}
+.ef-row .b3d{font-size:11px;font-weight:700;color:#fff;background:var(--primary);border:0;border-radius:6px;padding:3px 8px;cursor:pointer}
+.ef-row .rm{background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;padding:2px 4px}
+.ef-drop{border:2px dashed var(--border);border-radius:10px;padding:12px;text-align:center;cursor:pointer;font-size:12px;color:var(--text-soft);transition:all .15s;background:#fff}
+.ef-design .ef-drop{border-color:#f0abfc}
+.ef-drop.drag{border-color:var(--primary);background:#E6F1F0;color:var(--primary)}
+.ef-design .ef-drop.drag{border-color:#a21caf;background:#fdf4ff;color:#a21caf}
+.ef-acts{display:flex;gap:6px;margin-top:8px}
+.ef-acts .btn:disabled{opacity:1}
 .dl2-acts{display:grid;grid-template-columns:164px 60px;gap:5px;justify-content:end}
 .dl2-acts .btn{width:100%;height:32px;min-height:32px;justify-content:center;padding:0 6px;margin:0}
 .badge.badge-fw{display:inline-block;min-width:112px;text-align:center}
@@ -1264,21 +1286,22 @@ body{background:var(--bg)}
       <div class="form-group"><label>Teslim Tarihi</label><input type="date" id="edit-dateout" class="inp inp-w100"></div>
       <div class="form-group"><label>🎨 Diş Rengi</label><div id="edit-color-picker"></div><div id="edit-color-display" style="margin-top:6px"></div></div>
       <div class="form-group"><label>Teknisyen</label><select id="edit-tech" class="inp inp-w100"><option value="">Atanmamış</option></select></div>
-      <div class="form-group">
-        <label>📎 Tarama Dosyaları <span style="font-weight:400;color:var(--text-soft)">(sistem dışından gelen işler için)</span></label>
-        <div id="edit-files-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px"></div>
-        <div id="edit-dropzone" onclick="document.getElementById('edit-file-input').click()"
-             style="border:2px dashed var(--border);border-radius:10px;padding:14px;text-align:center;cursor:pointer;font-size:12px;color:var(--text-soft);transition:all .15s">
-          ☁️ Dosya eklemek için dokunun ya da sürükleyin
-        </div>
+      <div class="form-group ef-box ef-scan">
+        <div class="ef-head"><b>📦 Tarama dosyaları</b><span>hekimden gelen ağız taraması · alt/üst çene, kapanış</span></div>
+        <div id="edit-files-list" class="ef-list"></div>
+        <div id="edit-dropzone" class="ef-drop" onclick="document.getElementById('edit-file-input').click()">☁️ <b>Tarama</b> eklemek için dokunun ya da buraya sürükleyin</div>
         <input type="file" id="edit-file-input" multiple style="display:none" onchange="onEditFilesPicked(this.files)">
         <div id="edit-upload-note" style="font-size:11px;color:var(--warning);margin-top:6px;display:none">⏳ Dosya yükleme servisine bağlanılıyor…</div>
       </div>
-      <div class="form-group" id="edit-design-files-group" style="display:none">
-        <label>🎨 Tasarım Dosyaları <span style="font-weight:400;color:var(--text-soft)">(teknisyen tarafından yüklendi)</span></label>
-        <div id="edit-design-files-list" style="display:flex;flex-direction:column;gap:6px"></div>
-        <button type="button" class="btn btn-sm btn-outline" id="edit-design-download-btn" onclick="downloadAllJobDesignFiles(editingJobId)" style="margin-top:8px">📦 Tümünü İndir</button>
-        <button type="button" class="btn btn-sm btn-primary" onclick="open3DById(editingJobId)" style="margin-top:8px">🦷 3D görüntüle</button>
+      <div class="form-group ef-box ef-design" id="edit-design-files-group" style="display:none">
+        <div class="ef-head"><b>🎨 Tasarım dosyaları</b><span>kazımaya gidecek tasarım · Kazıma panelinde yalnız bunlar görünür</span></div>
+        <div id="edit-design-files-list" class="ef-list"></div>
+        <div id="edit-design-dropzone" class="ef-drop" onclick="document.getElementById('edit-design-input').click()">☁️ <b>Tasarım</b> eklemek için dokunun ya da buraya sürükleyin</div>
+        <input type="file" id="edit-design-input" multiple style="display:none" onchange="onEditDesignPicked(this.files)">
+        <div class="ef-acts">
+          <button type="button" class="btn btn-sm btn-outline" id="edit-design-download-btn" onclick="downloadAllJobDesignFiles(editingJobId)">📦 Tümünü İndir</button>
+          <button type="button" class="btn btn-sm btn-primary" id="edit-design-3d-btn" onclick="open3DById(editingJobId)">🦷 3D görüntüle</button>
+        </div>
       </div>
       <div class="form-group" id="edit-mill-group" style="display:none">
         <label>⚙️ Kazıma / 💄 Makyaj geçmişi</label>
@@ -5850,18 +5873,22 @@ let _editJobFiles = []; // [{name, url, size, uploading, error}]
 function renderEditFilesList() {
   const el = document.getElementById('edit-files-list');
   if (!el) return;
-  if (!_editJobFiles.length) { el.innerHTML = ''; return; }
-  el.innerHTML = _editJobFiles.map((f, i) => {
-    const icon = f.error ? '⚠️' : (f.uploading ? '⏳' : '📄');
-    return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#F4F7F6;border-radius:8px;border:1px solid var(--border)">
+  el.innerHTML = _editJobFiles.map((f, i) => _efRowHtml(f, i, 'scan')).join('');
+}
+// Bir dosya satırı (tarama ya da tasarım). kind yalnızca hangi listeden
+// silineceğini belirler; iki liste ayrı dizilerde tutulur, birbirine geçmez.
+function _efRowHtml(f, i, kind) {
+  const icon = f.error ? '⚠️' : (f.uploading ? '⏳' : (kind === 'design' ? '🎨' : '📄'));
+  return `<div class="ef-row">
       <span>${icon}</span>
-      <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
-      ${f.uploading ? `<span style="font-size:10px;color:var(--text-soft)">${f.progress||0}%</span>` : ''}
-      ${f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">İndir</a>` : ''}
-      ${f.url && Viewer3D.isViewable(f.name) && editingJobId != null ? `<button type="button" onclick="open3DById(editingJobId)" style="font-size:11px;font-weight:700;color:#fff;background:var(--primary);border:0;border-radius:6px;padding:3px 8px;cursor:pointer">🦷 3D</button>` : ''}
-      <button type="button" onclick="removeEditFile(${i})" title="Kaldır" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;padding:2px 4px">✕</button>
+      <span class="nm" title="${escHtml(f.name)}">${escHtml(f.name)}</span>
+      ${f.uploading ? `<span class="by">${f.progress||0}%</span>` : ''}
+      ${f.error ? `<span class="by" style="color:var(--danger)">yüklenemedi</span>` : ''}
+      ${!f.uploading && f.uploadedBy ? `<span class="by">${escHtml(f.uploadedBy)}</span>` : ''}
+      ${f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener">İndir</a>` : ''}
+      ${f.url && Viewer3D.isViewable(f.name) && editingJobId != null && !f.isNew ? `<button type="button" class="b3d" onclick="open3DById(editingJobId)">🦷 3D</button>` : ''}
+      <button type="button" class="rm" onclick="${kind === 'design' ? 'removeEditDesignFile' : 'removeEditFile'}(${i})" title="Listeden kaldır (Güncelle'ye basınca kaydedilir)">✕</button>
     </div>`;
-  }).join('');
 }
 
 function removeEditFile(idx) {
@@ -5869,22 +5896,30 @@ function removeEditFile(idx) {
   renderEditFilesList();
 }
 
-// ── Teknisyenin yüklediği Tasarım Dosyaları (salt okunur + indirilebilir) ──
+// ── Tasarım Dosyaları: teknisyenin yükledikleri + yöneticinin buradan
+// eklediği tasarımlar. Taramalardan AYRI dizide (_editDesignFiles) tutulur,
+// iş kaydında designFiles alanına yazılır (Teknisyen/Kazıma paneli de bunu okur).
+let _editDesignFiles = [], _editDesignOrigUrls = [];
+function renderEditDesignList() {
+  const el = document.getElementById('edit-design-files-list');
+  if (!el) return;
+  el.innerHTML = _editDesignFiles.map((f, i) => _efRowHtml(f, i, 'design')).join('');
+  const has = _editDesignFiles.some(f => f.url && !f.isNew);
+  const dl = document.getElementById('edit-design-download-btn'), v = document.getElementById('edit-design-3d-btn');
+  if (dl) { dl.disabled = !has; dl.title = has ? 'Kayıtlı tasarımların hepsini indir' : 'Kayıtlı tasarım yok'; }
+  if (v) { v.disabled = !has; v.title = has ? 'Tarama + tasarımı 3D göster' : 'Kayıtlı tasarım yok'; }
+}
+function removeEditDesignFile(idx) {
+  _editDesignFiles.splice(idx, 1);
+  renderEditDesignList();
+}
 function renderEditDesignFilesList(j) {
   const group = document.getElementById('edit-design-files-group');
-  const el = document.getElementById('edit-design-files-list');
-  if (!group || !el) return;
-  const files = Array.isArray(j.designFiles) ? j.designFiles : [];
-  if (!files.length) { group.style.display = 'none'; el.innerHTML = ''; return; }
+  if (!group) return;
   group.style.display = 'block';
-  el.innerHTML = files.map(f => `
-    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#F4F7F6;border-radius:8px;border:1px solid var(--border)">
-      <span>🎨</span>
-      <span style="flex:1;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</span>
-      ${f.uploadedBy ? `<span style="font-size:10px;color:var(--text-soft)">${escHtml(f.uploadedBy)}</span>` : ''}
-      <a href="${safeUrl(f.url)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--primary)">İndir</a>
-      ${f.url && Viewer3D.isViewable(f.name) ? `<button type="button" onclick="open3DById(${Number(j.id)})" style="font-size:11px;font-weight:700;color:#fff;background:var(--primary);border:0;border-radius:6px;padding:3px 8px;cursor:pointer">🦷 3D</button>` : ''}
-    </div>`).join('');
+  _editDesignFiles = Array.isArray(j.designFiles) ? j.designFiles.map(f => ({ ...f, uploading: false, error: false })) : [];
+  _editDesignOrigUrls = _editDesignFiles.map(f => f.url).filter(Boolean);
+  renderEditDesignList();
 
   // Teknisyenin tasarım yüklerken düştüğü implant parçaları notu (varsa)
   const noteGroup = document.getElementById('edit-implant-note-group');
@@ -6062,16 +6097,26 @@ async function downloadAllJobDesignFiles(jobId) {
   }
 }
 
-(function bindEditDropzone() {
-  const dz = document.getElementById('edit-dropzone');
-  if (!dz) return;
-  ['dragenter','dragover'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.style.borderColor = 'var(--primary)'; dz.style.background = 'var(--primary-light,#E1EFEC)'; }));
-  ['dragleave','drop'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); dz.style.borderColor = ''; dz.style.background = ''; }));
-  dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) onEditFilesPicked(e.dataTransfer.files); });
+(function bindEditDropzones() {
+  [['edit-dropzone', 'scan'], ['edit-design-dropzone', 'design']].forEach(([id, kind]) => {
+    const dz = document.getElementById(id);
+    if (!dz) return;
+    ['dragenter','dragover'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dz.classList.add('drag'); }));
+    ['dragleave','drop'].forEach(evt => dz.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) _editUpload(e.dataTransfer.files, kind); });
+  });
 })();
 
-async function onEditFilesPicked(fileListObj) {
-  const files = Array.from(fileListObj);
+function onEditFilesPicked(fileListObj) { return _editUpload(fileListObj, 'scan'); }
+function onEditDesignPicked(fileListObj) { return _editUpload(fileListObj, 'design'); }
+
+// Tarama → adminJobScans/…  ·  Tasarım → adminJobDesigns/…  (ayrı klasör,
+// ayrı liste). Dosya yalnızca bırakıldığı kutunun listesine eklenir.
+async function _editUpload(fileListObj, kind) {
+  const files = Array.from(fileListObj || []);
+  const inputId = kind === 'design' ? 'edit-design-input' : 'edit-file-input';
+  const list = () => kind === 'design' ? _editDesignFiles : _editJobFiles;
+  const redraw = () => kind === 'design' ? renderEditDesignList() : renderEditFilesList();
   if (!files.length) return;
 
   const noteEl = document.getElementById('edit-upload-note');
@@ -6085,38 +6130,40 @@ async function onEditFilesPicked(fileListObj) {
     if (noteEl) noteEl.style.display = 'none';
     if (!_adminStorageAuthReady) {
       toast('Dosya yükleme servisine bağlanılamadı — internet bağlantınızı kontrol edin', 'error');
-      document.getElementById('edit-file-input').value = '';
+      const inp = document.getElementById(inputId); if (inp) inp.value = '';
       return;
     }
   }
 
-  const subId = editingJobId || Date.now();
+  const subId = editingJobId || _editingPendingId || Date.now();
+  const folder = kind === 'design' ? 'adminJobDesigns' : 'adminJobScans';
   files.forEach(file => {
-    const entry = { name: file.name, size: file.size, url: null, uploading: true, error: false, progress: 0 };
-    _editJobFiles.push(entry);
-    renderEditFilesList();
+    const entry = { name: file.name, size: file.size, url: null, uploading: true, error: false, progress: 0, isNew: true };
+    if (kind === 'design') { entry.uploadedBy = 'Yönetici'; entry.uploadedAt = new Date().toISOString(); }
+    list().push(entry);
+    redraw();
 
-    const path = `adminJobScans/${_workspace||'digicad'}/${subId}/${Date.now()}_${file.name}`;
+    const path = `${folder}/${_workspace||'digicad'}/${subId}/${Date.now()}_${file.name}`;
     const ref = fbStorage.ref(userStoragePath(path));
     const task = ref.put(file);
 
     task.on('state_changed',
-      snap => { entry.progress = Math.round((snap.bytesTransferred / snap.totalBytes) * 100); renderEditFilesList(); },
+      snap => { entry.progress = Math.round((snap.bytesTransferred / snap.totalBytes) * 100); redraw(); },
       err => {
         console.error('Dosya yükleme hatası:', err);
         entry.uploading = false; entry.error = true;
-        renderEditFilesList();
+        redraw();
         if (isStorageDenied(err)) showStorageHelp();
         else toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error');
       },
       async () => {
         try { entry.url = await task.snapshot.ref.getDownloadURL(); entry.uploading = false; }
         catch(e) { entry.error = true; entry.uploading = false; }
-        renderEditFilesList();
+        redraw();
       }
     );
   });
-  document.getElementById('edit-file-input').value = '';
+  const inp = document.getElementById(inputId); if (inp) inp.value = '';
 }
 
 function closeJobEditModal() {
@@ -6124,6 +6171,7 @@ function closeJobEditModal() {
   editingJobId = null;
   _editingPendingId = null;
   _editJobFiles = [];
+  _editDesignFiles = []; _editDesignOrigUrls = [];
   // Save butonunu varsayılana döndür
   const saveBtn = document.getElementById('edit-save-btn');
   if (saveBtn) saveBtn.onclick = saveJobEdit;
@@ -6137,7 +6185,19 @@ function closeJobEditModal() {
 }
 function saveJobEdit() {
   const j = DB.jobs[editingJobId]; if (!j) return;
-  if (_editJobFiles.some(f => f.uploading)) { toast('Dosyalar hâlâ yükleniyor, lütfen bekleyin', 'info'); return; }
+  if (_editJobFiles.some(f => f.uploading) || _editDesignFiles.some(f => f.uploading)) { toast('Dosyalar hâlâ yükleniyor, lütfen bekleyin', 'info'); return; }
+  // Tasarım listesi: modaldaki liste + modal açıkken teknisyenin yeni
+  // yüklediği (açılışta olmayan) dosyalar — böylece onlar kaybolmaz.
+  const _modalDesign = _editDesignFiles.filter(f => f.url).map(f => { const o = { ...f }; delete o.uploading; delete o.error; delete o.progress; delete o.isNew; return o; });
+  const _liveDesign = Array.isArray(j.designFiles) ? j.designFiles : [];
+  const _seen = new Set(_modalDesign.map(f => f.url));
+  const _newDesignFiles = _modalDesign.concat(_liveDesign.filter(f => f && f.url && !_editDesignOrigUrls.includes(f.url) && !_seen.has(f.url)));
+  const _designAdded = _newDesignFiles.filter(f => !_editDesignOrigUrls.includes(f.url)).length;
+  const _designRemoved = _editDesignOrigUrls.filter(u => !_newDesignFiles.some(f => f.url === u)).length;
+  const _scanBefore = (Array.isArray(j.files) ? j.files : []).map(f => f && f.url);
+  const _scanNow = _editJobFiles.filter(f => f.url).map(f => f.url);
+  const _scanAdded = _scanNow.filter(u => !_scanBefore.includes(u)).length;
+  const _scanRemoved = _scanBefore.filter(u => u && !_scanNow.includes(u)).length;
   // Hekim değişikliği
   const newDrId = parseInt(document.getElementById('edit-doctor').value);
   if (!newDrId) { toast('Hekim seçimi zorunlu!','error'); return; }
@@ -6175,6 +6235,8 @@ function saveJobEdit() {
       const newT = newVals.techId ? techArr().find(t=>t.id===newVals.techId) : null;
       diffs.push(`• Teknisyen: ${oldT?oldT.name:'Atanmamış'} → ${newT?newT.name:'Atanmamış'}`);
     }
+    if (_scanAdded || _scanRemoved) diffs.push(`• 📦 Tarama dosyaları: ${_scanAdded ? '+' + _scanAdded + ' eklendi ' : ''}${_scanRemoved ? '−' + _scanRemoved + ' kaldırıldı' : ''}`.trim());
+    if (_designAdded || _designRemoved) diffs.push(`• 🎨 Tasarım dosyaları: ${_designAdded ? '+' + _designAdded + ' eklendi ' : ''}${_designRemoved ? '−' + _designRemoved + ' kaldırıldı' : ''}`.trim());
     if (!diffs.length) { toast('Değişiklik yapılmadı.','info'); closeJobEditModal(); return; }
 
     // Tutar değişiyor mu? — özel uyarı
@@ -6220,6 +6282,8 @@ function saveJobEdit() {
   j.dateout    = newVals.dateout;
   j.toothColor = newVals.toothColor;
   j.files = _newEditFiles;
+  j.designFiles = _newDesignFiles;
+  if (_designAdded || _designRemoved) j.designFilesUpdatedAt = new Date().toISOString();
   if (_techChanged) {
     // Durum/kabul kuralları (spec §2) — dosya onayı yukarıda alındı
     applyTechAssignment(j, _newTech, j.files, true);
@@ -6238,7 +6302,7 @@ function saveJobEdit() {
   } else {
     renderJobs();
     renderDash();
-    toast(drChanged ? `✏️ İş güncellendi — hekim: ${newVals.drName}` : '✏️ İş güncellendi');
+    toast(drChanged ? `✏️ İş güncellendi — hekim: ${newVals.drName}` : (_designAdded ? `✏️ İş güncellendi — ${_designAdded} tasarım dosyası eklendi` : '✏️ İş güncellendi'));
   }
 }
 
@@ -15246,6 +15310,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.25.0", "d": "16.12.2026", "t": "İş Düzenle: tasarım dosyası da eklenebiliyor", "items": ["İş Düzenle penceresinde iki ayrı kutu var: 📦 Tarama dosyaları ve 🎨 Tasarım dosyaları; her birinin kendi yükleme alanı var", "Bir kutuya bırakılan dosya yalnız o kutunun listesine eklenir: taramalar tarama, tasarımlar tasarım olarak kaydedilir, birbirine karışmaz (depoda da ayrı klasörlerde)", "Buradan eklenen tasarımlar teknisyenin yüklediği tasarımlarla aynı yere yazılır: Dosyalar düğmeleri, 3D görüntüleyici ve Kazıma paneli bunları tasarım olarak görür", "Tasarım listesinden yanlış dosya ✕ ile kaldırılabilir; pencere açıkken teknisyen yeni tasarım yüklerse kaydedince o dosya kaybolmaz", "Tamamlanmış işte dosya ekleyip çıkarmak da düzeltme olarak sayılır ve onay özetinde görünür"]},
   {"v": "2.24.0", "d": "16.12.2026", "t": "Devam Eden İşler, Tamamlanan İşler düzeninde", "items": ["Devam Eden İşler satırları Tamamlanan İşler gibi tek satır ve sade: her satırda aynı yerde aynı düğmeler", "Durum sütunu dört sabit yuva: durum menüsü · şu anki aşama · ✅ tasarımı onayla · ↩ revizyon iste. Tasarım gelmediyse ✅ ve ↩ gri/pasif görünür", "Aşama kutusu renkli tek satır: Tasarlanıyor, Kabul bekleniyor, Tasarım geldi · kontrol edin, Makinede · makine saat, Makyajda · kim; sorunlar kırmızı, dikkat isteyenler sarı. Uzun yazının tamamı üzerine gelince görünür", "Teknisyen tek etiket: reddettiyse kırmızı etiket, tıklayınca başka teknisyene atama açılır; atanmamışsa 👤 Ata", "Mail, implant notu ve hekimden hazır tasarım küçük simgeler oldu (üzerine gelince açıklama), diş rengi küçük renk etiketi", "Tamamlama Onayı kutusuna tıklayınca Onay Bekleyen sayfası açılır"]},
   {"v": "2.23.0", "d": "16.12.2026", "t": "Sipariş Formu geçmiş tablosu ekrana sığıyor", "items": ["Geçmiş Sipariş Formları tablosu artık dar form sütununa sıkışmıyor, sayfanın tam genişliğini kullanıyor; son sütun ve düğmeler kesilmiyor", "Satırdaki 🖨️ Yazdır ve 🗑️ Sil düğmeleri aynı boyda, sağa hizalı; Sil artık dolu kırmızı değil, kırmızı çerçeveli", "Tarih tek satırda duruyor"]},
   {"v": "2.22.0", "d": "16.12.2026", "t": "Genel Bakış yalnız izleme ekranı", "items": ["Genel Bakış artık sadece durumu gösterir: düğme, durum menüsü ve onay yok (bunlar Devam Eden İşler'de)", "Her işte dört adımlık çizelge: 🎨 Tasarım → ⚙️ Kazıma → 💄 Makyaj → 🏁 Bitiş; biten adım yeşil ✓, şu anki adım vurgulu, bekleyen gri", "Adımların altında ne olduğu yazar: Tasarlanıyor / Kabul bekleniyor / Tasarım geldi · kontrol bekliyor / Revizyonda; Kazıma sırada / Makinede · makine saat / Kazındı · kim; Makyajda · kim; Onayınızı bekliyor / Teslim edildi", "Dikkat isteyenler sarı (kontrol, revizyon, atanmamış), sorunlar kırmızı (teknisyen reddi, kazıma sorunu)", "Teknisyen, hekim · hasta ve teslim tarihi (gecikme şeridiyle) aynı satırda; aşama sekmeleri ve arama duruyor"]},
