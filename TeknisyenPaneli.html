@@ -521,6 +521,49 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .tk-row.tk-isnew{background:#FFFBF0!important}
 .tk-row.tk-off{background:#F2F3F3!important}.tk-row.tk-off .tk-pt b,.tk-row.tk-off .tk-job b{color:#7C8A8C}
 .tk-row.tk-drop{background:#E9F3F1!important;box-shadow:inset 0 0 0 3px #0E6B6B}
+/* İş ayrıntı ekranı (2.18.0): satıra tıklayınca açılır; tarama ve tasarım ayrı bölmelerde */
+#tk-job-list .tk-row,.tk-list .tk-row{cursor:pointer}
+.tk-list .tk-row:hover{background:#F6FAF9}
+.tk-list .tk-row:focus-visible{outline:3px solid #0E6B6B;outline-offset:-3px}
+.tkj-ov{position:fixed;inset:0;background:rgba(23,42,46,.55);display:none;align-items:center;justify-content:center;z-index:2400;padding:16px}
+.tkj-ov.open{display:flex}
+.tkj-box{background:#fff;border-radius:16px;width:min(860px,100%);max-height:92vh;overflow:auto;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(23,42,46,.3)}
+.tkj-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1.5px solid #E3E8E6;position:sticky;top:0;background:#fff;z-index:1}
+.tkj-h h3{margin:0;font-size:19px;line-height:1.25;overflow-wrap:anywhere}.tkj-h h3 small{font-size:13px;color:#6b7b7e;font-weight:600;margin-left:6px}
+.tkj-sub{margin-top:3px;font-size:13px;color:#3d4f52;overflow-wrap:anywhere}
+.tkj-x{flex:0 0 auto;width:40px;height:40px;border-radius:10px;border:1.5px solid #CFD8D5;background:#fff;font-size:18px;cursor:pointer}
+.tkj-x:hover{background:#F1F5F4}
+.tkj-body{padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.tkj-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.tkj-m{border:1.5px solid #E3E8E6;border-radius:10px;padding:6px 10px;min-width:120px;display:flex;flex-direction:column;gap:3px;justify-content:center}
+.tkj-m>span{font-size:11px;font-weight:700;color:#6b7b7e;text-transform:uppercase;letter-spacing:.03em}
+.tkj-m .tk-due{display:flex;gap:6px;align-items:baseline}
+.tkj-notes{display:flex;flex-direction:column;gap:6px}
+.tkj-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tkj-sec{border:1.5px solid #CFD8D5;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tkj-sec.scan{background:#F7F9F8}
+.tkj-sec.design{border-color:#0E6B6B;background:#F3FAF8}
+.tkj-sec h4{margin:0;font-size:15px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.tkj-sec h4 small{font-size:12px;color:#6b7b7e;font-weight:600}
+.tkj-files{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+.tkj-f{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #E3E8E6;border-radius:8px;padding:6px 8px;font-size:13px;min-width:0}
+.tkj-f a,.tkj-f .tkj-fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#172A2E;font-weight:600}
+.tkj-f small{color:#6b7b7e;white-space:nowrap}
+.tkj-f .btn{min-height:30px;padding:3px 8px;font-size:12px}
+.tkj-empty{font-size:13px;color:#6b7b7e;padding:6px 2px}
+.tkj-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;border:2.5px dashed #0E6B6B;border-radius:12px;padding:20px 12px;background:#fff;cursor:pointer;color:#0E6B6B;transition:background .15s,box-shadow .15s}
+.tkj-drop b{font-size:15px}.tkj-drop small{color:#3d4f52;font-size:12px}
+.tkj-drop .tkj-di{font-size:30px;line-height:1}
+.tkj-drop:hover,.tkj-drop:focus-visible{background:#E9F3F1;outline:none}
+.tkj-drop.over{background:#DDF0EB;box-shadow:inset 0 0 0 3px #0E6B6B}
+.tkj-drop.off{border-color:#CFD8D5;color:#6b7b7e;cursor:not-allowed;background:#F7F9F8}
+.tkj-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;padding:12px 18px 16px;border-top:1.5px solid #E3E8E6;position:sticky;bottom:0;background:#fff}
+.tkj-foot .btn{min-height:42px}
+.tkj-foot .tkj-sp{flex:1}
+.tkj-foot .tk-send{font-weight:800;min-width:190px}
+.tkj-foot .tk-send.flash{animation:tkSendFlash 1.2s ease-out 2}
+@media (max-width:700px){.tkj-cols{grid-template-columns:1fr}.tkj-ov{padding:0}.tkj-box{border-radius:0;max-height:100vh;height:100%}.tkj-foot .tkj-sp{display:none}.tkj-foot .btn{flex:1 1 auto}}
+
 .tk-c{min-width:0;display:flex;flex-direction:column;gap:2px}
 .tk-pt b,.tk-job b{font-size:14px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tk-job b{font-weight:700;font-size:13.5px}
@@ -2286,7 +2329,7 @@ async function tkSendToMill(jid) {
   if (!_tkReadyMill(j)) { toast('Bu iş zaten kazıma sırasında ya da sonraki aşamada', 'info'); return; }
   // Tek tık: onay sorusu yok. Yanlış gönderim "Kazımaya Gönderilenler"deki ↩ ile geri alınır.
   _tkSending.add(jid);
-  document.querySelectorAll(`#tk-row-${jid} .tk-send`).forEach(b => { b.disabled = true; b.textContent = '⏳ Gönderiliyor'; });
+  document.querySelectorAll(`#tk-row-${jid} .tk-send, #tk-job[data-id="${jid}"] .tk-send`).forEach(b => { b.disabled = true; b.textContent = '⏳ Gönderiliyor'; });
   const now = new Date().toISOString();
   const upd = { status: 'Üretimde', statusUpdatedAt: now, statusUpdatedBy: String((currentTech && currentTech.name) || 'Tasarımcı').slice(0, 80) };
   try {
@@ -2591,9 +2634,9 @@ function techRowHtml(j, done) {
       ${j.designSubmittedAt ? `<div><b>Tasarım gönderildi:</b> ${escHtml(new Date(j.designSubmittedAt).toLocaleString('tr-TR'))}</div>` : ''}
       <label class="tk-lbl" for="implant-note-${jid}">🔩 İmplant parçaları <small>(marka, çap, uzunluk — kutudan çıkınca kaydedilir)</small></label>
       <textarea class="implant-note-input" id="implant-note-${jid}" rows="2" placeholder="Örn. Straumann BLT 4.1 × 10, RC abutment" onblur="saveImplantNote(${jid}, this.value)">${escHtml(j.implantParts || '')}</textarea>
-      <div class="tk-more-a"><button type="button" class="btn btn-outline btn-sm" onclick="tkCopyInfo(${jid})">📋 İş bilgisini kopyala</button>${canUp ? '<span class="tk-hint">İpucu: tasarım dosyalarını bu satırın üstüne sürükleyip bırakarak da yükleyebilirsiniz</span>' : ''}</div>
+      <div class="tk-more-a"><button type="button" class="btn btn-outline btn-sm" onclick="tkCopyInfo(${jid})">📋 İş bilgisini kopyala</button>${canUp ? '<span class="tk-hint">İpucu: işe tıklayıp açılan ekrana ya da doğrudan bu satırın üstüne tasarım dosyalarını sürükleyip bırakabilirsiniz</span>' : ''}</div>
     </div>`;
-  return `<div class="${cls}" id="tk-row-${jid}" data-id="${jid}"${canUp ? ' data-drop="1"' : ''}>
+  return `<div class="${cls}" id="tk-row-${jid}" data-id="${jid}" tabindex="0" title="Ayrıntılar için tıklayın"${canUp ? ' data-drop="1"' : ''}>
     <div class="tk-c tk-pt"><b title="${escHtml(j.patient || '')}">${escHtml(j.patient || '—')}</b><small>#${jid}${j.orderGroupId ? ` · 🔗 ${(Number(j.orderGroupIndex) || 0) + 1}/${escHtml(j.orderGroupTotal || '?')}` : ''}</small></div>
     <div class="tk-c tk-job"><b title="${escHtml(j.type || '')}">${escHtml(j.type || '—')}</b><small title="${escHtml(meta.join(' · '))}">${escHtml(meta.join(' · '))}</small></div>
     <div class="tk-c">${_tkDue(j, done)}</div>
@@ -2631,6 +2674,7 @@ function renderJobsByStage() {
   const qf = (TK_QUICK[techQuick] || TK_QUICK.all).fn;
   const active = searched.filter(qf).sort(_tkSort);
   _techJobsFilteredList = active; // PDF dışa aktarımı için
+  setTimeout(_tkJobRefresh, 0);
   _tkKeepFocus(el, () => {
     if (!active.length) {
       el.innerHTML = (q || techQuick !== 'all')
@@ -2638,7 +2682,7 @@ function renderJobsByStage() {
         : `<div class="empty-state"><div class="icon">🎉</div><h4>${tkDesigner() ? 'Tasarım bekleyen işiniz yok' : 'Devam eden işiniz yok'}</h4><p style="font-size:12px">${tkDesigner() ? 'Bütün tasarımlar kazımaya gitti.' : 'Tüm işler tamamlandı!'}</p></div>`;
       return;
     }
-    el.innerHTML = `<div class="jl tk-list ${techType === 'dis' ? 'dis' : ''}${tkCanSendMill() ? ' ds' : ''}"><div class="jl-h"><span class="jl-hn">${active.length} iş · ${tkDesigner() ? 'tasarımı 📤 ile yükleyin, sonra ⚙️ Kazımaya Gönder; yeni gelenler ve revizyonlar üstte' : techType === 'ic' ? 'yeni gelenler ve revizyonlar üstte, sonra teslim tarihine göre' : 'kabul bekleyenler ve revizyonlar üstte, sonra teslim tarihine göre'}</span></div>${_tkHeadHtml(false)}${active.map(j => techRowHtml(j, false)).join('')}</div>`;
+    el.innerHTML = `<div class="jl tk-list ${techType === 'dis' ? 'dis' : ''}${tkCanSendMill() ? ' ds' : ''}"><div class="jl-h"><span class="jl-hn">${active.length} iş · ${tkDesigner() ? 'işe tıklayın, tasarımı sürükleyip bırakın, sonra ⚙️ Kazımaya Gönder; yeni gelenler ve revizyonlar üstte' : techType === 'ic' ? 'yeni gelenler ve revizyonlar üstte, sonra teslim tarihine göre' : 'kabul bekleyenler ve revizyonlar üstte, sonra teslim tarihine göre'}</span></div>${_tkHeadHtml(false)}${active.map(j => techRowHtml(j, false)).join('')}</div>`;
   });
 }
 function renderCompletedJobs() {
@@ -2654,6 +2698,7 @@ function renderCompletedJobs() {
   done = done.filter(j => _tkSearchHit(j, q));
   done.sort((a, b) => (techDoneDate(b) || b.dateout || '').localeCompare(techDoneDate(a) || a.dateout || ''));
   _techJobsFilteredList = done; // PDF dışa aktarımı için
+  setTimeout(_tkJobRefresh, 0);
   _tkKeepFocus(el, () => {
     if (!done.length) {
       el.innerHTML = (from || to || q)
@@ -2694,6 +2739,140 @@ function renderCompletedJobs() {
     e.preventDefault(); s.focus(); s.select();
   });
 })();
+
+
+// ── İş ayrıntı ekranı (2.18.0) ──
+// Satıra tıklayınca açılır. Hekimden gelen TARAMA dosyaları ile teknisyenin
+// yüklediği TASARIM dosyaları ayrı bölmelerde durur; tasarım bölmesine dosya
+// sürükleyip bırakmak (ya da tıklayıp seçmek) doğrudan tasarım olarak yükler.
+// Yükleme biter bitmez ⚙️ Kazımaya Gönder aktifleşir.
+let _tkJobId = null, _tkJobBack = null, _tkJobFlash = null;
+function _tkJobEl() {
+  let m = document.getElementById('tk-job');
+  if (m) return m;
+  m = document.createElement('div'); m.id = 'tk-job'; m.className = 'tkj-ov';
+  m.innerHTML = '<div class="tkj-box" role="dialog" aria-modal="true" aria-labelledby="tkj-t"></div>';
+  m.addEventListener('click', e => { if (e.target === m) tkJobClose(); });
+  m.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); tkJobClose(); return; }
+    const dz = e.target && e.target.closest && e.target.closest('.tkj-drop');
+    if (dz && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tkJobPick(); }
+  });
+  const isFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  const zone = e => e.target && e.target.closest ? e.target.closest('.tkj-drop:not(.off)') : null;
+  m.addEventListener('dragover', e => {
+    if (!isFiles(e)) return;
+    e.preventDefault();
+    const z = zone(e); e.dataTransfer.dropEffect = z ? 'copy' : 'none';
+    m.querySelectorAll('.tkj-drop.over').forEach(x => { if (x !== z) x.classList.remove('over'); });
+    if (z) z.classList.add('over');
+  });
+  m.addEventListener('dragleave', e => { const z = zone(e); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+  m.addEventListener('drop', e => {
+    if (!isFiles(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    m.querySelectorAll('.tkj-drop.over').forEach(x => x.classList.remove('over'));
+    const z = zone(e);
+    if (!z) { toast('Dosyaları 🎨 Tasarım dosyaları bölmesindeki alana bırakın', 'info'); return; }
+    const files = e.dataTransfer.files; if (!files || !files.length) return;
+    onDesignFilesPicked(_tkJobId, files);
+  });
+  document.body.appendChild(m);
+  return m;
+}
+function _tkJobCanUp(j) { return !isDoneTechJob(j) && _tkAccepted(j) && j.designStatus !== 'approved'; }
+function _tkFileLi(f, i, jid, kind, canDel) {
+  const nm = escHtml((f && f.name) || 'dosya');
+  const size = f && f.size ? ` · ${(Number(f.size) / 1048576).toFixed(1)} MB` : '';
+  const who = kind === 'design' && f && f.uploadedBy ? escHtml(f.uploadedBy) : '';
+  const when = kind === 'design' && f && f.uploadedAt ? escHtml(new Date(f.uploadedAt).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : '';
+  const sub = [who, when].filter(Boolean).join(' · ') + size;
+  return `<li class="tkj-f"><span aria-hidden="true">${kind === 'design' ? '🎨' : '📄'}</span>`
+    + (f && f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener" title="${nm} — indir / aç">${nm}${isExtLink(f) ? ' ↗' : ''}</a>` : `<span class="tkj-fn">${nm}</span>`)
+    + (sub ? `<small>${sub.replace(/^ · /, '')}</small>` : '')
+    + (canDel ? `<button type="button" class="btn btn-outline" onclick="deleteJobFile(${jid}, 'design', ${i})" title="Bu tasarım dosyasını sil" aria-label="${nm} dosyasını sil">🗑️</button>` : '')
+    + '</li>';
+}
+function _tkJobRender() {
+  const m = document.getElementById('tk-job'); if (!m || _tkJobId == null) return;
+  const j = allJobs.find(x => Number(x.id) === _tkJobId);
+  if (!j) { tkJobClose(); toast('Bu iş artık listenizde değil', 'info'); return; }
+  const jid = Number(j.id), done = isDoneTechJob(j), open = _tkAccepted(j), canUp = _tkJobCanUp(j);
+  const scans = _tkArr(j.files), designs = _tkArr(j.designFiles);
+  const dr = techType === 'dis' ? maskDoctorName(j.drName) : (j.drName || '—');
+  const tt = _tkTeethText(j);
+  const sub = [j.type || '—', dr, tt ? '🦷 ' + _tkTeethArr(j).join(', ') : ''].filter(Boolean).join(' · ');
+  const notes = _tkNoteItems(j, done);
+  const mine = currentTech && j.techId === currentTech.id;
+  const meta = `<div class="tkj-m"><span>${done ? 'Gönderim' : 'Teslim'}</span>${_tkDue(j, done)}</div>`
+    + `<div class="tkj-m"><span>Durum</span><div>${tkDesigner() || techType === 'dis' ? _tkStatusCell(j, done) : escHtml(j.status || 'Bekliyor')}</div></div>`
+    + (j.toothColor ? `<div class="tkj-m"><span>Renk</span><b>${escHtml(j.toothColor)}</b></div>` : '')
+    + (j.implantBrand ? `<div class="tkj-m"><span>İmplant</span><b>${escHtml(j.implantBrand)}</b></div>` : '');
+  const scanSec = `<section class="tkj-sec scan" aria-label="Tarama dosyaları"><h4>📦 Tarama dosyaları <small>hekimden gelen · yalnız okunur</small></h4>`
+    + (!open ? '<div class="tkj-empty">Dosyaları görmek için önce işi kabul edin.</div>'
+      : scans.length ? `<ul class="tkj-files">${scans.map((f, i) => _tkFileLi(f, i, jid, 'scan', false)).join('')}</ul>`
+        + `<div><button type="button" class="btn btn-outline btn-sm" onclick="downloadAllJobFiles(${jid})">⬇ Taramaları indir (${scans.length})</button></div>`
+      : '<div class="tkj-empty">Bu işte tarama dosyası yok.</div>')
+    + '</section>';
+  const designSec = `<section class="tkj-sec design" aria-label="Tasarım dosyaları"><h4>🎨 Tasarım dosyaları <small>sizin yüklediğiniz</small></h4>`
+    + (designs.length ? `<ul class="tkj-files">${designs.map((f, i) => _tkFileLi(f, i, jid, 'design', !!mine && !done)).join('')}</ul>` : '<div class="tkj-empty">Henüz tasarım yüklenmedi.</div>')
+    + (canUp ? `<div class="tkj-drop" role="button" tabindex="0" onclick="tkJobPick()" aria-label="Tasarım dosyası yükle: sürükleyip bırakın ya da seçmek için tıklayın"><span class="tkj-di" aria-hidden="true">📤</span><b>${designs.length ? 'Düzeltilmiş ya da ek tasarımı buraya sürükleyin' : 'Tasarım dosyalarını buraya sürükleyin'}</b><small>ya da tıklayıp bilgisayardan seçin · birden çok dosya olabilir</small></div>`
+        + `<input type="file" id="tkj-file" multiple style="display:none" onchange="if(this.files.length)onDesignFilesPicked(${jid}, this.files); this.value=''">`
+      : `<div class="tkj-drop off" aria-disabled="true"><span class="tkj-di" aria-hidden="true">🔒</span><b>Yükleme kapalı</b><small>${!open ? 'Önce işi kabul edin' : done ? 'İş sonraki aşamada' : 'Tasarım onaylandı'}</small></div>`)
+    + '</section>';
+  const v3 = scans.concat(designs).some(f => f && f.url && Viewer3D.isViewable(f.name || ''));
+  let send = '';
+  if (tkCanSendMill() && !done) {
+    const ready = _tkReadyMill(j), rev = j.designStatus === 'revision';
+    const why = rev ? 'Önce düzeltilmiş tasarımı yükleyin' : !designs.length ? 'Önce tasarımı yükleyin' : 'İş zaten kazıma sırasında ya da sonraki aşamada';
+    send = ready ? `<button type="button" class="btn btn-success tk-send${_tkJobFlash === jid ? ' flash' : ''}" onclick="tkSendToMill(${jid})" title="Tek tıkla Kazıma sırasına gönder">⚙️ Kazımaya Gönder</button>`
+      : `<button type="button" class="btn btn-outline tk-send" disabled title="${why}">⚙️ Kazımaya Gönder</button>`;
+  } else if (tkDesigner() && done && _tkCanUndoMill(j)) {
+    send = `<button type="button" class="btn btn-outline" onclick="tkUndoMill(${jid})" title="Kazıma başlamadı: tasarıma geri al">↩ Tasarıma geri al</button>`;
+  }
+  m.dataset.id = String(jid);
+  m.querySelector('.tkj-box').innerHTML = `<div class="tkj-h"><div><h3 id="tkj-t">${escHtml(j.patient || '—')}<small>#${jid}</small></h3><div class="tkj-sub">${escHtml(sub)}</div></div>`
+    + `<button type="button" class="tkj-x" id="tkj-close" onclick="tkJobClose()" aria-label="Kapat" title="Kapat (Esc)">✕</button></div>`
+    + `<div class="tkj-body"><div class="tkj-meta">${meta}</div>`
+    + (notes.length ? `<div class="tkj-notes">${notes.map(n => `<div class="nd-i ${n.c || ''}"><div class="nd-h">${escHtml(n.h || 'Not')}</div><div class="nd-t">${escHtml(String(n.t))}</div></div>`).join('')}</div>` : '')
+    + `<div class="tkj-cols">${scanSec}${designSec}</div></div>`
+    + `<div class="tkj-foot">`
+    + (open && v3 ? `<button type="button" class="btn btn-outline" onclick="openJob3D(${jid})">🦷 3D göster</button>` : `<button type="button" class="btn btn-outline" disabled title="Bu işte 3D dosya yok">🦷 3D göster</button>`)
+    + `<button type="button" class="btn btn-outline" onclick="openJobChatById(${jid})">💬 Sohbet${_tkUnread.has(jid) ? ' •' : ''}</button>`
+    + `<span class="tkj-sp"></span>${send}<button type="button" class="btn btn-outline" onclick="tkJobClose()">Kapat</button></div>`;
+}
+function tkJobOpen(jid) {
+  jid = Number(jid);
+  if (!allJobs.some(x => Number(x.id) === jid)) return;
+  try { noteTipHide(); } catch (e) {}
+  _tkJobBack = document.activeElement;
+  _tkJobId = jid;
+  const m = _tkJobEl();
+  _tkJobRender();
+  m.classList.add('open');
+  const c = document.getElementById('tkj-close'); if (c) c.focus();
+}
+function tkJobClose() {
+  const m = document.getElementById('tk-job'); if (m) m.classList.remove('open');
+  const id = _tkJobId; _tkJobId = null;
+  const back = (id != null && document.getElementById('tk-row-' + id)) || _tkJobBack;
+  if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) {} }
+}
+function tkJobPick() { const i = document.getElementById('tkj-file'); if (i) i.click(); }
+function _tkJobRefresh() { const m = document.getElementById('tk-job'); if (m && m.classList.contains('open') && _tkJobId != null) _tkJobRender(); }
+// Satıra tıklayınca ayrıntı ekranı (düğme, bağlantı, alan ve ⋯ panelinde değil)
+document.addEventListener('click', e => {
+  const t = e.target; if (!t || !t.closest) return;
+  const r = t.closest('.tk-list .tk-row'); if (!r) return;
+  if (t.closest('button, a, input, textarea, select, label, .tk-more, [onclick]')) return;
+  const sel = window.getSelection && String(window.getSelection() || ''); if (sel) return;
+  tkJobOpen(r.dataset.id);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const t = e.target; if (!t || !t.classList || !t.classList.contains('tk-row') || !t.closest('.tk-list')) return;
+  e.preventDefault(); tkJobOpen(t.dataset.id);
+});
 
 // Teknisyen, kendisine atanan bir işi "gördüm ve üstlendim" anlamında
 // kabul eder. Kabul edilmeden dosya indirilemez — bu hem işin gözden
@@ -4787,8 +4966,12 @@ async function onDesignFilesPicked(jobId, fileListObj) {
       if (wasMill) toast('✅ Düzeltilmiş tasarım yüklendi — iş zaten kazıma sırasında, kazımacı yeni dosyayı görür', 'success');
       else if (_tkReadyMill(j)) {
         toast('✅ Tasarım yüklendi — ⚙️ Kazımaya Gönder düğmesi aktif', 'success');
+        try { _tkJobRefresh(); } catch (e) {}
         const b = document.querySelector(`#tk-row-${jobId} .tk-send:not([disabled])`);
         if (b) { b.classList.add('flash'); try { b.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+        _tkJobFlash = Number(jobId); setTimeout(() => { if (_tkJobFlash === Number(jobId)) _tkJobFlash = null; }, 3000);
+        try { _tkJobRefresh(); } catch (e) {}
+        const mb = document.querySelector(`#tk-job.open[data-id="${jobId}"] .tk-send:not([disabled])`); if (mb) { try { mb.focus({ preventScroll: true }); } catch (e) {} }
       } else toast('✅ Tasarım yüklendi', 'success');
     } else toast('✅ Tasarım laboratuvara gönderildi — kontrol bekleniyor', 'success');
   } catch (err) {
@@ -5302,6 +5485,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.18.0", "d": "16.12.2026", "t": "İş ayrıntı ekranı ve sürükle-bırak tasarım", "items": ["İşlerim listesinde bir işin satırına tıklayınca (ya da Enter) o işin ayrıntı ekranı açılır", "Hekimden gelen tarama dosyaları ile sizin yüklediğiniz tasarım dosyaları ayrı, adı yazılı iki bölmede durur; karışmaz", "Tasarım bölmesindeki alana dosyaları sürükleyip bırakın ya da tıklayıp seçin: doğrudan tasarım olarak yüklenir", "Yükleme biter bitmez ekrandaki ⚙️ Kazımaya Gönder yeşil olur; tek tıkla iş kazımaya gider", "Ekranda notlar, teslim tarihi, durum, 3D ve sohbet de var. Satırın üstüne sürükle-bırak eskisi gibi çalışır"]},
   {"v": "2.17.1", "d": "16.12.2026", "t": "⚙️ Kazımaya Gönder tek tık", "items": ["Tasarım yüklenene kadar ⚙️ Kazımaya Gönder düğmesi gri ve tıklanamaz; tasarım yüklenince hemen yeşil olur ve kısa bir süre yanıp söner", "Düğmeye basınca iş soru sormadan Kazıma sırasına gider; yanlış gönderilen iş kazıma başlamadıysa ↩ ile tasarıma geri alınır", "Düğme tasarım yükleyen bütün iç teknisyenlerde var (tasarımcı rolü yazılmamış olsa da)", "Tasarım yüklenince artık \"kazımaya gönderilsin mi?\" penceresi açılmıyor"]},
   {"v": "2.17.0", "d": "16.12.2026", "t": "Tasarımcı: tasarla → kazımaya gönder", "items": ["Tasarımcı rolündeki iç teknisyenin İşlerim listesi yalnız tasarım bekleyen işleri gösterir; kazıma, makyaj ve son kontrol aşamalarını takip etmez", "Tasarımı yükleyince \"şimdi kazımaya gönderilsin mi?\" diye sorulur; sonra da satırdaki ⚙️ Kazımaya düğmesiyle gönderilebilir. Gönderilen iş Kazıma sırasına girer ve listeden çıkar", "Yanlışlıkla gönderilen iş, kazıma başlamadıysa \"Kazımaya Gönderilenler\" sekmesindeki ↩ ile tasarıma geri alınır", "Durum seçimi (Üretimde / Makyajda / Son kontrol) tasarımcı ekranından kalktı; yerine Yeni iş / Tasarımda / Tasarım hazır / Revizyon etiketi var", "Yeni hızlı filtre: ⚙️ Kazımaya hazır. Sayaçlar ve \"Bu ay kazımaya giden\" buna göre sayar", "Kazımacı ya da Makyajcı rolü de olan teknisyen kendi Kazıma / Makyaj sekmelerini eskisi gibi kullanır; tasarımcı rolü olmayan iç teknisyende değişiklik yok"]},
   {"v": "2.16.2", "d": "16.12.2026", "t": "Notlar düğmede", "items": ["Notlar artık satırın altına yazılmıyor, liste düzenli kalıyor; İşlemler sütununda 📝 Not düğmesi var", "Not varsa düğme renkli (revizyon, son kontrol reddi ya da sorun notunda kırmızı), not yoksa gri ve pasif; birden çok not varsa üstünde sayısı yazar", "Fareyle üzerine gelince notun önizlemesi çıkar, tıklayınca notların tamamı açılır", "Aynı düğme Kazıma ve Makyaj listelerinde de var"]},
