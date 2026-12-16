@@ -138,7 +138,7 @@ select.inp{cursor:pointer}
 .file-acts .btn{width:100%;height:32px;min-height:32px;padding:0 4px;justify-content:center;font-size:11.5px;margin:0}
 .stat-cell{width:164px;display:flex;flex-direction:column;gap:4px;align-items:stretch}
 .stat-cell > select.inp{width:100%;padding:6px 8px;font-size:12px;height:34px}
-.stat-box{height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:12px;font-weight:700;background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+.stat-pend{height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:12px;font-weight:700;background:#fffbeb;color:#92400e;border:1px solid #fde68a}
 .stat-note{font-size:10.5px;color:var(--text-soft);text-align:center;line-height:1.3}
 .stat-cell > div,.stat-cell > span{max-width:100%}
 .review-acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -146,7 +146,28 @@ select.inp{cursor:pointer}
 .deliv-btn{width:132px;justify-content:center}
 .dl2-acts{display:grid;grid-template-columns:164px 60px;gap:5px;justify-content:end}
 .dl2-acts .btn{width:100%;height:32px;min-height:32px;justify-content:center;padding:0 6px;margin:0}
-.badge.fixed{display:inline-block;min-width:112px;text-align:center}
+.badge.badge-fw{display:inline-block;min-width:112px;text-align:center}
+/* v2.21 — Genel Bakış: tek bakışta tüm işler */
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+.dash-stats .stat-box{padding:14px 16px;display:flex;flex-direction:column;min-height:104px}
+.dash-stats .stat-value{font-size:26px;line-height:1.15;margin-top:6px}
+.dash-stats .stat-value.mono{font-size:18px;line-height:1.3}
+.dash-stats .stat-sub{margin-top:auto;padding-top:6px}
+.stage-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin-bottom:14px}
+.stage-tab{border:1.5px solid var(--border);background:#fff;border-radius:10px;padding:8px 6px;cursor:pointer;font:inherit;font-size:12px;font-weight:700;color:var(--text-soft);display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .15s}
+.stage-tab b{font-size:18px;color:var(--text);font-family:'JetBrains Mono',monospace}
+.stage-tab:hover{border-color:var(--primary);color:var(--primary)}
+.stage-tab.on{background:var(--steel);border-color:var(--steel);color:#fff}.stage-tab.on b{color:#fff}
+.stage-tab.late b{color:var(--danger)}.stage-tab.due b{color:var(--warning)}
+.stage-tab.on.late b,.stage-tab.on.due b{color:#fff}
+.stage-tab:disabled{background:#F1F3F2;color:#A7B3B1;border-color:#E1E6E4;cursor:not-allowed}
+.stage-tab:disabled b{color:#A7B3B1 !important}
+.dash-tbl tr td:first-child{border-left:4px solid transparent}
+.dash-tbl tr.late td:first-child{border-left-color:var(--danger)}
+.dash-tbl tr.today td:first-child{border-left-color:var(--warning)}
+.dash-tbl tr.soon td:first-child{border-left-color:var(--primary)}
+.due-tag{display:block;font-size:10.5px;font-weight:700;margin-top:2px}
+.due-tag.late{color:var(--danger)}.due-tag.today{color:#8A5A12}.due-tag.soon{color:var(--primary)}
 .job-tbl td{vertical-align:middle}
 .job-tbl td.c-act{width:1%;white-space:nowrap}
 .page-header .filter-row .btn{height:38px}
@@ -1343,29 +1364,20 @@ body{background:var(--bg)}
         </div>
       </div>
 
-      <div class="grid grid-4">
+      <div class="dash-stats">
         <div class="stat-box orange"><div class="stat-label">Bekleyen</div><div class="stat-value" id="stat-wait">0</div><div class="stat-sub">İş bekleniyor</div></div>
         <div class="stat-box blue"><div class="stat-label">Aktif Üretim</div><div class="stat-value" id="stat-proc">0</div><div class="stat-sub">Tasarım · Üretim · Makyaj · Onay</div></div>
         <div class="stat-box green"><div class="stat-label">Tamamlanan</div><div class="stat-value" id="stat-done">0</div><div class="stat-sub">Toplam</div></div>
-        <div class="stat-box red"><div class="stat-label">Alacak Bakiyesi</div><div class="stat-value mono" id="stat-debt" style="font-size:20px;line-height:1.2">₺0</div><div class="stat-sub">Kalan tutarlar</div></div>
-      </div>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-        <div class="stat-box" style="border-top:3px solid #ef4444">
-          <div class="stat-label">Bu Ay Gider</div>
-          <div class="stat-value mono" id="stat-exp-month" style="font-size:20px;line-height:1.2;color:var(--danger)">₺0</div>
-          <div class="stat-sub" id="stat-exp-month-label">—</div>
-        </div>
-        <div class="stat-box" style="border-top:3px solid #5E6F70">
-          <div class="stat-label">Toplam Gider</div>
-          <div class="stat-value mono" id="stat-exp-total" style="font-size:20px;line-height:1.2;color:var(--text)">₺0</div>
-          <div class="stat-sub">Tüm zamanlar</div>
-        </div>
+        <div class="stat-box red"><div class="stat-label">Alacak Bakiyesi</div><div class="stat-value mono" id="stat-debt">₺0</div><div class="stat-sub">Kalan tutarlar</div></div>
+        <div class="stat-box" style="border-top:3px solid #ef4444"><div class="stat-label">Bu Ay Gider</div><div class="stat-value mono" id="stat-exp-month" style="color:var(--danger)">₺0</div><div class="stat-sub" id="stat-exp-month-label">—</div></div>
+        <div class="stat-box" style="border-top:3px solid #5E6F70"><div class="stat-label">Toplam Gider</div><div class="stat-value mono" id="stat-exp-total" style="color:var(--text)">₺0</div><div class="stat-sub">Tüm zamanlar</div></div>
       </div>
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-          <div class="card-title" style="margin:0">📋 Son İşlemler</div>
-          <input type="text" class="inp" placeholder="🔍 Hasta / Hekim Ara..." id="dash-search" oninput="renderDash()" style="width:220px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          <div class="card-title" style="margin:0">📋 Tüm İşler — tek bakışta <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">teslim tarihine göre, en acil en üstte</span></div>
+          <input type="text" class="inp" placeholder="🔍 Hasta / Hekim / İş Ara..." id="dash-search" oninput="renderDash()" style="width:240px">
         </div>
+        <div class="stage-tabs" id="dash-stage-tabs"></div>
         <div id="dash-jobs-table"></div>
       </div>
     </section>
@@ -5082,34 +5094,87 @@ function renderDash() {
   const tb = document.getElementById('badge-trash');
   if (tb) { tb.style.display = trashCount ? '' : 'none'; tb.innerText = trashCount; }
 
-  const q = (document.getElementById('dash-search')?.value || '').toLowerCase();
-  let list = active.slice().sort((a,b) => b.id - a.id);
-  if (q) list = list.filter(j =>
-    (j.drName||'').toLowerCase().includes(q) ||
-    (j.patient||'').toLowerCase().includes(q) ||
-    (j.type||'').toLowerCase().includes(q));
-  list = list.slice(0,10);
+  renderDashBoard(active);
+}
 
+// v2.21 — Genel Bakış: tüm açık işler tek ekranda. Aşama sekmeleri (eşit
+// genişlikte, sayılı), teslim tarihine göre sıralı; geciken / bugün / yakın
+// teslim satırın solunda renkli şeritle işaretli. Düğmeler Devam Eden
+// İşler'deki gibi hizalı (dosyalar, durum, işlemler).
+let _dashStage = 'all';
+function setDashStage(k) { _dashStage = k; renderDash(); }
+function _daysUntil(d) {
+  if (!d) return null;
+  const a = new Date(today() + 'T00:00:00'), b = new Date(String(d).slice(0, 10) + 'T00:00:00');
+  if (isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
+}
+function renderDashBoard(all) {
+  const tabsEl = document.getElementById('dash-stage-tabs');
+  const tblEl = document.getElementById('dash-jobs-table');
+  if (!tblEl) return;
+  const q = (document.getElementById('dash-search')?.value || '').toLocaleLowerCase('tr-TR');
+  const match = j => !q || [j.drName, j.patient, j.type].some(x => String(x || '').toLocaleLowerCase('tr-TR').includes(q));
+  const open = all.filter(j => j.status !== 'Tamamlandı' && match(j));
+  const dd = j => _daysUntil(j.dateout);
+  const stages = [
+    ['all', '📋 Tümü', j => true],
+    ['late', '⚠️ Geciken', j => { const d = dd(j); return d !== null && d < 0; }],
+    ['today', '📅 Bugün', j => dd(j) === 0],
+    ['Bekliyor', '⏳ Bekliyor', j => j.status === 'Bekliyor' || !j.status],
+    ['Tasarımda', '🎨 Tasarımda', j => j.status === 'Tasarımda'],
+    ['Üretimde', '⚙️ Üretimde', j => j.status === 'Üretimde'],
+    ['Makyajda', '💄 Makyajda', j => j.status === 'Makyajda'],
+    ['Tamamlama Onayı', '📨 Onay', j => j.status === 'Tamamlama Onayı'],
+    ['done', '✅ Son Biten', null]
+  ];
+  const doneList = all.filter(j => j.status === 'Tamamlandı' && match(j))
+    .sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')) || b.id - a.id).slice(0, 15);
+  if (!stages.some(s => s[0] === _dashStage)) _dashStage = 'all';
+  if (tabsEl) {
+    tabsEl.innerHTML = stages.map(([k, label, fn]) => {
+      const n = fn ? open.filter(fn).length : doneList.length;
+      const cls = ['stage-tab', _dashStage === k ? 'on' : '', k === 'late' ? 'late' : '', k === 'today' ? 'due' : ''].filter(Boolean).join(' ');
+      return `<button type="button" class="${cls}" ${n || k === 'all' || _dashStage === k ? '' : 'disabled'} onclick="setDashStage('${k}')"><b>${n}</b>${label}</button>`;
+    }).join('');
+  }
+  const isDone = _dashStage === 'done';
+  let list = isDone ? doneList : open.filter(stages.find(s => s[0] === _dashStage)[2]);
+  if (!isDone) list = list.slice().sort((a, b) => {
+    const x = dd(a), y = dd(b);
+    if (x === null && y === null) return b.id - a.id;
+    if (x === null) return 1; if (y === null) return -1;
+    return x - y || b.id - a.id;
+  });
   if (!list.length) {
-    document.getElementById('dash-jobs-table').innerHTML = emptyState('📋', 'Kayıt bulunamadı',
-      q ? 'Arama kriterlerinizi değiştirin.' : 'Yeni iş kaydı ekleyin.');
+    tblEl.innerHTML = emptyState(isDone ? '📦' : '🎉', q ? 'Kayıt bulunamadı' : (isDone ? 'Tamamlanan iş yok' : 'Bu aşamada iş yok'),
+      q ? 'Arama kriterlerinizi değiştirin.' : '');
     return;
   }
-  let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Durum</th></tr></thead><tbody>`;
+  let h = `<table class="job-tbl dash-tbl"><thead><tr><th>Teslim</th><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Dosyalar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
+    const d = isDone ? null : dd(j);
+    const rc = d === null ? '' : d < 0 ? 'late' : d === 0 ? 'today' : d <= 2 ? 'soon' : '';
+    const tag = d === null ? '' : d < 0 ? `<span class="due-tag late">${-d} gün gecikti</span>` : d === 0 ? '<span class="due-tag today">Bugün</span>' : d === 1 ? '<span class="due-tag soon">Yarın</span>' : d === 2 ? '<span class="due-tag soon">2 gün kaldı</span>' : '';
+    const tech = j.techId ? techArr().find(t => t.id === j.techId) : null;
     const cl = JOB_STATUS_BADGE[j.status] || 'badge-wait';
-    const overdue = j.dateout && j.dateout < today() && j.status !== 'Tamamlandı';
-    const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
-    h += `<tr>
-      <td><strong>${escHtml(j.drName||'—')}</strong></td>
-      <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
-      <td>${tech ? `<span class="badge-spec">🔧 ${tech.name}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
-      <td style="${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
-      <td><span class="badge fixed ${cl}">${escHtml(j.status||'')}</span>${millChipHtml(j)}</td>
+    h += `<tr class="${rc}">
+      <td style="white-space:nowrap;${d !== null && d < 0 ? 'color:var(--danger);font-weight:700' : ''}">${fmtDate(j.dateout)}${tag}</td>
+      <td><strong>${escHtml(j.drName || '—')}</strong></td>
+      <td>${escHtml(j.patient || '-')}</td>
+      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
+      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : (isDone ? '<span style="color:var(--text-soft);font-size:11px">—</span>' : `<button class="btn btn-sm btn-outline" title="Bu işi bir teknisyene ata" onclick="openAssignModal(${Number(j.id)})">👤 Ata</button>`)}</td>
+      <td class="mono">${fmtMoney((Number(j.price) || 0) * qtyOf(j), j.currency)}</td>
+      <td>${jobFileActs(j)}</td>
+      <td>${isDone ? `<span class="badge badge-fw ${cl}">${escHtml(j.status)}</span>` : jobStatusCell(j)}</td>
+      <td class="c-act"><div class="row-acts">
+        <button class="btn btn-sm btn-outline" title="QR iş kartı" onclick="openCaseQrModal([${Number(j.id)}])">🏷️</button>
+        <button class="btn btn-sm btn-outline" title="Bu iş hakkında sohbet" onclick="goToJobChat(${Number(j.id)})">💬</button>
+        <button class="btn btn-sm btn-outline" title="${isDone ? 'Düzelt (adet, fiyat, renk vb.)' : 'Düzenle'}" onclick="openJobEditModal(${Number(j.id)})">${isDone ? '🛠️' : '✏️'}</button>
+      </div></td>
     </tr>`;
   });
-  document.getElementById('dash-jobs-table').innerHTML = h + '</tbody></table>';
+  tblEl.innerHTML = h + '</tbody></table>';
 }
 
 // ═══════════════════════════════════════════════════════
@@ -15110,6 +15175,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.21.0", "d": "16.12.2026", "t": "Genel Bakış: tüm işler tek bakışta", "items": ["2.20.0'da bozulan üstteki kartlar düzeldi (yazılar tek satıra sıkışıyor, Alacak Bakiyesi'nde rakamlar üst üste biniyordu); altı kart tek sırada, eşit boyda", "\"Son İşlemler\" yerine \"Tüm İşler — tek bakışta\": açık işlerin hepsi, teslim tarihine göre en acil en üstte", "Eşit genişlikte aşama sekmeleri ve sayıları: Tümü, Geciken, Bugün, Bekliyor, Tasarımda, Üretimde, Makyajda, Onay, Son Biten; işi olmayan sekme gri", "Geciken satırın solunda kırmızı, bugün teslim olanda sarı, 1–2 gün kalanda yeşil şerit; tarihin altında \"3 gün gecikti\", \"Bugün\", \"Yarın\"", "Her satırda Devam Eden İşler'deki gibi hizalı düğmeler: dosyalar, durum menüsü (tasarım onayı dahil), QR, sohbet, düzenle", "Arama hekim, hasta ve iş türünde"]},
   {"v": "2.20.0", "d": "16.12.2026", "t": "Hizalı ve sade iş listeleri", "items": ["Devam Eden İşler: her satırın düğmeleri tek sırada, aynı boyda ve aynı yerde (QR, sohbet, düzenle, geri al, sil); satırlar kısaldı", "Tarama ve Tasarım tek \"Dosyalar\" sütununda: her satırda aynı üç düğme (📦 tarama, 🎨 tasarım, 🦷 3D); dosya yoksa düğme gri ve basılamaz görünür, çizgi yerine", "Durum menüsü her satırda aynı genişlikte; tasarım geldiyse altında eşit iki düğme (✅ Onayla, ↩ Revizyon)", "Teknisyeni atanmamış işte \"👤 Ata\" düğmesi", "Sil düğmesi artık göz alıcı kırmızı blok değil, kırmızı çerçeveli sade düğme; PDF düğmesi de sadeleşti", "Tamamlanan İşler, Onay Bekleyen ve Dosyalar sayfalarında da aynı hizalı düğmeler; reddedilen işte basılamayan düğmeler pasif", "Uygulamanın her yerinde basılamayan düğmeler gri görünür"]},
   {"v": "2.19.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
   {"v": "2.19.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
@@ -16403,7 +16469,7 @@ function fileDl2(j, kind, label, cls, title) {
 // varsa kazıma/makyaj ve tasarım bilgisi, tasarım geldiyse iki eşit düğme
 function jobStatusCell(j) {
   if (j.status === 'Tamamlama Onayı') {
-    return `<div class="stat-cell"><div class="stat-box">📨 Tamamlama Onayı</div><div class="stat-note">Onay Bekleyen sayfasından onaylayın</div></div>`;
+    return `<div class="stat-cell"><div class="stat-pend">📨 Tamamlama Onayı</div><div class="stat-note">Onay Bekleyen sayfasından onaylayın</div></div>`;
   }
   const opt = (v, l) => `<option value="${v}" ${j.status === v ? 'selected' : ''}>${l}</option>`;
   const extra = millChipHtml(j) + designStateChips(j, { noAccept: true, noDecline: true });
