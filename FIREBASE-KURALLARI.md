@@ -123,7 +123,7 @@ Bildirimde hasta adı ve iş türü yer alır. Cihaz adresleri `db/<çalışma a
 
 ## Adım 7: Kazıma ve Makyaj kuyrukları (kazıma / CAM ve makyaj personeli)
 
-Kazıma personeli, tasarımı onaylanıp **Üretimde**'ye geçen tüm işleri tek ekranda görür. Her işi sırasıyla **Makineye al → (Sinter) → Bitti** olarak işaretler; bitince iş kendiliğinden **Makyajda**'ya geçer. Hiçbir iş listeden kaybolmaz, her adım kim / ne zaman / hangi makine olarak kaydedilir.
+Kazıma personeli, tasarımı onaylanıp **Üretimde**'ye geçen tüm işleri tek ekranda görür. Her işi sırasıyla **Makineye al → Bitti** olarak işaretler; bitince iş kendiliğinden **Makyajda**'ya geçer. Hiçbir iş listeden kaybolmaz, her adım kim / ne zaman / hangi makine olarak kaydedilir.
 
 1. **Rolü verin:** Yönetim Sistemi → Teknisyenler → kişiyi açın → ✏️ Düzenle → **⚙️ Kazımacı** kutusunu işaretleyin → Kaydet. Yeni kişi ekliyorsanız "Uzmanlık" listesinden **⚙️ Kazımacı**'yı seçin. Kişinin kullanıcı adı yoksa ekleyin; ardından Ayarlar → Güvenlik → **Hesapları eşitle**.
 2. **Kuralları yeniden yayınlayın** (Adım 3'teki gibi, veritabanı kurallarını kopyalayıp yayınlayın). Kazımacının tüm üretim işlerini okuyabilmesi ve adımları yazabilmesi buna bağlıdır. Yayınlanmazsa Kazıma ekranında "kuyruk okunamadı" uyarısı çıkar.
