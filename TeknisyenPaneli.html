@@ -575,6 +575,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .tkj-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;border:2.5px dashed #0E6B6B;border-radius:12px;padding:20px 12px;background:#fff;cursor:pointer;color:#0E6B6B;transition:background .15s,box-shadow .15s}
 .tkj-drop b{font-size:15px}.tkj-drop small{color:#3d4f52;font-size:12px}
 .tkj-drop .tkj-di{font-size:30px;line-height:1}
+.tkj-drop kbd{display:inline-block;padding:0 5px;border:1px solid #b8c6c3;border-bottom-width:2px;border-radius:4px;background:#F4F7F6;font:600 11px/1.5 inherit;color:#172A2E}
 .tkj-drop:hover,.tkj-drop:focus-visible{background:#E9F3F1;outline:none}
 .tkj-drop.over{background:#DDF0EB;box-shadow:inset 0 0 0 3px #0E6B6B}
 .tkj-drop.off{border-color:#CFD8D5;color:#6b7b7e;cursor:not-allowed;background:#F7F9F8}
@@ -2835,7 +2836,7 @@ function _tkJobRender() {
     + '</section>';
   const designSec = `<section class="tkj-sec design" aria-label="Tasarım dosyaları"><h4>🎨 Tasarım dosyaları <small>sizin yüklediğiniz</small></h4>`
     + (designs.length ? `<ul class="tkj-files">${designs.map((f, i) => _tkFileLi(f, i, jid, 'design', !!mine && !done)).join('')}</ul>` : '<div class="tkj-empty">Henüz tasarım yüklenmedi.</div>')
-    + (canUp ? `<div class="tkj-drop" role="button" tabindex="0" onclick="tkJobPick()" aria-label="Tasarım dosyası yükle: sürükleyip bırakın ya da seçmek için tıklayın"><span class="tkj-di" aria-hidden="true">📤</span><b>${designs.length ? 'Düzeltilmiş ya da ek tasarımı buraya sürükleyin' : 'Tasarım dosyalarını buraya sürükleyin'}</b><small>ya da tıklayıp bilgisayardan seçin · birden çok dosya olabilir</small></div>`
+    + (canUp ? `<div class="tkj-drop" role="button" tabindex="0" onclick="tkJobPick()" aria-label="Tasarım dosyası yükle: sürükleyip bırakın ya da seçmek için tıklayın"><span class="tkj-di" aria-hidden="true">📤</span><b>${designs.length ? 'Düzeltilmiş ya da ek tasarımı buraya sürükleyin' : 'Tasarım dosyalarını buraya sürükleyin'}</b><small>ya da tıklayıp seçin · ya da Gezgin'de kopyalayıp <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştırın</small></div>`
         + `<input type="file" id="tkj-file" multiple style="display:none" onchange="if(this.files.length)onDesignFilesPicked(${jid}, this.files); this.value=''">`
       : `<div class="tkj-drop off" aria-disabled="true"><span class="tkj-di" aria-hidden="true">🔒</span><b>Yükleme kapalı</b><small>${!open ? 'Önce işi kabul edin' : done ? 'İş sonraki aşamada' : 'Tasarım onaylandı'}</small></div>`)
     + '</section>';
@@ -2878,6 +2879,59 @@ function tkJobClose() {
   if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) {} }
 }
 function tkJobPick() { const i = document.getElementById('tkj-file'); if (i) i.click(); }
+
+// ── Kopyala-yapıştır ile tasarım yükleme (2.20.0) ──
+// Windows Gezgini'nde kopyalanan dosyalar Ctrl+V ile yapıştırılınca:
+//  • iş ayrıntı ekranı açıksa → o işe TASARIM olarak yüklenir (tarama bölmesi
+//    yalnız okunur olduğundan yapıştırılan dosya asla tarama olarak kaydedilmez);
+//  • listede bir iş satırı klavyeyle seçiliyse → onay sorulup o işe tasarım olarak.
+// Sohbet ya da dosya yöneticisi açıkken tasarım yüklenmez (karışmasın diye).
+function _tkPasteFiles(e) {
+  const cd = e.clipboardData; if (!cd) return [];
+  let files = Array.from(cd.files || []);
+  if (!files.length && cd.items) files = Array.from(cd.items).filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(Boolean);
+  return files;
+}
+function _tkVisible(id) { const el = document.getElementById(id); return !!(el && !el.classList.contains('hidden')); }
+document.addEventListener('paste', e => {
+  const all = _tkPasteFiles(e); if (!all.length) return;
+  if (typeof MILL_MODE !== 'undefined' && MILL_MODE) return;
+  if (_tkVisible('job-chat-modal')) return;            // sohbetin kendi davranışı
+  const files = all.filter(f => f && f.size > 0);       // klasörler 0 bayt gelir
+  const skipped = all.length - files.length;
+  if (_tkVisible('file-manager-modal')) {
+    e.preventDefault(); toast('Tasarım yüklemek için dosya penceresini kapatıp iş ekranındaki tasarım bölmesine yapıştırın', 'info'); return;
+  }
+  const m = document.getElementById('tk-job');
+  let jid = null;
+  if (m && m.classList.contains('open') && _tkJobId != null) {
+    e.preventDefault();
+    const j = allJobs.find(x => Number(x.id) === _tkJobId);
+    if (!j) return;
+    if (!_tkJobCanUp(j)) { toast(!_tkAccepted(j) ? 'Önce işi kabul edin' : isDoneTechJob(j) ? 'Bu iş sonraki aşamada, tasarım yüklenemez' : 'Tasarım onaylandı, yeni dosya yüklenemez', 'info'); return; }
+    jid = _tkJobId;
+    const z = m.querySelector('.tkj-drop:not(.off)'); if (z) { z.classList.add('over'); setTimeout(() => z.classList.remove('over'), 600); }
+  } else {
+    const t = e.target, ae = document.activeElement;
+    const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    const row = ae && ae.closest ? ae.closest('.tk-row[data-drop]') : null;
+    if (row) {
+      e.preventDefault();
+      const j = allJobs.find(x => x.id === Number(row.dataset.id)); if (!j) return;
+      if (!files.length) { toast('Klasör yapıştırılamaz, klasörün içindeki dosyaları kopyalayın', 'info'); return; }
+      if (!confirm(`${files.length} dosya "${j.patient || '—'} · ${j.type || ''}" işine tasarım olarak yüklensin mi?`)) return;
+      jid = j.id;
+    } else {
+      if (typing) return;
+      const v = document.getElementById('view-dashboard');
+      if (v && !v.classList.contains('hidden')) { e.preventDefault(); toast('Dosya yapıştırmak için önce işe tıklayıp açın, sonra Ctrl+V', 'info'); }
+      return;
+    }
+  }
+  if (!files.length) { toast('Klasör yapıştırılamaz, klasörün içindeki dosyaları kopyalayın', 'info'); return; }
+  if (skipped) toast(`${skipped} klasör atlandı, yalnız dosyalar yükleniyor`, 'info');
+  onDesignFilesPicked(Number(jid), files);
+});
 function _tkJobRefresh() { const m = document.getElementById('tk-job'); if (m && m.classList.contains('open') && _tkJobId != null) _tkJobRender(); }
 // Satıra tıklayınca ayrıntı ekranı (düğme, bağlantı, alan ve ⋯ panelinde değil)
 document.addEventListener('click', e => {
@@ -5584,6 +5638,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.20.0", "d": "16.12.2026", "t": "Kopyala-yapıştır ile tasarım yükleme", "items": ["Windows Gezgini'nde tasarım dosyalarını kopyalayıp (Ctrl+C) iş ekranında Ctrl+V'ye basınca dosyalar o işe tasarım olarak yüklenir", "Listede bir iş satırı klavyeyle seçiliyken Ctrl+V de çalışır; yüklemeden önce onay sorulur", "Yapıştırılan dosya hiçbir zaman tarama olarak kaydedilmez; sohbet ya da dosya penceresi açıkken tasarım yüklenmez", "Klasör yapıştırılamaz; klasörün içindeki dosyaları seçip kopyalayın"]},
   {"v": "2.19.1", "d": "16.12.2026", "t": "Kazıma: teslim noktası", "items": ["Teslimi geçmiş işlerde hasta adının önünde küçük kırmızı nokta, bugün teslim olanlarda küçük sarı nokta var", "Noktanın üzerine gelince \"Gecikti · tarih\" ya da \"Bugün teslim\" yazar; sütun başlığında küçük bir açıklama var", "Noktası olmayan satırlarda da aynı yer ayrılır, isimler hizalı kalır"]},
   {"v": "2.19.0", "d": "16.12.2026", "t": "Kazıma: sade satırlar", "items": ["Kazıma listesinde her satırda yalnız hasta adı soyadı, klinik, diş rengi ve üye sayısı var; sütun başlıklarıyla hizalı, bütün satırlar aynı yükseklikte", "Her satırda aynı 4 düğme aynı yerde: ▶ Makineye al (makinedeyse ✅ Bitti → Makyaja), ⬇ İndir, 🦷 3D, ⋯", "Kırmızı / sarı teslim etiketleri, iş no, materyal, tasarımcı ve \"Tasarım dosyası yok\" uyarısı satırdan kalktı; satıra tıklayınca açılan ekranda görünür", "Ayrıntı ekranında notlar, dişler, makine bilgisi, tasarım dosyaları, ⚠️ Sorun bildir ve ↩ Sıraya geri al var", "Liste yine teslim tarihine göre sıralı (en acil üstte)"]},
   {"v": "2.18.2", "d": "16.12.2026", "t": "Kaç üye yapılacak", "items": ["Kazıma ve Makyaj satırlarında iş türünün yanında koyu etiketle kaç üye yapılacağı yazar (örn. 8 üye)", "Sayı diş listesinden alınır; Adet daha büyükse Adet kullanılır, ikisi de yoksa 1 üye", "Liste başlığında, disk gruplarında ve seçim çubuğunda toplam üye sayısı da görünür"]},
