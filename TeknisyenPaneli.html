@@ -435,8 +435,8 @@ select.of-input{cursor:pointer;font-size:13px}
 .jl-st{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:20px;background:#EEF1EF;color:#3d4f52;white-space:nowrap}
 .jl-st.on{background:#E1EFEC;color:#0E6B6B}
 /* Düğmeler sabit sütunlarda: her satırda aynı yer, aynı genişlik */
-.jl-act{display:grid;grid-template-columns:172px 58px 70px 46px 46px;gap:6px;align-items:stretch;justify-content:end}
-.jl-act.fin{grid-template-columns:172px 70px 118px}
+.jl-act{display:grid;grid-template-columns:172px 58px 70px 46px 46px 46px;gap:6px;align-items:stretch;justify-content:end}
+.jl-act.fin{grid-template-columns:172px 70px 46px 118px}
 .jl-act .btn{font-size:13px;padding:0 8px;height:40px;min-height:40px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-sizing:border-box}
 .jl-act .mill-primary{font-size:14px!important}
 .jl-act .btn:disabled,.mill-selbar .btn:disabled,.jl-h .btn:disabled{background:#F1F3F2!important;color:#A7B3B1!important;border:1.5px solid #E1E6E4!important;box-shadow:none!important;cursor:not-allowed;opacity:1;filter:none!important}
@@ -467,7 +467,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mill-dlg-a{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 #view-mill,#view-finish,#mill-list,#fin-list,.jl{min-width:0}
 @media(max-width:700px){.jl-row{grid-template-columns:auto minmax(0,1fr);row-gap:8px;padding:11px 12px}.jl-row.nocb{grid-template-columns:minmax(0,1fr)}
-  .jl-act{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 52px 62px 44px 44px;justify-content:stretch}.jl-act.fin{grid-template-columns:minmax(0,1fr) 62px 110px}
+  .jl-act{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 52px 62px 44px 44px 44px;justify-content:stretch}.jl-act.fin{grid-template-columns:minmax(0,1fr) 62px 44px 110px}
   .jl-act .mill-primary{font-size:13px!important;white-space:normal;line-height:1.15;padding:0 6px}
   .mill-segs{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
 /* İşlerim — sade liste (2.15.0) */
@@ -504,9 +504,9 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 /* İşlerim — sütunlu, sınırları belli liste (2.16.0) */
 .tk-row.open .tk-more{display:flex}
 .tk-row.open .tk-more-btn{background:#172A2E;color:#fff;border-color:#172A2E}
-.tk-list{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 150px 176px 146px;border:1.5px solid #CFD8D5}
-.tk-list.dis{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 250px}
-.tk-list.done{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 96px}
+.tk-list{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 150px 176px 196px;border:1.5px solid #CFD8D5}
+.tk-list.dis{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 300px}
+.tk-list.done{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 146px}
 .tk-head,.tk-row{display:grid;grid-template-columns:var(--tkc);column-gap:12px;align-items:center}
 .tk-head{padding:8px 14px 8px 17px;background:#E7ECEA;border-bottom:1.5px solid #CFD8D5;font-size:11.5px;font-weight:800;color:#56686B;text-transform:uppercase;letter-spacing:.04em}
 .tk-head .c{text-align:center}
@@ -533,33 +533,50 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .tk-chip.on{background:#E1EFEC;color:#0E6B6B}.tk-chip.new{background:#FBF3E4;color:#7A5717}.tk-chip.bad{background:#FBECEA;color:#8E2A23}.tk-chip.wait{background:#FFF7E0;color:#8A5A12}.tk-chip.ok{background:#E8F4EC;color:#1E6B3A}
 .tk-files,.tk-acts{display:grid;gap:6px;align-items:stretch}
 .tk-files{grid-template-columns:52px 52px 60px;justify-content:center}
-.tk-acts{grid-template-columns:150px 44px 40px;justify-content:end}
-.tk-acts.ic{grid-template-columns:46px 44px 40px}
-.tk-list.done .tk-acts.ic{grid-template-columns:44px 40px}
+.tk-acts{grid-template-columns:150px 44px 44px 40px;justify-content:end}
+.tk-acts.ic{grid-template-columns:46px 44px 44px 40px}
+.tk-list.done .tk-acts.ic{grid-template-columns:44px 44px 40px}
 .tk-files .btn,.tk-acts .btn{font-size:13px;padding:0 6px;height:38px;min-height:38px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;box-sizing:border-box}
 .tk-files .btn:disabled,.tk-acts .btn:disabled{background:#F1F3F2!important;color:#A7B3B1!important;border:1.5px solid #E1E6E4!important;box-shadow:none!important;cursor:not-allowed;opacity:1;filter:none!important}
 .tk-acc{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
 .tk-acc .btn{width:100%}
 .tk-no{color:#9C2F28!important;padding:0!important}
-.tk-notes{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;padding:6px 10px;margin-left:2px;border-radius:8px;background:#F4F6F5;border:1px solid #E3E8E6}
-.tk-note{font-size:12.5px;color:#4a5c5f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-note.bad{color:#9C2F28;font-weight:700}.tk-note.info{color:#0E6B6B;font-weight:600}
+/* 📝 Not düğmesi (2.16.2): not varsa renkli, yoksa pasif; üzerine gelince önizleme */
+.btn.nb{position:relative}
+.btn.nb.on{background:#FBF1DE;color:#7A5717;border:1.5px solid #E2C27F}
+.btn.nb.on:hover{background:#F6E4C0;border-color:#C8963E}
+.btn.nb.on.bad{background:#FBECEA;color:#8E2A23;border-color:#E9B6B1}
+.btn.nb.on.bad:hover{background:#F6D9D5;border-color:#B83A32}
+.nb-n{position:absolute;top:2px;right:3px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#C8963E;color:#fff;font-size:10px;font-style:normal;font-weight:800;line-height:15px;text-align:center}
+.btn.nb.bad .nb-n{background:#B83A32}
+#note-tip{position:fixed;z-index:9500;max-width:min(380px,92vw);background:#172A2E;color:#fff;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 10px 28px rgba(23,42,46,.35);pointer-events:none;display:none}
+#note-tip.open{display:block}
+#note-tip .nt-i+.nt-i{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15)}
+#note-tip .nt-h{display:block;font-size:11px;font-weight:800;color:#E2C27F;text-transform:uppercase;letter-spacing:.02em}
+#note-tip .nt-i.bad .nt-h{color:#F2A39C}
+#note-tip .nt-t{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#note-tip .nt-more{margin-top:6px;font-size:11px;color:#A9BDBB}
+.nd-list{display:flex;flex-direction:column;gap:8px}
+.nd-i{border:1px solid #E3E8E6;background:#F7F9F8;border-radius:10px;padding:9px 11px}
+.nd-i.bad{background:#FBECEA;border-color:#E9B6B1}.nd-i.info{background:#E9F3F1;border-color:#BFDCD6}
+.nd-h{font-size:12px;font-weight:800;color:#3d4f52;margin-bottom:3px}.nd-i.bad .nd-h{color:#8E2A23}
+.nd-t{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
 @media(max-width:1100px){
-  .tk-list{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 140px 160px 140px}
-  .tk-list.dis{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 120px 160px 230px}
+  .tk-list{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 140px 160px 196px}
+  .tk-list.dis{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 120px 160px 284px}
   .tk-files{grid-template-columns:48px 48px 52px}
-  .tk-acts{grid-template-columns:140px 42px 38px}
+  .tk-acts{grid-template-columns:140px 42px 42px 38px}
 }
 @media(max-width:860px){
   .tk-head{display:none}
-  .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pt due" "job job" "st st" "fi ac" "no no" "mo mo";padding:11px 12px}
+  .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pt due" "job job" "st st" "fi ac" "mo mo";padding:11px 12px}
   .tk-row>.tk-pt{grid-area:pt}.tk-row>.tk-job{grid-area:job}.tk-row>.tk-c:nth-child(3){grid-area:due}.tk-row>.tk-st{grid-area:st}
-  .tk-row>.tk-files{grid-area:fi;justify-content:start}.tk-row>.tk-acts{grid-area:ac}.tk-row>.tk-notes{grid-area:no}.tk-row>.tk-more{grid-area:mo}
+  .tk-row>.tk-files{grid-area:fi;justify-content:start}.tk-row>.tk-acts{grid-area:ac}.tk-row>.tk-more{grid-area:mo}
   .tk-job small{white-space:normal}
   .tk-st{flex-direction:row;align-items:center;gap:8px}.tk-st .tk-status{max-width:240px}
 }
 @media(max-width:480px){
-  .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-areas:"pt due" "job job" "st st" "fi fi" "ac ac" "no no" "mo mo"}
+  .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-areas:"pt due" "job job" "st st" "fi fi" "ac ac" "mo mo"}
   .tk-acts{justify-content:start}
 }
 </style>
@@ -2410,11 +2427,58 @@ function _tkActBtns(j, done) {
     else prim = `<button type="button" class="btn btn-primary tk-prim" onclick="tkPickDesign(${jid})">📤 ${j.designStatus === 'submitted' ? 'Yeniden Yükle' : 'Tasarım Yükle'}</button>`;
   }
   return prim
+    + noteBtnHtml(jid, _tkNoteItems(j, done), j.patient || '')
     + `<button type="button" class="btn btn-outline tk-chat" onclick="openJobChatById(${jid})" title="Sohbet" aria-label="Sohbet">💬${_tkUnread.has(jid) ? '<i class="tk-dot" aria-label="yeni mesaj"></i>' : ''}</button>`
     + `<button type="button" class="btn btn-outline tk-more-btn" onclick="tkToggleMore(${jid})" title="Ayrıntılar" aria-label="Ayrıntılar" aria-expanded="${_tkOpen.has(jid)}">⋯</button>`;
 }
 function _tkHeadHtml(done) {
   return `<div class="tk-head" aria-hidden="true"><span>Hasta</span><span>İş · Hekim</span><span>${done ? (techType === 'dis' ? 'Onay' : 'Bitiş') : 'Teslim'}</span><span>Durum</span><span class="c">Dosyalar</span><span class="c">İşlemler</span></div>`;
+}
+// ─── 📝 Not düğmesi (2.16.2) ───
+// Notlar satırın altına yazılmaz; İşlemler'deki düğmede durur. Not varsa düğme renkli
+// (revizyon / sorun notunda kırmızı), yoksa pasif. Üzerine gelince önizleme, tıklayınca tam not.
+const _noteMap = new Map();
+function noteBtnHtml(jid, items, title) {
+  jid = Number(jid);
+  items = (items || []).filter(n => n && String(n.t == null ? '' : n.t).trim());
+  _noteMap.set(jid, { items, title: title || '' });
+  if (!items.length) return '<button type="button" class="btn btn-outline nb" disabled title="Bu işte not yok" aria-label="Not yok">📝</button>';
+  const bad = items.some(n => n.c === 'bad');
+  return `<button type="button" class="btn nb on${bad ? ' bad' : ''}" onclick="event.stopPropagation();noteOpen(${jid})" onmouseenter="noteTip(this,${jid})" onmouseleave="noteTipHide()" onfocus="noteTip(this,${jid})" onblur="noteTipHide()" aria-label="Notu aç (${items.length} not)" aria-haspopup="dialog">📝${items.length > 1 ? `<i class="nb-n">${items.length}</i>` : ''}</button>`;
+}
+function noteTip(btn, jid) {
+  const d = _noteMap.get(Number(jid)); if (!d || !d.items.length || !btn) return;
+  let t = document.getElementById('note-tip');
+  if (!t) { t = document.createElement('div'); t.id = 'note-tip'; t.setAttribute('role', 'tooltip'); document.body.appendChild(t); }
+  const show = d.items.slice(0, 3);
+  t.innerHTML = show.map(n => `<div class="nt-i ${n.c || ''}"><span class="nt-h">${escHtml(n.h || 'Not')}</span><span class="nt-t">${escHtml(String(n.t).slice(0, 400))}</span></div>`).join('')
+    + (d.items.length > 3 ? `<div class="nt-more">+${d.items.length - 3} not daha · tıklayın</div>` : '<div class="nt-more">Tamamı için tıklayın</div>');
+  t.classList.add('open');
+  const r = btn.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+  let x = Math.min(Math.max(8, r.right - tw), vw - tw - 8), y = r.bottom + 6;
+  if (y + th > vh - 8) y = Math.max(8, r.top - th - 6);
+  t.style.left = x + 'px'; t.style.top = y + 'px';
+}
+function noteTipHide() { const t = document.getElementById('note-tip'); if (t) t.classList.remove('open'); }
+window.addEventListener('scroll', noteTipHide, true);
+function noteOpen(jid) {
+  noteTipHide();
+  const d = _noteMap.get(Number(jid)); if (!d || !d.items.length) return;
+  millModal(`<h3>📝 Notlar</h3>
+    <p class="mill-dlg-sub">${escHtml(d.title || '')} <span class="mill-id">#${Number(jid)}</span></p>
+    <div class="nd-list">${d.items.map(n => `<div class="nd-i ${n.c || ''}"><div class="nd-h">${escHtml(n.h || 'Not')}</div><div class="nd-t">${escHtml(String(n.t))}</div></div>`).join('')}</div>
+    <div class="mill-dlg-a"><button type="button" class="btn btn-primary" id="note-close" onclick="millModalClose()">Kapat</button></div>`);
+  const c = document.getElementById('note-close'); if (c) c.focus();
+}
+function _tkNoteItems(j, done) {
+  const it = [];
+  if (!done && j.designStatus === 'revision') it.push({ c: 'bad', h: '🔁 Revizyon notu', t: j.designRevisionNote || 'Revizyon istendi (not yazılmamış)' });
+  if (techType === 'ic' && j.completionRejectReason && j.status !== 'Tamamlandı') it.push({ c: 'bad', h: '↩ Son kontrol reddi', t: j.completionRejectReason });
+  if (_tkDeclined(j)) it.push({ c: 'bad', h: '⛔ Reddettiniz', t: (j.techDeclineReason ? j.techDeclineReason + ' — ' : '') + 'laboratuvar yeniden atayacak' });
+  if (j.note) it.push({ c: '', h: '📝 İş notu', t: j.note });
+  if (j.dispatchNote) it.push({ c: '', h: '🚚 Gönderim notu', t: j.dispatchNote });
+  if (j.implantParts) it.push({ c: 'info', h: '🔩 İmplant parçaları', t: j.implantParts });
+  return it;
 }
 function techRowHtml(j, done) {
   const jid = Number(j.id), u = millUrgency(j), open = _tkAccepted(j), isNew = _tkIsNew(j), declined = _tkDeclined(j);
@@ -2424,19 +2488,11 @@ function techRowHtml(j, done) {
   if (tt) meta.push('🦷 ' + tt);
   if (j.toothColor) meta.push('🎨 ' + j.toothColor);
   if (j.implantBrand) meta.push('🔩 ' + j.implantBrand);
-  const notes = [];
-  if (!done && j.designStatus === 'revision') notes.push(['bad', '🔁 Revizyon: ' + (j.designRevisionNote || 'istendi')]);
-  if (techType === 'ic' && j.completionRejectReason && j.status !== 'Tamamlandı') notes.push(['bad', '↩ Son kontrol reddi: ' + j.completionRejectReason]);
-  if (declined) notes.push(['bad', '⛔ Reddettiniz' + (j.techDeclineReason ? ': ' + j.techDeclineReason : '') + ' — laboratuvar yeniden atayacak']);
-  if (j.note) notes.push(['', '📝 ' + j.note]);
-  if (j.implantParts) notes.push(['info', '🔩 Parça notu: ' + j.implantParts]);
   const cls = ['tk-row', done ? 'done' : (j.designStatus === 'revision' ? 'late' : u.cls), declined ? 'tk-off' : '', isNew ? 'tk-isnew' : '', _tkOpen.has(jid) ? 'open' : ''].filter(Boolean).join(' ');
   const canUp = !done && open && j.designStatus !== 'approved';
   const more = `<div class="tk-more">
       ${tt ? `<div><b>Dişler:</b> ${escHtml(_tkTeethArr(j).join(', '))}</div>` : ''}
       ${j.toothColor ? `<div><b>Renk:</b> ${escHtml(j.toothColor)}</div>` : ''}
-      ${j.note ? `<div><b>Not:</b> ${escHtml(j.note)}</div>` : ''}
-      ${j.dispatchNote ? `<div><b>🚚 Gönderim notu:</b> ${escHtml(j.dispatchNote)}</div>` : ''}
       ${j.acceptedAt && techType !== 'ic' ? `<div><b>Kabul:</b> ${escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR'))}</div>` : ''}
       ${j.designSubmittedAt ? `<div><b>Tasarım gönderildi:</b> ${escHtml(new Date(j.designSubmittedAt).toLocaleString('tr-TR'))}</div>` : ''}
       <label class="tk-lbl" for="implant-note-${jid}">🔩 İmplant parçaları <small>(marka, çap, uzunluk — kutudan çıkınca kaydedilir)</small></label>
@@ -2450,7 +2506,6 @@ function techRowHtml(j, done) {
     <div class="tk-c tk-st">${_tkStatusCell(j, done)}</div>
     <div class="tk-c tk-files">${_tkFileBtns(j, open)}</div>
     <div class="tk-c tk-acts ${techType === 'ic' || done ? 'ic' : ''}">${_tkActBtns(j, done)}</div>
-    ${notes.length ? `<div class="tk-notes">${notes.map(n => `<div class="tk-note ${n[0]}" title="${escHtml(n[1])}">${escHtml(n[1])}</div>`).join('')}</div>` : ''}
     ${more}
     ${canUp ? `<input type="file" id="design-upload-${jid}" multiple style="display:none" onchange="onDesignFilesPicked(${jid}, this.files); this.value=''">` : ''}
   </div>`;
@@ -4044,9 +4099,10 @@ function millRowHtml(j) {
   const badge = st === 'machine' ? `<span class="jl-st on">⚙️ Makinede${m.startedAt ? ' · ' + _millSince(m.startedAt) : ''}</span>` : (millFilter === 'all' ? '<span class="jl-st">Sırada</span>' : '');
   const subs = [];
   if (st === 'machine') subs.push(`<div class="jl-sub info">🛠️ ${escHtml(m.machine || 'Makine')}${m.disk ? ' · 💿 ' + escHtml(m.disk) : ''}${m.startedAt ? ' · ' + _millTime(m.startedAt) + "'de başladı" : ''}${m.startedBy ? ' · ' + escHtml(m.startedBy) : ''}</div>`);
-  if (m.lastIssue && m.issues) subs.push(`<div class="jl-sub warn">⚠️ ${m.issues}. sorun: ${escHtml(m.lastIssue.reason || '')} <small>(${escHtml(m.lastIssue.by || '')}${m.lastIssue.at ? ', ' + new Date(m.lastIssue.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : ''})</small></div>`);
-  if (j.note) subs.push(`<div class="jl-sub">📝 ${escHtml(String(j.note).slice(0, 300))}</div>`);
-  if (j.implantParts) subs.push(`<div class="jl-sub">🔩 ${escHtml(String(j.implantParts).slice(0, 200))}</div>`);
+  const notes = [];
+  if (m.lastIssue && m.issues) notes.push({ c: 'bad', h: `⚠️ ${m.issues}. sorun · ${m.lastIssue.by || ''}${m.lastIssue.at ? ', ' + new Date(m.lastIssue.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : ''}`, t: m.lastIssue.reason || 'Sorun bildirildi' });
+  if (j.note) notes.push({ c: '', h: '📝 İş notu', t: j.note });
+  if (j.implantParts) notes.push({ c: 'info', h: '🔩 İmplant parçaları', t: j.implantParts });
   if (!df.length) subs.push('<div class="jl-sub warn">📂 Tasarım dosyası yok</div>');
   const primary = st === 'queue'
     ? `<button type="button" class="btn btn-primary mill-primary" onclick="millStartDialog([${j.id}])">▶ Makineye al</button>`
@@ -4062,6 +4118,7 @@ function millRowHtml(j) {
       ${primary}
       <button type="button" class="btn btn-outline" ${df.length ? `onclick="downloadAllDesignFiles(${j.id})" title="Tasarım dosyalarını indir (${df.length})"` : 'disabled title="Tasarım dosyası yok"'}>⬇ ${df.length}</button>
       ${_millV3dBtn(j)}
+      ${noteBtnHtml(j.id, notes, j.patient || '')}
       <button type="button" class="btn btn-outline" ${st === 'machine' ? `onclick="millUndoStart(${j.id})" title="Yanlışlıkla başlatıldıysa sıraya geri al"` : 'disabled title="Yalnız makinedeki iş sıraya geri alınır"'}>↩</button>
       <button type="button" class="btn btn-outline mill-issue-btn" onclick="millIssueDialog(${j.id})" title="Sorun bildir (iş sıraya döner)">⚠️</button>
     </div>
@@ -4330,8 +4387,9 @@ function finCardHtml(j) {
   const subs = [];
   if (st === 'work') subs.push(`<div class="jl-sub info">💄 ${escHtml(f.startedBy || '')}${f.startedAt ? ' · ' + _millTime(f.startedAt) + "'de başladı" : ''}</div>`);
   if (m.doneAt) subs.push(`<div class="jl-sub">⚙️ Kazıma: ${escHtml(m.machine || '')}${m.doneBy ? ' · ' + escHtml(m.doneBy) : ''} · ${new Date(m.doneAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })}</div>`);
-  if (f.lastIssue && f.issues) subs.push(`<div class="jl-sub warn">↩ Daha önce ${f.issues} kez kazımaya geri gönderildi: ${escHtml(f.lastIssue.reason || '')}</div>`);
-  if (j.note) subs.push(`<div class="jl-sub">📝 ${escHtml(String(j.note).slice(0, 300))}</div>`);
+  const notes = [];
+  if (f.lastIssue && f.issues) notes.push({ c: 'bad', h: `↩ ${f.issues} kez kazımaya geri gönderildi`, t: f.lastIssue.reason || 'Sebep yazılmamış' });
+  if (j.note) notes.push({ c: '', h: '📝 İş notu', t: j.note });
   return `<div class="jl-row nocb ${u.cls}" id="fin-job-${j.id}">
     <div class="jl-main">
       <div class="jl-l1"><span class="jl-pt">${escHtml(j.patient || '—')}</span><span class="mill-id">#${j.id}</span><span class="mill-due ${u.cls}">${escHtml(u.label)}</span>${badge}</div>
@@ -4341,6 +4399,7 @@ function finCardHtml(j) {
     <div class="jl-act fin">
       ${st === 'queue' ? `<button type="button" class="btn btn-primary mill-primary" onclick="finStart(${j.id})">▶ Makyaja başla</button>` : `<button type="button" class="btn btn-success mill-primary" onclick="finDone(${j.id})">✅ Bitti → Son kontrol</button>`}
       ${_v3dBtn(j)}
+      ${noteBtnHtml(j.id, notes, j.patient || '')}
       <button type="button" class="btn btn-outline mill-issue-btn" onclick="finBackDialog(${j.id})" title="Çatlak / uyum sorunu: kazımaya geri gönder">↩ Kazımaya</button>
     </div>
   </div>`;
@@ -5136,6 +5195,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.16.2", "d": "16.12.2026", "t": "Notlar düğmede", "items": ["Notlar artık satırın altına yazılmıyor, liste düzenli kalıyor; İşlemler sütununda 📝 Not düğmesi var", "Not varsa düğme renkli (revizyon, son kontrol reddi ya da sorun notunda kırmızı), not yoksa gri ve pasif; birden çok not varsa üstünde sayısı yazar", "Fareyle üzerine gelince notun önizlemesi çıkar, tıklayınca notların tamamı açılır", "Aynı düğme Kazıma ve Makyaj listelerinde de var"]},
   {"v": "2.16.1", "d": "16.12.2026", "t": "Sipariş formunda iş QR'ı", "items": ["Sipariş Formu'nda \"Onaya Gönder\"e basıldığı an formun sağ üst köşesinde işin QR kodu ve iş numarası çıkar; Yazdır'da QR forma basılır", "QR, Gelen İşler Paneli'nde işi açar. İş laboratuvarca onaylanıp yeni numara alsa da aynı QR çalışır (Gelen İşler ve Kazıma/Makyaj QR okutması eski numarayı tanır)", "\"Yeni Form\" / \"Temizle\" QR'ı kaldırır; gönderim başarısız olursa QR geri çekilir"]},
   {"v": "2.16.0", "d": "16.12.2026", "t": "Sınırları belli İşlerim listesi", "items": ["İşlerim listesi başlıklı sütunlara ayrıldı: Hasta · İş/Hekim · Teslim · Durum · Dosyalar · İşlemler; her bilgi kendi sütununda, yazılar iç içe geçmez", "Satırlar arasında belirgin çizgi ve sırayla açık/beyaz zemin; geciken / bugün / yarın teslim işler soldaki renkli çizgiden tanınır", "Teslim sütunu tarihi ve altında \"2 gün gecikti / bugün / yarın / 5 gün var\" yazar", "Durum tek yerde: iç teknisyende yalnız açılır menü (ayrı rozet kaldırıldı), dış teknisyende tek etiket", "Uzun hekim/diş/renk yazısı tek satırda kısalır, üzerine gelince tamamı görünür; not ve revizyon açıklaması satırın altında ayrı kutuda tek satır, tamamı ⋯ içinde", "Telefonda satır düzenli bir kart olarak alt alta dizilir"]},
   {"v": "2.15.1", "d": "16.12.2026", "t": "Dış teknisyende sade sekmeler", "items": ["Dış teknisyende Sipariş Formu ve Makyaj sekmeleri artık görünmez ve açılamaz (Makyajcı rolü işaretli olsa bile); yalnız İşlerim kalır", "Sipariş Formu sekmesinin dış teknisyende yanlışlıkla görünmesi düzeltildi", "İç teknisyende değişiklik yok"]},
