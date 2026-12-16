@@ -3336,7 +3336,7 @@ const Viewer3D = (() => {
   }
 
   // files: [{name,url,size,kind?}], title: string
-  async function open(files, title) {
+  async function open(files, title, opts) {
     if (_nextPrefetch) { _nextPrefetch = false; prefetch(files); return; }
     const mini = _nextMini; _nextMini = null;
     files = (files || []).filter(f => f && f.url && isViewable(f.name));
@@ -3421,10 +3421,14 @@ const Viewer3D = (() => {
     setMsg(errors.length ? errors.join('\n') : '');
     // exocad dışa aktarımı kendi çene modellerini getirdiyse tasarım onlarla aynı koordinattadır:
     // hekimin ayrı taraması (farklı koordinatta olabilir) başta gizlenir, otomatik oturtma yapılmaz
-    const hasExp = meshes.some(m => m.exp);
-    if (hasExp) meshes.forEach(m => { if (!isDesign(m) && !m.exp) m.off = true; });
+    // Yalnız tasarım istendiyse (Kazıma paneli) tarama / çene modelleri başta gizli kalır
+    const designOnly = !!(opts && opts.designOnly) && meshes.some(isDesign);
+    const hasExp = !designOnly && meshes.some(m => m.exp);
+    if (designOnly) meshes.forEach(m => { if (!isDesign(m)) m.off = true; });
+    else if (hasExp) meshes.forEach(m => { if (!isDesign(m) && !m.exp) m.off = true; });
     if (meshes.length) { detectFrame(); setView('front', true); }
-    if (hasExp && meshes.some(isDesign)) showExpNote(meshes.some(m => m.off));
+    if (designOnly) { /* yalnız tasarım: oturtma gerekmez */ }
+    else if (hasExp && meshes.some(isDesign)) showExpNote(meshes.some(m => m.off));
     else if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) setupAlign(my);
     if (mini) { _spin = true; spin(); return; }
     const hasU = meshes.some(m => m.role === 'upper' || m.role === 'prep'), hasL = meshes.some(m => m.role === 'lower' || m.role === 'antag');
@@ -3604,14 +3608,24 @@ function _v3dBtn(j) {
   const n = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
   return n ? v3dAlwaysBtn(j) : '<button type="button" class="btn btn-outline" disabled title="Bu işte 3D dosya yok">🦷 3D</button>';
 }
-function openJob3D(jobId) {
+function openJob3D(jobId, designOnly) {
   const j = findAnyJob(jobId);
   if (!j) return;
-  if (!v3dJobFiles(j).some(f => f && f.url && Viewer3D.isViewable(f.name))) {
-    toast('Bu işte 3D görüntülenecek tarama ya da tasarım dosyası yok — laboratuvar Gelen İşler Paneli\'nden dosya yükleyebilir', 'info');
+  const files = designOnly ? v3dDesignFiles(j) : v3dJobFiles(j);
+  if (!files.some(f => f && f.url && Viewer3D.isViewable(f.name))) {
+    toast(designOnly ? 'Bu işte 3D görüntülenecek tasarım dosyası yok' : 'Bu işte 3D görüntülenecek tarama ya da tasarım dosyası yok — laboratuvar Gelen İşler Paneli\'nden dosya yükleyebilir', 'info');
     return;
   }
-  Viewer3D.open(v3dJobFiles(j), `${j.patient || '—'} · ${j.type || ''}`);
+  Viewer3D.open(files, `${j.patient || '—'} · ${j.type || ''}`, designOnly ? { designOnly: true } : undefined);
+}
+// Kazıma ekranı: yalnız tasarlanan işin 3D'si (hekim taraması gösterilmez)
+function v3dDesignFiles(j) { return v3dJobFiles(j).filter(f => f.kind === 'design'); }
+function _millV3dBtn(j, sm) {
+  const n = v3dDesignFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
+  const cls = 'btn btn-outline' + (sm ? ' btn-sm' : '');
+  return n
+    ? `<button type="button" class="${cls} v3d-any" onclick="event.stopPropagation();openJob3D(${Number(j.id)},true)" title="Tasarımı 3D göster">🦷 3D</button>`
+    : `<button type="button" class="${cls}" disabled title="Bu işte 3D tasarım dosyası yok">🦷 3D</button>`;
 }
 
 
@@ -3812,7 +3826,7 @@ function millRowHtml(j) {
     <div class="jl-act">
       ${primary}
       <button type="button" class="btn btn-outline" ${df.length ? `onclick="downloadAllDesignFiles(${j.id})" title="Tasarım dosyalarını indir (${df.length})"` : 'disabled title="Tasarım dosyası yok"'}>⬇ ${df.length}</button>
-      ${_v3dBtn(j)}
+      ${_millV3dBtn(j)}
       <button type="button" class="btn btn-outline" ${st === 'machine' ? `onclick="millUndoStart(${j.id})" title="Yanlışlıkla başlatıldıysa sıraya geri al"` : 'disabled title="Yalnız makinedeki iş sıraya geri alınır"'}>↩</button>
       <button type="button" class="btn btn-outline mill-issue-btn" onclick="millIssueDialog(${j.id})" title="Sorun bildir (iş sıraya döner)">⚠️</button>
     </div>
@@ -3821,7 +3835,7 @@ function millRowHtml(j) {
 function millDoneTable(list) {
   return `<div class="table-wrap jl"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Makine / Disk</th><th>Kim</th><th>3D</th></tr></thead><tbody>${list.map(j => {
     const m = j.mill || {};
-    return `<tr><td>${_millTime(m.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(m.machine || '—')}${m.disk ? ' · ' + escHtml(m.disk) : ''}</td><td>${escHtml(m.doneBy || '')}</td><td>${v3dAlwaysBtn(j).replace('btn btn-outline', 'btn btn-outline btn-sm')}</td></tr>`;
+    return `<tr><td>${_millTime(m.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(m.machine || '—')}${m.disk ? ' · ' + escHtml(m.disk) : ''}</td><td>${escHtml(m.doneBy || '')}</td><td>${_millV3dBtn(j, true)}</td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 
@@ -4856,6 +4870,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.14.3", "d": "16.12.2026", "t": "Kazımada yalnız tasarımın 3D'si", "items": ["Kazıma ekranında 🦷 3D düğmesi yalnız tasarlanan işi (kron/köprü) gösterir; hekimin taraması ve çene modelleri açılmaz (gerekirse görüntüleyicideki listeden açılabilir)", "3D düğmesi yalnız işte 3D tasarım dosyası varsa tıklanabilir; tasarım yoksa gri görünür", "Üzerine gelince açılan küçük önizleme de yalnız tasarımı gösterir; Makyaj ekranı değişmedi"]},
   {"v": "2.14.2", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
   {"v": "2.14.1", "d": "16.12.2026", "t": "Düzenli düğmeler", "items": ["Listede her satırın düğmeleri aynı yerde ve aynı genişlikte: ana düğme, ⬇ tasarım, 🦷 3D, ↩ geri al, ⚠️ sorun alt alta hizalı sütunlar oluşturur", "Kullanılamayan düğmeler gizlenmiyor, gri ve tıklanamaz görünüyor (tasarım dosyası yoksa ⬇ 0, 3D dosya yoksa 3D, sıradaki işte ↩)", "Seçim çubuğu ve disk grubu başlığında uygun olmayan toplu işlemler de pasif görünür", "Üstteki Sırada / Makinede / Bugün biten / Tümü düğmeleri eşit genişlikte; \"Tümünü seç\" kutusu satırlardaki kutularla aynı hizada", "Telefonda düğme sırası aynı kalır, ana düğme genişler"]},
   {"v": "2.14.0", "d": "16.12.2026", "t": "Sade iş listesi, sinter kaldırıldı", "items": ["Kazıma ve Makyaj ekranlarında kutu kutu iş kartları yerine sade bir liste: her iş tek satır (hasta, hekim, iş, dişler, disk/renk, teslim), ana düğme sağda", "Sinter adımı ve sinter zamanı kaldırıldı: kazıma artık Sırada → Makinede → Bitti (Makyaja). Sinterde bekleyen eski işler Makinede görünür ve tek tuşla bitirilir", "Toplu işlem: satırları işaretleyip seçilenleri tek seferde makineye alabilir, makyaja gönderebilir ya da tasarımlarını indirebilirsiniz (\"Tümünü seç\" kutusu da var)", "Yanlışlıkla makineye alınan işi \"↩\" ile sorun sayılmadan sıraya geri alma", "Tarih düzeltmesi: gece 00:00–03:00 arası \"bugün / yarın teslim\" ve \"geç kaldı\" bir gün kayık hesaplanıyordu, artık yerel saate göre", "Aramada diş numarası ve renk de bulunur; tasarım dosyası olan her işte indirme düğmesi çalışır", "\"Bitti\" düğmeleri belirgin yeşil, sorun/geri gönder onay düğmeleri kırmızı (önce renksiz görünüyordu)"]},

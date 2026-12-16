@@ -2990,7 +2990,7 @@ const Viewer3D = (() => {
   }
 
   // files: [{name,url,size,kind?}], title: string
-  async function open(files, title) {
+  async function open(files, title, opts) {
     if (_nextPrefetch) { _nextPrefetch = false; prefetch(files); return; }
     const mini = _nextMini; _nextMini = null;
     files = (files || []).filter(f => f && f.url && isViewable(f.name));
@@ -3075,10 +3075,14 @@ const Viewer3D = (() => {
     setMsg(errors.length ? errors.join('\n') : '');
     // exocad dışa aktarımı kendi çene modellerini getirdiyse tasarım onlarla aynı koordinattadır:
     // hekimin ayrı taraması (farklı koordinatta olabilir) başta gizlenir, otomatik oturtma yapılmaz
-    const hasExp = meshes.some(m => m.exp);
-    if (hasExp) meshes.forEach(m => { if (!isDesign(m) && !m.exp) m.off = true; });
+    // Yalnız tasarım istendiyse (Kazıma paneli) tarama / çene modelleri başta gizli kalır
+    const designOnly = !!(opts && opts.designOnly) && meshes.some(isDesign);
+    const hasExp = !designOnly && meshes.some(m => m.exp);
+    if (designOnly) meshes.forEach(m => { if (!isDesign(m)) m.off = true; });
+    else if (hasExp) meshes.forEach(m => { if (!isDesign(m) && !m.exp) m.off = true; });
     if (meshes.length) { detectFrame(); setView('front', true); }
-    if (hasExp && meshes.some(isDesign)) showExpNote(meshes.some(m => m.off));
+    if (designOnly) { /* yalnız tasarım: oturtma gerekmez */ }
+    else if (hasExp && meshes.some(isDesign)) showExpNote(meshes.some(m => m.off));
     else if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) setupAlign(my);
     if (mini) { _spin = true; spin(); return; }
     const hasU = meshes.some(m => m.role === 'upper' || m.role === 'prep'), hasL = meshes.some(m => m.role === 'lower' || m.role === 'antag');
@@ -5144,6 +5148,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.12.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
   {"v": "2.12.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
   {"v": "2.12.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
   {"v": "2.12.1", "d": "14.12.2026", "t": "Üzerine gelince 3D önizleme", "items": ["Bilgisayarda \"🦷 3D\" düğmesinin üzerine fareyle gelince yanında küçük 3D önizleme açılır (yavaşça döner, tasarım yerine oturtulmuş); fare uzaklaşınca kapanır", "Tıklayınca büyük görüntüleyici açılır — önizlemede indirilen dosyalar yeniden indirilmez, anında açılır", "Telefon ve tablette (fare olmayan cihazlarda) önceki gibi dokununca açılır"]},
