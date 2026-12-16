@@ -479,6 +479,12 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mr-c.pt{font-size:15px;font-weight:700;color:#172A2E}
 .mr-c.col b{color:#172A2E}
 .mr-c .mill-units{margin-left:0}
+/* 2.19.1: geciken / bugün teslim için minik nokta; yer her satırda ayrılır, isimler hizalı kalır */
+.mr-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px;flex:none}
+.mr-dot.late{background:#D64545;box-shadow:0 0 0 2px #FBE3E3}
+.mr-dot.today{background:#E0A100;box-shadow:0 0 0 2px #FBF0CF}
+.mr-leg{font-weight:500;text-transform:none;letter-spacing:0;margin-left:10px;color:#7b8b8e}
+.mr-leg .mr-dot{width:7px;height:7px;margin:0 4px 0 6px;box-shadow:none}
 .jl-act.mr-act{grid-template-columns:172px 76px 76px 46px;justify-content:end}
 @media(max-width:1100px){.mr-head,.jl-row.mr{grid-template-columns:24px minmax(130px,1.4fr) minmax(110px,1.2fr) 70px 74px 352px;column-gap:10px}.jl-act.mr-act{grid-template-columns:150px 68px 68px 42px}}
 @media(max-width:760px){.mr-head{display:none}.jl-row.mr{height:auto;padding:10px 12px;grid-template-columns:24px minmax(0,1fr) auto auto;grid-template-areas:"cb pt co un" "cb kl kl kl" "ac ac ac ac";row-gap:6px}
@@ -4385,7 +4391,7 @@ function millRowHtml(j) {
     : `<button type="button" class="btn btn-success mill-primary" onclick="millFinish([${j.id}])">✅ Bitti → Makyaja</button>`;
   return `<div class="jl-row mr${sel ? ' sel' : ''}" id="mill-job-${j.id}" data-id="${j.id}" data-st="${st}" tabindex="0" title="Ayrıntılar için tıklayın">
     <input type="checkbox" class="jl-cb" ${sel ? 'checked' : ''} onchange="millToggleSel(${j.id}, this.checked)" aria-label="${escHtml(j.patient || 'İş')} seç">
-    <div class="mr-c pt" title="${escHtml(j.patient || '')}">${escHtml(j.patient || '—')}</div>
+    <div class="mr-c pt" title="${escHtml(j.patient || '')}">${_millDotHtml(j)}${escHtml(j.patient || '—')}</div>
     <div class="mr-c kl" title="${escHtml(clinic)}">${escHtml(clinic)}</div>
     <div class="mr-c col">${col ? `<b>${escHtml(col)}</b>` : '—'}</div>
     <div class="mr-c un">${millUnitsHtml(j)}</div>
@@ -4397,7 +4403,14 @@ function millRowHtml(j) {
     </div>
   </div>`;
 }
-function _millHeadHtml() { return '<div class="mr-head" aria-hidden="true"><span></span><span>Hasta</span><span>Klinik</span><span>Renk</span><span>Üye</span><span class="r">İşlemler</span></div>'; }
+// 2.19.1: geciken (kırmızı) ve bugün teslim (sarı) işlere hasta adının önünde minik nokta; üzerine gelince yazar
+function _millDotHtml(j) {
+  const u = millUrgency(j);
+  if (u.cls === 'late') { const t = 'Gecikti · ' + fmtDateTr(_millDateKey(j.dateout)); return `<span class="mr-dot late" title="${escHtml(t)}" role="img" aria-label="${escHtml(t)}"></span>`; }
+  if (u.cls === 'today') return '<span class="mr-dot today" title="Bugün teslim" role="img" aria-label="Bugün teslim"></span>';
+  return '<span class="mr-dot" aria-hidden="true"></span>';
+}
+function _millHeadHtml() { return '<div class="mr-head" aria-hidden="true"><span></span><span>Hasta<span class="mr-leg"><i class="mr-dot late"></i>gecikti<i class="mr-dot today"></i>bugün</span></span><span>Klinik</span><span>Renk</span><span>Üye</span><span class="r">İşlemler</span></div>'; }
 // ── Kazıma iş ayrıntısı (2.19.0): satıra tıklayınca; teslim, iş türü, materyal, dişler,
 // tasarımcı, makine, notlar, dosyalar ve geri al / sorun bildir burada ──
 let _millJobId = null;
@@ -5571,6 +5584,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.19.1", "d": "16.12.2026", "t": "Kazıma: teslim noktası", "items": ["Teslimi geçmiş işlerde hasta adının önünde küçük kırmızı nokta, bugün teslim olanlarda küçük sarı nokta var", "Noktanın üzerine gelince \"Gecikti · tarih\" ya da \"Bugün teslim\" yazar; sütun başlığında küçük bir açıklama var", "Noktası olmayan satırlarda da aynı yer ayrılır, isimler hizalı kalır"]},
   {"v": "2.19.0", "d": "16.12.2026", "t": "Kazıma: sade satırlar", "items": ["Kazıma listesinde her satırda yalnız hasta adı soyadı, klinik, diş rengi ve üye sayısı var; sütun başlıklarıyla hizalı, bütün satırlar aynı yükseklikte", "Her satırda aynı 4 düğme aynı yerde: ▶ Makineye al (makinedeyse ✅ Bitti → Makyaja), ⬇ İndir, 🦷 3D, ⋯", "Kırmızı / sarı teslim etiketleri, iş no, materyal, tasarımcı ve \"Tasarım dosyası yok\" uyarısı satırdan kalktı; satıra tıklayınca açılan ekranda görünür", "Ayrıntı ekranında notlar, dişler, makine bilgisi, tasarım dosyaları, ⚠️ Sorun bildir ve ↩ Sıraya geri al var", "Liste yine teslim tarihine göre sıralı (en acil üstte)"]},
   {"v": "2.18.2", "d": "16.12.2026", "t": "Kaç üye yapılacak", "items": ["Kazıma ve Makyaj satırlarında iş türünün yanında koyu etiketle kaç üye yapılacağı yazar (örn. 8 üye)", "Sayı diş listesinden alınır; Adet daha büyükse Adet kullanılır, ikisi de yoksa 1 üye", "Liste başlığında, disk gruplarında ve seçim çubuğunda toplam üye sayısı da görünür"]},
   {"v": "2.18.1", "d": "16.12.2026", "t": "Uyarı şeritleri kaldırıldı", "items": ["Kazıma ve Makyaj listelerinin üstündeki uyarı şeritleri (teslimi geçmiş / uzun süredir makinede / tasarım dosyası yok) kaldırıldı", "Gecikme ve teslim etiketleri ile \"Tasarım dosyası yok\" notu satırlarda görünmeye devam eder"]},
