@@ -168,6 +168,17 @@ select.inp{cursor:pointer}
 .dash-tbl tr.soon td:first-child{border-left-color:var(--primary)}
 .due-tag{display:block;font-size:10.5px;font-weight:700;margin-top:2px}
 .due-tag.late{color:var(--danger)}.due-tag.today{color:#8A5A12}.due-tag.soon{color:var(--primary)}
+/* v2.22 — Genel Bakış yalnız izleme: her iş için aşama çizelgesi */
+.prog{display:grid;grid-template-columns:repeat(4,minmax(112px,1fr));gap:4px;min-width:470px}
+.pg{position:relative;border-radius:8px;padding:5px 8px 6px;background:#F3F5F4;border:1px solid #E3E8E6;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.pg .pg-t{font-size:10.5px;font-weight:700;color:#8C9A99;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.pg .pg-s{font-size:11px;font-weight:600;color:#A7B3B1;margin-top:1px;line-height:1.25;overflow-wrap:anywhere}
+.pg.done{background:#EAF5EF;border-color:#BFE0CD}.pg.done .pg-t{color:var(--success)}.pg.done .pg-s{color:#3F7A5E}
+.pg.now{background:#E1EFEC;border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}.pg.now .pg-t{color:var(--primary)}.pg.now .pg-s{color:var(--text)}
+.pg.warn{background:#FBF3E4;border-color:#E8CFA0;box-shadow:inset 0 0 0 1px #C8963E}.pg.warn .pg-t{color:#8A5A12}.pg.warn .pg-s{color:#5c3d0b}
+.pg.bad{background:#FBEDEC;border-color:#E9B5B0;box-shadow:inset 0 0 0 1px var(--danger)}.pg.bad .pg-t{color:var(--danger)}.pg.bad .pg-s{color:#7a2620}
+.dash-tbl .who{font-weight:700}.dash-tbl .who small{display:block;font-weight:500;color:var(--text-soft);font-size:11.5px}
+@media(max-width:768px){.prog{min-width:0;grid-template-columns:1fr 1fr;width:100%}}
 .job-tbl td{vertical-align:middle}
 .job-tbl td.c-act{width:1%;white-space:nowrap}
 .page-header .filter-row .btn{height:38px}
@@ -1374,7 +1385,7 @@ body{background:var(--bg)}
       </div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-          <div class="card-title" style="margin:0">📋 Tüm İşler — tek bakışta <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">teslim tarihine göre, en acil en üstte</span></div>
+          <div class="card-title" style="margin:0">📋 İşlerin durumu <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">yalnız izleme · teslim tarihine göre, en acil en üstte</span></div>
           <input type="text" class="inp" placeholder="🔍 Hasta / Hekim / İş Ara..." id="dash-search" oninput="renderDash()" style="width:240px">
         </div>
         <div class="stage-tabs" id="dash-stage-tabs"></div>
@@ -5097,6 +5108,47 @@ function renderDash() {
   renderDashBoard(active);
 }
 
+// v2.22 — Genel Bakış için salt okunur aşama çizelgesi: her işin dört adımı
+// (Tasarım · Kazıma · Makyaj · Bitiş) bitti / şu an / bekliyor olarak gösterilir.
+function jobProgressHtml(j) {
+  const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const day = v => { try { return v ? new Date(v).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }) : ''; } catch (e) { return ''; } };
+  const st = j.status || 'Bekliyor';
+  const order = ['Bekliyor', 'Tasarımda', 'Üretimde', 'Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
+  const idx = Math.max(0, order.indexOf(st));
+  const m = j.mill || {}, f = j.finish || {};
+  const tech = j.techId ? techArr().find(x => x.id === j.techId) : null;
+  // 1) Tasarım
+  let s1;
+  if (idx >= 2) s1 = ['done', j.designSource === 'doctor' ? 'Hekimden hazır' : (j.designApprovedAt ? 'Onaylandı ' + day(j.designApprovedAt) : 'Tamam')];
+  else if (j.techId && j.techDeclinedAt) s1 = ['bad', 'Teknisyen reddetti'];
+  else if (j.designStatus === 'submitted') s1 = ['warn', 'Tasarım geldi · kontrol bekliyor'];
+  else if (j.designStatus === 'revision') s1 = ['warn', 'Revizyonda'];
+  else if (!j.techId && j.designSource !== 'doctor') s1 = ['warn', 'Teknisyen atanmadı'];
+  else if (st === 'Tasarımda') s1 = ['now', (tech && tech.type === 'dis' && !j.acceptedByTech) ? 'Kabul bekleniyor' : 'Tasarlanıyor'];
+  else s1 = ['now', 'Sırada'];
+  // 2) Kazıma
+  let s2;
+  if (idx >= 3 || m.state === 'done') s2 = ['done', 'Kazındı' + (m.doneAt ? ' ' + day(m.doneAt) : '') + (m.doneBy ? ' · ' + m.doneBy : '')];
+  else if (st === 'Üretimde') {
+    if (m.issues && m.lastIssue) s2 = ['bad', 'Sorun: ' + String(m.lastIssue.reason || '').slice(0, 40)];
+    else if (m.state === 'machine') s2 = ['now', 'Makinede' + (m.machine ? ' · ' + m.machine : '') + (m.startedAt ? ' ' + t(m.startedAt) : '')];
+    else if (m.state === 'sinter') s2 = ['now', 'Sinterde'];
+    else s2 = ['now', 'Sırada'];
+  } else s2 = ['', 'Bekliyor'];
+  // 3) Makyaj
+  let s3;
+  if (idx >= 4 || f.state === 'done') s3 = ['done', 'Bitti' + (f.doneBy ? ' · ' + f.doneBy : '')];
+  else if (st === 'Makyajda') s3 = f.state === 'work' ? ['now', 'Makyajda' + (f.startedBy ? ' · ' + f.startedBy : '')] : f.state === 'back' ? ['warn', 'Geri gönderildi'] : ['now', 'Sırada'];
+  else s3 = ['', 'Bekliyor'];
+  // 4) Bitiş (son kontrol ve teslim)
+  let s4;
+  if (st === 'Tamamlandı') s4 = ['done', j.deliveredAt ? 'Teslim edildi ' + day(j.deliveredAt) : 'Tamamlandı · teslim bekliyor'];
+  else if (st === 'Tamamlama Onayı') s4 = ['warn', 'Onayınızı bekliyor'];
+  else s4 = ['', 'Bekliyor'];
+  const cell = (ic, label, x) => `<div class="pg ${x[0]}"><div class="pg-t">${x[0] === 'done' ? '✓' : ic} ${label}</div><div class="pg-s">${escHtml(x[1])}</div></div>`;
+  return `<div class="prog">${cell('🎨', 'Tasarım', s1)}${cell('⚙️', 'Kazıma', s2)}${cell('💄', 'Makyaj', s3)}${cell('🏁', 'Bitiş', s4)}</div>`;
+}
 // v2.21 — Genel Bakış: tüm açık işler tek ekranda. Aşama sekmeleri (eşit
 // genişlikte, sayılı), teslim tarihine göre sıralı; geciken / bugün / yakın
 // teslim satırın solunda renkli şeritle işaretli. Düğmeler Devam Eden
@@ -5151,27 +5203,18 @@ function renderDashBoard(all) {
       q ? 'Arama kriterlerinizi değiştirin.' : '');
     return;
   }
-  let h = `<table class="job-tbl dash-tbl"><thead><tr><th>Teslim</th><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Dosyalar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>`;
+  let h = `<table class="dash-tbl"><thead><tr><th>Teslim</th><th>Hekim · Hasta</th><th>İş</th><th>Teknisyen</th><th>İşin durumu: Tasarım → Kazıma → Makyaj → Bitiş</th></tr></thead><tbody>`;
   list.forEach(j => {
     const d = isDone ? null : dd(j);
     const rc = d === null ? '' : d < 0 ? 'late' : d === 0 ? 'today' : d <= 2 ? 'soon' : '';
     const tag = d === null ? '' : d < 0 ? `<span class="due-tag late">${-d} gün gecikti</span>` : d === 0 ? '<span class="due-tag today">Bugün</span>' : d === 1 ? '<span class="due-tag soon">Yarın</span>' : d === 2 ? '<span class="due-tag soon">2 gün kaldı</span>' : '';
     const tech = j.techId ? techArr().find(t => t.id === j.techId) : null;
-    const cl = JOB_STATUS_BADGE[j.status] || 'badge-wait';
     h += `<tr class="${rc}">
-      <td style="white-space:nowrap;${d !== null && d < 0 ? 'color:var(--danger);font-weight:700' : ''}">${fmtDate(j.dateout)}${tag}</td>
-      <td><strong>${escHtml(j.drName || '—')}</strong></td>
-      <td>${escHtml(j.patient || '-')}</td>
-      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}</td>
-      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : (isDone ? '<span style="color:var(--text-soft);font-size:11px">—</span>' : `<button class="btn btn-sm btn-outline" title="Bu işi bir teknisyene ata" onclick="openAssignModal(${Number(j.id)})">👤 Ata</button>`)}</td>
-      <td class="mono">${fmtMoney((Number(j.price) || 0) * qtyOf(j), j.currency)}</td>
-      <td>${jobFileActs(j)}</td>
-      <td>${isDone ? `<span class="badge badge-fw ${cl}">${escHtml(j.status)}</span>` : jobStatusCell(j)}</td>
-      <td class="c-act"><div class="row-acts">
-        <button class="btn btn-sm btn-outline" title="QR iş kartı" onclick="openCaseQrModal([${Number(j.id)}])">🏷️</button>
-        <button class="btn btn-sm btn-outline" title="Bu iş hakkında sohbet" onclick="goToJobChat(${Number(j.id)})">💬</button>
-        <button class="btn btn-sm btn-outline" title="${isDone ? 'Düzelt (adet, fiyat, renk vb.)' : 'Düzenle'}" onclick="openJobEditModal(${Number(j.id)})">${isDone ? '🛠️' : '✏️'}</button>
-      </div></td>
+      <td style="white-space:nowrap;${d !== null && d < 0 ? 'color:var(--danger);font-weight:700' : ''}">${j.dateout ? fmtDate(j.dateout) : '<span style="color:var(--text-soft)">—</span>'}${tag}</td>
+      <td class="who">${escHtml(j.drName || '—')}<small>${escHtml(j.patient || '-')}</small></td>
+      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${j.toothColor ? ` <span style="font-size:10.5px;color:var(--text-soft)">· ${escHtml(j.toothColor)}</span>` : ''}</td>
+      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11.5px">Atanmamış</span>'}</td>
+      <td>${jobProgressHtml(j)}</td>
     </tr>`;
   });
   tblEl.innerHTML = h + '</tbody></table>';
@@ -15175,6 +15218,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.22.0", "d": "16.12.2026", "t": "Genel Bakış yalnız izleme ekranı", "items": ["Genel Bakış artık sadece durumu gösterir: düğme, durum menüsü ve onay yok (bunlar Devam Eden İşler'de)", "Her işte dört adımlık çizelge: 🎨 Tasarım → ⚙️ Kazıma → 💄 Makyaj → 🏁 Bitiş; biten adım yeşil ✓, şu anki adım vurgulu, bekleyen gri", "Adımların altında ne olduğu yazar: Tasarlanıyor / Kabul bekleniyor / Tasarım geldi · kontrol bekliyor / Revizyonda; Kazıma sırada / Makinede · makine saat / Kazındı · kim; Makyajda · kim; Onayınızı bekliyor / Teslim edildi", "Dikkat isteyenler sarı (kontrol, revizyon, atanmamış), sorunlar kırmızı (teknisyen reddi, kazıma sorunu)", "Teknisyen, hekim · hasta ve teslim tarihi (gecikme şeridiyle) aynı satırda; aşama sekmeleri ve arama duruyor"]},
   {"v": "2.21.0", "d": "16.12.2026", "t": "Genel Bakış: tüm işler tek bakışta", "items": ["2.20.0'da bozulan üstteki kartlar düzeldi (yazılar tek satıra sıkışıyor, Alacak Bakiyesi'nde rakamlar üst üste biniyordu); altı kart tek sırada, eşit boyda", "\"Son İşlemler\" yerine \"Tüm İşler — tek bakışta\": açık işlerin hepsi, teslim tarihine göre en acil en üstte", "Eşit genişlikte aşama sekmeleri ve sayıları: Tümü, Geciken, Bugün, Bekliyor, Tasarımda, Üretimde, Makyajda, Onay, Son Biten; işi olmayan sekme gri", "Geciken satırın solunda kırmızı, bugün teslim olanda sarı, 1–2 gün kalanda yeşil şerit; tarihin altında \"3 gün gecikti\", \"Bugün\", \"Yarın\"", "Her satırda Devam Eden İşler'deki gibi hizalı düğmeler: dosyalar, durum menüsü (tasarım onayı dahil), QR, sohbet, düzenle", "Arama hekim, hasta ve iş türünde"]},
   {"v": "2.20.0", "d": "16.12.2026", "t": "Hizalı ve sade iş listeleri", "items": ["Devam Eden İşler: her satırın düğmeleri tek sırada, aynı boyda ve aynı yerde (QR, sohbet, düzenle, geri al, sil); satırlar kısaldı", "Tarama ve Tasarım tek \"Dosyalar\" sütununda: her satırda aynı üç düğme (📦 tarama, 🎨 tasarım, 🦷 3D); dosya yoksa düğme gri ve basılamaz görünür, çizgi yerine", "Durum menüsü her satırda aynı genişlikte; tasarım geldiyse altında eşit iki düğme (✅ Onayla, ↩ Revizyon)", "Teknisyeni atanmamış işte \"👤 Ata\" düğmesi", "Sil düğmesi artık göz alıcı kırmızı blok değil, kırmızı çerçeveli sade düğme; PDF düğmesi de sadeleşti", "Tamamlanan İşler, Onay Bekleyen ve Dosyalar sayfalarında da aynı hizalı düğmeler; reddedilen işte basılamayan düğmeler pasif", "Uygulamanın her yerinde basılamayan düğmeler gri görünür"]},
   {"v": "2.19.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
