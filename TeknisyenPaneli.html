@@ -407,10 +407,6 @@ select.of-input{cursor:pointer;font-size:13px}
 .mill-seg.on{background:#172A2E;border-color:#172A2E;color:#fff}.mill-seg.on b{background:#0E6B6B;color:#fff}
 .mill-groupt{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer;user-select:none}
 .mill-groupt input{width:17px;height:17px;accent-color:#0E6B6B}
-#mill-alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
-.mill-alert{text-align:left;border-radius:11px;padding:10px 13px;font:inherit;font-size:13.5px;cursor:pointer;border:1.5px solid}
-.mill-alert.red{background:#FBECEA;border-color:#E9B6B1;color:#8E2A23}
-.mill-alert.amber{background:#FBF3E4;border-color:#E8CFA0;color:#7A5717}
 #mill-list,#fin-list{display:flex;flex-direction:column;gap:12px}
 /* Sade iş listesi (kazıma / makyaj) */
 .jl{background:#fff;border:1.5px solid var(--border);border-radius:14px;overflow:hidden}
@@ -761,7 +757,6 @@ body{background:var(--bg)}
         <button type="button" class="mill-seg fin-seg" data-f="done" onclick="finShow('done')">Bugün biten <b id="fin-c-done">0</b></button>
         <button type="button" class="mill-seg fin-seg" data-f="all" onclick="finShow('all')">Tümü</button>
       </div>
-      <div id="fin-alerts" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
       <div id="fin-list"></div>
     </div>
 
@@ -777,7 +772,6 @@ body{background:var(--bg)}
         <button type="button" class="mill-seg" data-f="done" onclick="millShow('done')">Bugün biten <b id="mill-c-done">0</b></button>
         <button type="button" class="mill-seg" data-f="all" onclick="millShow('all')">Tümü</button>
       </div>
-      <div id="mill-alerts"></div>
       <div id="mill-list"></div>
       <div id="mill-selbar" class="mill-selbar hidden" role="region" aria-label="Seçili işler"></div>
     </div>
@@ -4310,15 +4304,7 @@ function renderMill() {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   set('mill-c-queue', c.queue); set('mill-c-machine', c.machine); set('mill-c-done', millDoneToday.length);
   document.querySelectorAll('.mill-seg:not(.fin-seg)').forEach(b => { const on = b.dataset.f === millFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  // Uyarılar: atlanma riski olan işler
-  const alerts = [];
-  const lateOrToday = millJobs.filter(j => millStateOf(j) === 'queue' && millUrgency(j).rank <= 1);
-  if (lateOrToday.length) alerts.push(`<button type="button" class="mill-alert red" onclick="millShow('queue')">🔴 Teslimi bugün ya da geçmiş, henüz kazınmamış <b>${lateOrToday.length}</b> iş</button>`);
-  const longRun = millJobs.filter(j => millStateOf(j) === 'machine' && j.mill.startedAt && Date.now() - j.mill.startedAt > MILL_LONG_HOURS * 3600000);
-  if (longRun.length) alerts.push(`<button type="button" class="mill-alert amber" onclick="millShow('machine')">⏰ ${MILL_LONG_HOURS} saatten uzun süredir makinede görünen <b>${longRun.length}</b> iş — çıkarıldıysa "Bitti" deyin</button>`);
-  const noFiles = millJobs.filter(j => millStateOf(j) === 'queue' && !_millArr(j.designFiles).length);
-  if (noFiles.length) alerts.push(`<button type="button" class="mill-alert amber" onclick="millShow('queue')">📂 Tasarım dosyası olmayan <b>${noFiles.length}</b> iş — laboratuvara bildirin</button>`);
-  document.getElementById('mill-alerts').innerHTML = alerts.join('');
+  // 2.18.1: listenin üstündeki uyarı şeritleri kaldırıldı (gecikme ve dosya durumu satırlarda görünür)
 
   const list = millVisible();
   const el = document.getElementById('mill-list');
@@ -4640,8 +4626,6 @@ function renderFinish() {
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   set('fin-c-queue', q); set('fin-c-work', w); set('fin-c-done', finDoneToday.length);
   document.querySelectorAll('.fin-seg').forEach(b => { const on = b.dataset.f === finFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  const late = finJobs.filter(j => millUrgency(j).rank <= 1);
-  document.getElementById('fin-alerts').innerHTML = late.length ? `<button type="button" class="mill-alert red" onclick="finShow('all')">🔴 Teslimi bugün ya da geçmiş, makyajı bitmemiş <b>${late.length}</b> iş</button>` : '';
   const el = document.getElementById('fin-list');
   if (finFilter === 'done') {
     el.innerHTML = finDoneToday.length ? `<div class="table-wrap jl"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Kim</th><th>3D</th></tr></thead><tbody>${finDoneToday.map(j => `<tr><td>${_millTime(j.finish.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(j.finish.doneBy || '')}</td><td>${v3dAlwaysBtn(j).replace('btn btn-outline', 'btn btn-outline btn-sm')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="mill-empty">Bugün henüz biten makyaj yok.</div>';
@@ -5485,6 +5469,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.18.1", "d": "16.12.2026", "t": "Uyarı şeritleri kaldırıldı", "items": ["Kazıma ve Makyaj listelerinin üstündeki uyarı şeritleri (teslimi geçmiş / uzun süredir makinede / tasarım dosyası yok) kaldırıldı", "Gecikme ve teslim etiketleri ile \"Tasarım dosyası yok\" notu satırlarda görünmeye devam eder"]},
   {"v": "2.18.0", "d": "16.12.2026", "t": "İş ayrıntı ekranı ve sürükle-bırak tasarım", "items": ["İşlerim listesinde bir işin satırına tıklayınca (ya da Enter) o işin ayrıntı ekranı açılır", "Hekimden gelen tarama dosyaları ile sizin yüklediğiniz tasarım dosyaları ayrı, adı yazılı iki bölmede durur; karışmaz", "Tasarım bölmesindeki alana dosyaları sürükleyip bırakın ya da tıklayıp seçin: doğrudan tasarım olarak yüklenir", "Yükleme biter bitmez ekrandaki ⚙️ Kazımaya Gönder yeşil olur; tek tıkla iş kazımaya gider", "Ekranda notlar, teslim tarihi, durum, 3D ve sohbet de var. Satırın üstüne sürükle-bırak eskisi gibi çalışır"]},
   {"v": "2.17.1", "d": "16.12.2026", "t": "⚙️ Kazımaya Gönder tek tık", "items": ["Tasarım yüklenene kadar ⚙️ Kazımaya Gönder düğmesi gri ve tıklanamaz; tasarım yüklenince hemen yeşil olur ve kısa bir süre yanıp söner", "Düğmeye basınca iş soru sormadan Kazıma sırasına gider; yanlış gönderilen iş kazıma başlamadıysa ↩ ile tasarıma geri alınır", "Düğme tasarım yükleyen bütün iç teknisyenlerde var (tasarımcı rolü yazılmamış olsa da)", "Tasarım yüklenince artık \"kazımaya gönderilsin mi?\" penceresi açılmıyor"]},
   {"v": "2.17.0", "d": "16.12.2026", "t": "Tasarımcı: tasarla → kazımaya gönder", "items": ["Tasarımcı rolündeki iç teknisyenin İşlerim listesi yalnız tasarım bekleyen işleri gösterir; kazıma, makyaj ve son kontrol aşamalarını takip etmez", "Tasarımı yükleyince \"şimdi kazımaya gönderilsin mi?\" diye sorulur; sonra da satırdaki ⚙️ Kazımaya düğmesiyle gönderilebilir. Gönderilen iş Kazıma sırasına girer ve listeden çıkar", "Yanlışlıkla gönderilen iş, kazıma başlamadıysa \"Kazımaya Gönderilenler\" sekmesindeki ↩ ile tasarıma geri alınır", "Durum seçimi (Üretimde / Makyajda / Son kontrol) tasarımcı ekranından kalktı; yerine Yeni iş / Tasarımda / Tasarım hazır / Revizyon etiketi var", "Yeni hızlı filtre: ⚙️ Kazımaya hazır. Sayaçlar ve \"Bu ay kazımaya giden\" buna göre sayar", "Kazımacı ya da Makyajcı rolü de olan teknisyen kendi Kazıma / Makyaj sekmelerini eskisi gibi kullanır; tasarımcı rolü olmayan iç teknisyende değişiklik yok"]},
