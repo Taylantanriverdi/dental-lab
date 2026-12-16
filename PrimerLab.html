@@ -221,12 +221,11 @@ select.inp{cursor:pointer}
 .job-tbl td{vertical-align:middle}
 .job-tbl td.c-act{width:1%;white-space:nowrap}
 /* v2.26 — iş listeleri (Devam Eden / Tamamlanan) 1920 ekranda yana taşmadan
-   sığsın: hücre boşlukları ve düğmeler biraz daha sıkı; satır ve sütun
-   çizgileri belirgin, çift satırlar hafif gölgeli */
+   sığsın: hücre boşlukları ve düğmeler biraz daha sıkı; yalnız yatay satır
+   çizgileri belirgin (v2.27.1: dikey sütun çizgileri yok), çift satırlar hafif gölgeli */
 @media(min-width:769px){
   .job-tbl{border:1px solid #C9D4D1}
-  .job-tbl th,.job-tbl td{padding:9px 8px;border-right:1px solid #E1E8E6}
-  .job-tbl th:last-child,.job-tbl td:last-child{border-right:0}
+  .job-tbl th,.job-tbl td{padding:9px 8px;border-left:0;border-right:0}
   .job-tbl thead th{background:#EAF0EE;color:#4B5D5B;border-bottom:2px solid #B9C7C3}
   .job-tbl td{font-size:12.5px;border-bottom:1px solid #D6DFDC}
   .job-tbl tr:last-child td{border-bottom:0}
@@ -15337,6 +15336,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.27.1", "d": "16.12.2026", "t": "İş listelerinde dikey çizgiler kaldırıldı", "items": ["Devam Eden İşler ve Tamamlanan İşler tablolarında sütunlar arasındaki dikey çizgiler kaldırıldı; satırları ayıran yatay çizgiler ve dış çerçeve duruyor"]},
   {"v": "2.27.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Gezgin'de kopyalanan dosyalar (ya da ekran görüntüsü) yükleme alanlarına Ctrl+V ile yapıştırılabiliyor: İş Düzenle'deki tarama ve tasarım kutuları, Sipariş Formu taramaları", "Dosya, farenin üzerinde durduğu ya da en son tıklanan kutuya gider; tarama kutusuna yapıştırılan tarama, tasarım kutusuna yapıştırılan tasarım olarak kaydedilir", "İki kutu açıkken hiçbirine tıklanmadıysa dosya yüklenmez, hangi kutu olduğu sorulur; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
   {"v": "2.26.0", "d": "16.12.2026", "t": "İş listeleri ekrana sığıyor, çizgiler belirgin", "items": ["Devam Eden İşler tablosu yana taşmıyor: hücre boşlukları ve düğmeler biraz küçüldü, son sütundaki düğmeler kesilmiyor", "Satır ve sütun çizgileri belirgin, tablonun dış çerçevesi var; çift satırlar hafif gölgeli, üzerine gelinen satır vurgulu", "Uzun renk notları kısaltılır, tamamı üzerine gelince görünür", "Aynı görünüm Tamamlanan İşler tablosunda da geçerli"]},
   {"v": "2.25.1", "d": "16.12.2026", "t": "Tasarımcı kazımaya gönderebiliyor", "items": ["Tasarımcı teknisyen tasarımı yükleyip işi kendisi kazımaya gönderebiliyor; böyle işler \"Tasarım kontrol bekliyor\" listesinde görünmez", "Laboratuvar gerekirse yine Revizyon İste ile tasarımı geri gönderebilir"]},
