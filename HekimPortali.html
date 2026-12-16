@@ -2459,7 +2459,17 @@ const Viewer3D = (() => {
     const n = String(f.name || '').toLocaleLowerCase('tr-TR').replace(/ü/g, 'u').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o');
     const w = (re) => re.test(n);
     if (w(/bite|buccal|kapanis|occlusion|okluzyon|registr|kapanis/)) return 'bite';
-    if (f.kind === 'design' || w(/design|tasarim|restor|crown|kron|bridge|kopru|cad[_\- ]?out/)) return 'design';
+    if (w(/design|tasarim|restor|crown|kron|bridge|kopru|cad[_\- ]?out/)) return 'design';
+    if (f.kind === 'design') {
+      if (w(/anatom|coping|kappe|framework|abutment|inlay|onlay|veneer|pontic|govde/)) return 'design';
+      // exocad dışa aktarımı tasarımla birlikte kendi çene modellerini de içerebilir
+      if (w(/antag/)) return 'antag';
+      if (w(/prep/)) return 'prep';
+      if (w(/upper|maxil|(^|[^a-z])ust([^a-z]|cene|$)|ustcene/)) return 'upper';
+      if (w(/lower|mandib|(^|[^a-z])alt([^a-z]|cene|$)|altcene/)) return 'lower';
+      if (w(/jaw|scan|tarama|model|gingiva|situ/)) return 'other';
+      return 'design';
+    }
     if (w(/antag/)) return 'antag';
     if (w(/prep/)) return 'prep';
     if (w(/upper|maxil|(^|[^a-z])ust([^a-z]|cene|$)|ustcene|(^|[_\-. ])u\.(stl|ply|obj)$/)) return 'upper';
@@ -2623,6 +2633,20 @@ const Viewer3D = (() => {
     }
     return n ? ok / n : 0;
   }
+  // Batma oranı: tasarım noktalarından taramanın İÇİNE 0,4 mm'den fazla girenlerin oranı (yanlış oturmayı yakalar)
+  function penScore(src, T, G, sgn) {
+    const P = src.pts, n = P.length / 3; let inA = 0, inB = 0, near = 0;
+    for (let i = 0; i < n; i++) {
+      const p = xf(T, P[3 * i], P[3 * i + 1], P[3 * i + 2]), r = nearest(G, p[0], p[1], p[2]);
+      if (!r || r.d > 4) continue;
+      near++;
+      const j = 3 * r.i, N = G.nrm, Q = G.pts;
+      const dd = (p[0] - Q[j]) * N[j] + (p[1] - Q[j + 1]) * N[j + 1] + (p[2] - Q[j + 2]) * N[j + 2];
+      if (dd < -0.4) inA++; else if (dd > 0.4) inB++;
+    }
+    if (!n) return 0;
+    return (sgn ? inA : Math.min(inA, inB)) / n;
+  }
   function alignSamples() {
     const ds = meshes.filter(isDesign), ss = meshes.filter(m => !isDesign(m) && m.role !== 'bite');
     if (!ds.length || !ss.length) return null;
@@ -2666,7 +2690,7 @@ const Viewer3D = (() => {
   function alignKey() {
     const raw = meshes.map(m => (isDesign(m) ? 'D:' : 'S:') + (m.src || m.name) + ':' + m.tris).sort().join('|');
     let h = 5381; for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) | 0;
-    return 'v3dT:' + (h >>> 0).toString(36) + ':' + raw.length;
+    return 'v3dT2:' + (h >>> 0).toString(36) + ':' + raw.length;
   }
   function saveT(T) { try { localStorage.setItem(alignKey(), JSON.stringify(T.map(v => +v.toFixed(6)))); } catch (e) {} }
   function autoAlignA(A) {
@@ -2682,7 +2706,10 @@ const Viewer3D = (() => {
       const any = searchFit(A, starts, 0);
       if (any.s >= 0.2) { best = any; A.sgn = 0; }
     }
-    if (best.s >= 0.1 && best.s > cur + 0.05) return { status: 'auto', s: best.s, from: cur, T: best.T };
+    const pen = best.s > 0 ? penScore(A.dMid, best.T, A.coarse, A.sgn) : 1;
+    // Emin olunmayan oturtma uygulanmaz: tasarım dosyadaki konumunda kalır
+    if (best.s >= 0.2 && pen <= 0.06 && best.s > cur + 0.05) return { status: 'auto', s: best.s, pen, from: cur, T: best.T };
+    if (best.s >= 0.1 && best.s > cur + 0.05) return { status: 'unsure', s: best.s, pen };
     return { status: 'fail', s: Math.max(cur, best.s) };
   }
   function snapA(A, T0) {
@@ -2695,7 +2722,8 @@ const Viewer3D = (() => {
     const st2 = Math.max(1, Math.floor(near.length / 120));
     for (let i = 0; i < near.length; i += st2) starts.push(mul(trans(near[i][0], near[i][1], near[i][2]), T0));
     const best = searchFit(A, starts);
-    return best.s >= 0.08 ? { status: 'snap', s: best.s, T: best.T } : { status: 'fail', s: best.s };
+    const pen = best.s > 0 ? penScore(A.dMid, best.T, A.coarse, A.sgn === undefined ? -1 : A.sgn) : 1;
+    return best.s >= 0.08 && pen <= 0.1 ? { status: 'snap', s: best.s, pen, T: best.T } : { status: 'fail', s: best.s, pen };
   }
   // ── Hesap ayrı iş parçacığında (Web Worker): ekran donmaz, model hemen görünür ──
   function alignWorkerMain() {
@@ -2714,7 +2742,7 @@ const Viewer3D = (() => {
   function alignWorker() {
     if (_aw) return _aw;
     try {
-      const fns = [gridKey, buildGrid, nearest, horn, facing, icp, softScore, fitScore, searchFit, designCentroid, alignFromSamples, autoAlignA, snapA].map(f => f.toString()).join('\n');
+      const fns = [gridKey, buildGrid, nearest, horn, facing, icp, softScore, fitScore, penScore, searchFit, designCentroid, alignFromSamples, autoAlignA, snapA].map(f => f.toString()).join('\n');
       const src = `const I4=${I4};const xf=${xf};const rotv=${rotv};const mul=${mul};const trans=${trans};\n${fns}\n(${alignWorkerMain})();`;
       _aw = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       _aw.onmessage = e => { const cb = _awCb.get(e.data.id); if (cb) { _awCb.delete(e.data.id); cb(e.data); } };
@@ -2771,7 +2799,7 @@ const Viewer3D = (() => {
   const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   let R = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   function detectFrame() {
-    const all = meshes.filter(m => m.role !== 'design');
+    const all = meshes.filter(m => m.role !== 'design' && !m.off);
     const use = all.length ? all : meshes;
     if (!use.length) return;
     const cen = ms => { let s = [0, 0, 0], n = 0; ms.forEach(m => { s = [s[0] + m.cen[0] * m.tris, s[1] + m.cen[1] * m.tris, s[2] + m.cen[2] * m.tris]; n += m.tris; }); return n ? scl(s, 1 / n) : null; };
@@ -2822,7 +2850,7 @@ const Viewer3D = (() => {
   function setView(name, instant) {
     const v = VIEWS[name] || VIEWS.front;
     // Okluzal görünümde karşı çene ve kapanış gizlenir; ön/yan görünümde tümü görünür
-    meshes.forEach(m => { m.visible = !(v.hide && v.hide.includes(m.role)); });
+    meshes.forEach(m => { m.visible = !m.off && !(v.hide && v.hide.includes(m.role)); });
     syncChips();
     const f = fit();
     const from = cam ? Object.assign({}, cam) : null;
@@ -3027,6 +3055,11 @@ const Viewer3D = (() => {
         const P = data.pos, N = P.length / 3;
         for (let k = 0; k < P.length; k += 3) for (let a = 0; a < 3; a++) { const v = P[k + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; cs[a] += v; }
         m.bmin = mn; m.bmax = mx; m.tris = P.length / 9; m.cen = [cs[0] / N, cs[1] / N, cs[2] / N];
+        if (part.kind === 'design' && role !== 'design') {
+          const ext = [0, 1, 2].map(k => mx[k] - mn[k]).sort((a, b) => b - a);
+          if (ext[1] < 14 && m.tris < 150000) { m.role = 'design'; m.tint = ROLES.design.tint; m.alpha = 1; }
+          else m.exp = true;   // exocad dışa aktarımındaki çene modeli (tasarımla aynı koordinatta)
+        }
         const stride = Math.max(1, Math.floor(N / 4000)), smp = [];
         for (let v = 0; v < N; v += stride) smp.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
         m.sample = smp;
@@ -3040,8 +3073,13 @@ const Viewer3D = (() => {
     if (!ui || my !== _sess) return;
     meshes.sort((a, b) => ROLES[a.role].o - ROLES[b.role].o);
     setMsg(errors.length ? errors.join('\n') : '');
+    // exocad dışa aktarımı kendi çene modellerini getirdiyse tasarım onlarla aynı koordinattadır:
+    // hekimin ayrı taraması (farklı koordinatta olabilir) başta gizlenir, otomatik oturtma yapılmaz
+    const hasExp = meshes.some(m => m.exp);
+    if (hasExp) meshes.forEach(m => { if (!isDesign(m) && !m.exp) m.off = true; });
     if (meshes.length) { detectFrame(); setView('front', true); }
-    if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) setupAlign(my);
+    if (hasExp && meshes.some(isDesign)) showExpNote(meshes.some(m => m.off));
+    else if (meshes.some(isDesign) && meshes.some(m => !isDesign(m))) setupAlign(my);
     if (mini) { _spin = true; spin(); return; }
     const hasU = meshes.some(m => m.role === 'upper' || m.role === 'prep'), hasL = meshes.some(m => m.role === 'lower' || m.role === 'antag');
     const vb = ui.querySelector('.v3d-views');
@@ -3060,12 +3098,12 @@ const Viewer3D = (() => {
       const r = ROLES[m.role];
       lab.innerHTML = '<b></b><small></small>';
       lab.querySelector('b').textContent = m.role === 'other' || sameRole(m.role) ? (m.role === 'other' ? m.name : `${r.label} · ${m.name}`) : r.label;
-      lab.querySelector('small').textContent = m.role === 'other' ? `${m.tris.toLocaleString('tr-TR')} üçgen` : `${m.name}`;
+      lab.querySelector('small').textContent = (m.role === 'other' ? `${m.tris.toLocaleString('tr-TR')} üçgen` : `${m.name}`) + (m.exp ? ' · tasarım dosyasından' : m.off ? ' · hekim taraması' : '');
       lab.title = `${m.zip ? m.zip + ' › ' : ''}${m.name} · ${m.tris.toLocaleString('tr-TR')} üçgen`;
-      const toggle = () => { m.visible = !m.visible; syncChips(); draw(); };
+      const toggle = () => { m.visible = !m.visible; m.off = !m.visible; syncChips(); draw(); };
       b.onclick = e => { if (e.target.closest('.v3d-tr')) return; toggle(); };
       b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
-      b.querySelector('.v3d-tr').onclick = () => { m.alpha = m.alpha < 1 ? 1 : 0.45; if (!m.visible) m.visible = true; syncChips(); draw(); };
+      b.querySelector('.v3d-tr').onclick = () => { m.alpha = m.alpha < 1 ? 1 : 0.45; if (!m.visible) { m.visible = true; m.off = false; } syncChips(); draw(); };
     });
     syncChips();
     if (!mini) ui.querySelector('[data-act=close]').focus();
@@ -3124,6 +3162,13 @@ const Viewer3D = (() => {
     });
     window.addEventListener('scroll', () => { if (_miniOpen && !_miniOver) close(); }, { passive: true, capture: true });
   })();
+  function showExpNote(hid) {
+    const bar = document.createElement('div'); bar.className = 'v3d-align';
+    bar.innerHTML = '<span class="v3d-al-st info" aria-live="polite"></span>';
+    bar.firstChild.textContent = hid ? 'Tasarım, exocad dosyasındaki kendi modeliyle gösteriliyor. Hekimin taraması gizli; listeden açabilirsiniz.' : 'Tasarım, exocad dosyasındaki kendi modeliyle gösteriliyor.';
+    const st = ui && ui.querySelector('.v3d-stage'); if (st) st.appendChild(bar);
+    _align = { status: 'exp' };
+  }
   async function setupAlign(my) {
     const bar = document.createElement('div'); bar.className = 'v3d-align';
     bar.innerHTML = `<span class="v3d-al-st" aria-live="polite"></span><button type="button" class="v3d-view" data-a="move">✋ Taşı</button><button type="button" class="v3d-view" data-a="snap">📌 Oturt</button><button type="button" class="v3d-view" data-a="orig">↺ Dosyadaki konum</button>`;
@@ -3140,6 +3185,8 @@ const Viewer3D = (() => {
     };
     bar.querySelector('[data-a=orig]').onclick = () => { setDesignT(null); setMove(false); try { localStorage.removeItem(alignKey()); } catch (e) {} _align.status = 'orig'; draw(); say('Tasarım dosyadaki konumunda gösteriliyor', 'info'); };
     _align = { status: 'none' };
+    // Eski sürümün kaydettiği (kimi yanlış) konumları bir kez temizle
+    try { Object.keys(localStorage).filter(k => k.startsWith('v3dT:')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
     let saved = null; try { saved = JSON.parse(localStorage.getItem(alignKey()) || 'null'); } catch (e) {}
     if (Array.isArray(saved) && saved.length === 16) {
       // Daha önce bulunan konum: hesap yok, anında
@@ -3155,6 +3202,7 @@ const Viewer3D = (() => {
     _align.status = r.status === 'none' ? 'fail' : r.status;
     if (r.status === 'auto') say(`✅ Tasarım taramadaki yerine otomatik oturtuldu (uyum %${Math.round(r.s * 100)})`, 'ok');
     else if (r.status === 'ok-file') say('✅ Tasarım taramayla aynı konumda', 'ok');
+    else if (r.status === 'unsure') say('⚠️ Tasarımın yeri kesin bulunamadı, dosyadaki konumunda gösteriliyor. Gerekirse ✋ Taşı ile dişin üstüne getirip 📌 Oturt’a basın', 'warn');
     else say('⚠️ Tasarımın yeri otomatik bulunamadı — ✋ Taşı ile dişin üstüne getirip 📌 Oturt’a basın', 'warn');
     if (r.T) setDesignT(r.T);
     if (!_userMoved) { const f = fit(); cam.c = f.c; cam.r = f.r; cam.dist = f.dist; }
@@ -5096,6 +5144,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.12.3", "d": "16.12.2026", "t": "3D: tasarım ve tarama karışmıyor", "items": ["Tasarım ile taramanın iç içe girmiş görünmesi düzeltildi: otomatik oturtma artık yalnız emin olduğunda uygulanır (yeterli temas ve tasarım taramanın içine batmıyorsa); emin değilse tasarım dosyadaki konumunda gösterilir ve \"✋ Taşı / 📌 Oturt\" ile elle yerleştirilebilir", "exocad dışa aktarımı tasarımla birlikte kendi çene modellerini getirdiyse tasarım bu modelle gösterilir ve otomatik oturtma yapılmaz; hekimin ayrı taraması başta gizlenir, dosya listesinden açılabilir", "Tasarım dosyasındaki çene modelleri artık tasarım (kron) sanılmıyor; listede \"tasarım dosyasından\" diye ayrılır", "Önceki sürümün cihazda sakladığı (kimi yanlış) tasarım konumları bir kez silindi; iş ilk açılışta yeniden hesaplanır"]},
   {"v": "2.12.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
   {"v": "2.12.1", "d": "14.12.2026", "t": "Üzerine gelince 3D önizleme", "items": ["Bilgisayarda \"🦷 3D\" düğmesinin üzerine fareyle gelince yanında küçük 3D önizleme açılır (yavaşça döner, tasarım yerine oturtulmuş); fare uzaklaşınca kapanır", "Tıklayınca büyük görüntüleyici açılır — önizlemede indirilen dosyalar yeniden indirilmez, anında açılır", "Telefon ve tablette (fare olmayan cihazlarda) önceki gibi dokununca açılır"]},
   {"v": "2.12.0", "d": "14.12.2026", "t": "Tasarım taramaya oturur (3D)", "items": ["3D önizlemede tasarım (kron/köprü) taramadaki doğru yerine otomatik oturtulur: hekimin ağız içi taraması ile exocad tasarımı farklı koordinatta olsa bile kronun iç yüzü preparasyona oturtulur", "Otomatik bulunamazsa: \"✋ Taşı\" ile tasarımı dişin üstüne sürükleyip \"📌 Oturt\"a basın — tam yerine kendiliğinden yerleşir; \"↺ Dosyadaki konum\" ile eski hâline döner", "Bulunan konum bu cihazda hatırlanır; tasarım zaten doğru yerdeyse hiç oynatılmaz"]},
