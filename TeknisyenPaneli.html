@@ -396,8 +396,8 @@ select.of-input{cursor:pointer;font-size:13px}
 .mill-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .mill-scan{flex:1 1 280px;min-width:0;padding:13px 15px;border-radius:12px;border:2px solid var(--primary,#0E6B6B);font:inherit;font-size:15px;background:#fff}
 .mill-scan:focus{outline:none;box-shadow:0 0 0 4px rgba(14,107,107,.15)}
-.mill-segs{display:flex;gap:6px;flex-wrap:wrap}
-.mill-seg{border:1.5px solid var(--border);background:#fff;border-radius:11px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--text)}
+.mill-segs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;max-width:620px}
+.mill-seg{display:flex;align-items:center;justify-content:center;border:1.5px solid var(--border);background:#fff;border-radius:11px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--text)}
 .mill-seg b{display:inline-block;min-width:22px;padding:1px 7px;margin-left:4px;border-radius:20px;background:#EEF1EF;font-size:12px}
 .mill-seg.on{background:#172A2E;border-color:#172A2E;color:#fff}.mill-seg.on b{background:#0E6B6B;color:#fff}
 .mill-groupt{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer;user-select:none}
@@ -409,7 +409,7 @@ select.of-input{cursor:pointer;font-size:13px}
 #mill-list,#fin-list{display:flex;flex-direction:column;gap:12px}
 /* Sade iş listesi (kazıma / makyaj) */
 .jl{background:#fff;border:1.5px solid var(--border);border-radius:14px;overflow:hidden}
-.jl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;background:#E7ECEA;border-bottom:1px solid var(--border);font-size:13px}
+.jl-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-left:5px solid transparent;background:#E7ECEA;border-bottom:1px solid var(--border);font-size:13px}
 .jl-h label{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
 .jl-h .jl-hn{font-size:12px;color:var(--text-soft)}
 .jl-h-a{display:flex;gap:6px;flex-wrap:wrap}
@@ -429,10 +429,13 @@ select.of-input{cursor:pointer;font-size:13px}
 .jl-sub.warn{color:#8A5A12;font-weight:600}.jl-sub.info{color:#0E6B6B;font-weight:600}
 .jl-st{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:20px;background:#EEF1EF;color:#3d4f52;white-space:nowrap}
 .jl-st.on{background:#E1EFEC;color:#0E6B6B}
-.jl-act{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.jl-act .btn{font-size:13px;padding:8px 11px;white-space:nowrap}
-.jl-ico{min-width:40px;padding:8px 9px!important}
-.mill-primary{font-size:14px!important;padding:9px 14px!important;min-width:150px}
+/* Düğmeler sabit sütunlarda: her satırda aynı yer, aynı genişlik */
+.jl-act{display:grid;grid-template-columns:172px 58px 70px 46px 46px;gap:6px;align-items:stretch;justify-content:end}
+.jl-act.fin{grid-template-columns:172px 70px 118px}
+.jl-act .btn{font-size:13px;padding:0 8px;height:40px;min-height:40px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-sizing:border-box}
+.jl-act .mill-primary{font-size:14px!important}
+.jl-act .btn:disabled,.mill-selbar .btn:disabled,.jl-h .btn:disabled{background:#F1F3F2!important;color:#A7B3B1!important;border:1.5px solid #E1E6E4!important;box-shadow:none!important;cursor:not-allowed;opacity:1;filter:none!important}
+.jl-act .btn:disabled:hover{border-color:#E1E6E4!important;color:#A7B3B1!important}
 .mill-issue-btn{color:#8E2A23!important}
 .btn-success{background:#2E7D5B;color:#fff;border:1.5px solid #2E7D5B}.btn-success:hover:not(:disabled){background:#256A4C}
 .btn-danger{background:#B83A32;color:#fff;border:1.5px solid #B83A32}.btn-danger:hover:not(:disabled){background:#9C2F28}
@@ -459,8 +462,9 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mill-dlg-a{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 #view-mill,#view-finish,#mill-list,#fin-list,.jl{min-width:0}
 @media(max-width:700px){.jl-row{grid-template-columns:auto minmax(0,1fr);row-gap:8px;padding:11px 12px}.jl-row.nocb{grid-template-columns:minmax(0,1fr)}
-  .jl-act{grid-column:1/-1;justify-content:flex-start}.jl-act .mill-primary{flex:1 1 auto;min-width:0}
-  .mill-segs{gap:5px}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
+  .jl-act{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 52px 62px 44px 44px;justify-content:stretch}.jl-act.fin{grid-template-columns:minmax(0,1fr) 62px 110px}
+  .jl-act .mill-primary{font-size:13px!important;white-space:normal;line-height:1.15;padding:0 6px}
+  .mill-segs{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
 .cred-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:11px;border:1.5px dashed var(--primary,#0E6B6B);background:transparent;color:var(--primary,#0E6B6B);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cred-forget{display:block;margin:10px auto 0;border:0;background:none;color:#8a9a9c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
 .v3d-any{font-weight:700}.v3d-none{opacity:.55;border-style:dashed !important}
@@ -3547,6 +3551,11 @@ function v3dAlwaysBtn(j) {
     ? `<button type="button" class="btn btn-outline v3d-any" onclick="event.stopPropagation();openJob3D(${Number(j.id)})" title="Tarama ve tasarımı 3D göster">🦷 3D</button>`
     : `<button type="button" class="btn btn-outline v3d-any v3d-none" onclick="event.stopPropagation();openJob3D(${Number(j.id)})" title="Bu işte 3D dosya yok">🦷 3D</button>`;
 }
+// Listedeki 3D düğmesi: 3D dosya yoksa pasif (tıklanamaz) görünür
+function _v3dBtn(j) {
+  const n = v3dJobFiles(j).filter(f => f && f.url && Viewer3D.isViewable(f.name)).length;
+  return n ? v3dAlwaysBtn(j) : '<button type="button" class="btn btn-outline" disabled title="Bu işte 3D dosya yok">🦷 3D</button>';
+}
 function openJob3D(jobId) {
   const j = findAnyJob(jobId);
   if (!j) return;
@@ -3701,7 +3710,7 @@ function renderMill() {
         <div class="jl-h">${_millSelAllBox(ids, `<b>💿 ${escHtml(k)}</b> <span class="jl-hn">${g.length} iş</span>`)}
           <div class="jl-h-a">
             <button type="button" class="btn btn-sm btn-outline" onclick="millDownloadMany(${escHtml(JSON.stringify(ids))}, ${escHtml(JSON.stringify(k))})">⬇ Grubun tasarımları</button>
-            ${q.length ? `<button type="button" class="btn btn-sm btn-primary" onclick="millStartDialog(${escHtml(JSON.stringify(q))})">▶ ${q.length} işi makineye al</button>` : ''}
+            <button type="button" class="btn btn-sm btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi makineye al</button>
           </div></div>
         ${g.map(millRowHtml).join('')}
       </section>`;
@@ -3726,8 +3735,8 @@ function renderMillSelBar() {
   if (!sel.length || millFilter === 'done') { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
   const q = sel.filter(j => millStateOf(j) === 'queue').map(j => j.id), m = sel.filter(j => millStateOf(j) === 'machine').map(j => j.id);
   bar.innerHTML = `<b>${sel.length} iş seçili</b>
-    ${q.length ? `<button type="button" class="btn btn-primary" onclick="millStartDialog(${escHtml(JSON.stringify(q))})">▶ ${q.length} işi makineye al</button>` : ''}
-    ${m.length ? `<button type="button" class="btn btn-success" onclick="millFinish(${escHtml(JSON.stringify(m))})">✅ ${m.length} iş bitti → Makyaja</button>` : ''}
+    <button type="button" class="btn btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi makineye al</button>
+    <button type="button" class="btn btn-success" ${m.length ? `onclick="millFinish(${escHtml(JSON.stringify(m))})"` : 'disabled'}>✅ ${m.length} iş bitti → Makyaja</button>
     <button type="button" class="btn btn-outline" onclick="millDownloadMany(${escHtml(JSON.stringify(sel.map(j => j.id)))}, 'Secilenler')">⬇ Tasarımlar</button>
     <button type="button" class="btn btn-outline" onclick="millClearSel()">✕ Seçimi kaldır</button>`;
   bar.classList.remove('hidden');
@@ -3754,10 +3763,10 @@ function millRowHtml(j) {
     </div>
     <div class="jl-act">
       ${primary}
-      ${df.length ? `<button type="button" class="btn btn-outline jl-ico" onclick="downloadAllDesignFiles(${j.id})" title="Tasarım dosyalarını indir (${df.length})">⬇ ${df.length}</button>` : ''}
-      ${v3dAlwaysBtn(j)}
-      ${st === 'machine' ? `<button type="button" class="btn btn-outline jl-ico" onclick="millUndoStart(${j.id})" title="Yanlışlıkla başlatıldıysa sıraya geri al">↩</button>` : ''}
-      <button type="button" class="btn btn-outline jl-ico mill-issue-btn" onclick="millIssueDialog(${j.id})" title="Sorun bildir (iş sıraya döner)">⚠️</button>
+      <button type="button" class="btn btn-outline" ${df.length ? `onclick="downloadAllDesignFiles(${j.id})" title="Tasarım dosyalarını indir (${df.length})"` : 'disabled title="Tasarım dosyası yok"'}>⬇ ${df.length}</button>
+      ${_v3dBtn(j)}
+      <button type="button" class="btn btn-outline" ${st === 'machine' ? `onclick="millUndoStart(${j.id})" title="Yanlışlıkla başlatıldıysa sıraya geri al"` : 'disabled title="Yalnız makinedeki iş sıraya geri alınır"'}>↩</button>
+      <button type="button" class="btn btn-outline mill-issue-btn" onclick="millIssueDialog(${j.id})" title="Sorun bildir (iş sıraya döner)">⚠️</button>
     </div>
   </div>`;
 }
@@ -4027,10 +4036,10 @@ function finCardHtml(j) {
       <div class="jl-l2">${escHtml(displayDoctorName(j.drName) || '—')} · <b>${escHtml(j.type || '—')}</b>${j.qty > 1 ? ' × ' + Number(j.qty) : ''}${teeth ? ' · 🦷 ' + escHtml(teeth) : ''}${j.toothColor ? ' · 🎨 <b>' + escHtml(j.toothColor) + '</b>' : ''}</div>
       ${subs.join('')}
     </div>
-    <div class="jl-act">
+    <div class="jl-act fin">
       ${st === 'queue' ? `<button type="button" class="btn btn-primary mill-primary" onclick="finStart(${j.id})">▶ Makyaja başla</button>` : `<button type="button" class="btn btn-success mill-primary" onclick="finDone(${j.id})">✅ Bitti → Son kontrol</button>`}
-      ${v3dAlwaysBtn(j)}
-      <button type="button" class="btn btn-outline jl-ico mill-issue-btn" onclick="finBackDialog(${j.id})" title="Çatlak / uyum sorunu: kazımaya geri gönder">↩ Kazımaya</button>
+      ${_v3dBtn(j)}
+      <button type="button" class="btn btn-outline mill-issue-btn" onclick="finBackDialog(${j.id})" title="Çatlak / uyum sorunu: kazımaya geri gönder">↩ Kazımaya</button>
     </div>
   </div>`;
 }
@@ -4799,6 +4808,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.14.1", "d": "16.12.2026", "t": "Düzenli düğmeler", "items": ["Listede her satırın düğmeleri aynı yerde ve aynı genişlikte: ana düğme, ⬇ tasarım, 🦷 3D, ↩ geri al, ⚠️ sorun alt alta hizalı sütunlar oluşturur", "Kullanılamayan düğmeler gizlenmiyor, gri ve tıklanamaz görünüyor (tasarım dosyası yoksa ⬇ 0, 3D dosya yoksa 3D, sıradaki işte ↩)", "Seçim çubuğu ve disk grubu başlığında uygun olmayan toplu işlemler de pasif görünür", "Üstteki Sırada / Makinede / Bugün biten / Tümü düğmeleri eşit genişlikte; \"Tümünü seç\" kutusu satırlardaki kutularla aynı hizada", "Telefonda düğme sırası aynı kalır, ana düğme genişler"]},
   {"v": "2.14.0", "d": "16.12.2026", "t": "Sade iş listesi, sinter kaldırıldı", "items": ["Kazıma ve Makyaj ekranlarında kutu kutu iş kartları yerine sade bir liste: her iş tek satır (hasta, hekim, iş, dişler, disk/renk, teslim), ana düğme sağda", "Sinter adımı ve sinter zamanı kaldırıldı: kazıma artık Sırada → Makinede → Bitti (Makyaja). Sinterde bekleyen eski işler Makinede görünür ve tek tuşla bitirilir", "Toplu işlem: satırları işaretleyip seçilenleri tek seferde makineye alabilir, makyaja gönderebilir ya da tasarımlarını indirebilirsiniz (\"Tümünü seç\" kutusu da var)", "Yanlışlıkla makineye alınan işi \"↩\" ile sorun sayılmadan sıraya geri alma", "Tarih düzeltmesi: gece 00:00–03:00 arası \"bugün / yarın teslim\" ve \"geç kaldı\" bir gün kayık hesaplanıyordu, artık yerel saate göre", "Aramada diş numarası ve renk de bulunur; tasarım dosyası olan her işte indirme düğmesi çalışır", "\"Bitti\" düğmeleri belirgin yeşil, sorun/geri gönder onay düğmeleri kırmızı (önce renksiz görünüyordu)"]},
   {"v": "2.13.3", "d": "14.12.2026", "t": "Giriş ekranı düzeltmesi", "items": ["Normal Teknisyen Paneli'nde kullanıcı adı alanının sürekli \"personel\"e dönüp silinmesi düzeltildi: Kazıma linkinde kaydedilen personel şifresi artık normal panelde kendiliğinden kullanılmaz", "Kazıma / Makyaj linki ile normal Teknisyen Paneli aynı cihazda birbirinden bağımsız oturum ve kayıtlı şifre tutar — birinde giriş/çıkış diğerini etkilemez", "Yazdığınız kullanıcı adının üstüne kayıtlı şifre yazılmaz", "Normal panelde \"personel\" yazılırsa açıklayıcı uyarı çıkar"]},
   {"v": "2.13.2", "d": "14.12.2026", "t": "Daha hızlı 3D", "items": ["3D görüntüleyici çok daha hızlı açılır: model hemen görünür, tasarımın yerine oturtulması arka planda (ekranı dondurmadan) yapılır ve tasarım bulunduğu anda yerine kayar", "Bir işin tüm 3D dosyaları artık aynı anda indirilir (önce sırayla iniyordu)", "Fare 3D düğmesine gelir gelmez dosyalar indirilmeye başlar; önizleme 0,3 sn'de açılır, tıklayınca bellekten anında açılır", "Bulunan tasarım konumu cihazda saklanır: aynı iş ikinci kez açıldığında hesap yapılmaz", "Büyük görüntüleyici kapanınca küçük önizleme kendiliğinden yeniden açılmaz"]},
