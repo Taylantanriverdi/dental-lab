@@ -144,6 +144,23 @@ select.inp{cursor:pointer}
 .review-acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .review-acts .btn{justify-content:center;padding:5px 2px;font-size:10.5px;margin:0;white-space:nowrap}
 .deliv-btn{width:132px;justify-content:center}
+/* v2.24 — Devam Eden İşler tek satır: [durum menüsü][aşama][✅][↩] sabit yuvalar */
+.st-row{display:grid;grid-template-columns:132px 150px 34px 34px;gap:5px;align-items:center}
+.st-row > select.inp{width:100%;height:34px;padding:4px 8px;font-size:12px;margin:0}
+.st-row > .btn{width:34px;height:34px;min-height:34px;padding:0;justify-content:center;font-size:14px;margin:0}
+.st-row .stat-pend{height:34px;font-size:11.5px;cursor:pointer}
+.stage-pill{height:34px;display:flex;align-items:center;padding:0 9px;border-radius:9px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;background:#F3F7F5;color:#5b6b6e;border:1px solid #E1E6E4;box-sizing:border-box;min-width:0}
+.stage-pill span{overflow:hidden;text-overflow:ellipsis}
+.stage-pill.now{background:#E6F1F0;color:#0E6B6B;border-color:#bcdcd8}
+.stage-pill.warn{background:#fffbeb;color:#92400e;border-color:#fde68a}
+.stage-pill.design{background:#fdf4ff;color:#a21caf;border-color:#f0abfc}
+.stage-pill.bad{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+.job-tbl .badge-spec{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.tech-bad{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:800;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;cursor:pointer;font-family:inherit;vertical-align:middle}
+.tech-ata{height:26px;min-height:26px;padding:0 10px;font-size:11px}
+.col-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:20px;font-size:9.5px;font-weight:700;background:#fff;border:1px solid #ddd;margin-left:4px;white-space:nowrap;vertical-align:middle}
+.col-chip i{width:9px;height:9px;border-radius:3px;border:1px solid #ccc;display:inline-block}
+.ic-tag{font-size:12px;cursor:help;margin-left:3px}
 .dl2-acts{display:grid;grid-template-columns:164px 60px;gap:5px;justify-content:end}
 .dl2-acts .btn{width:100%;height:32px;min-height:32px;justify-content:center;padding:0 6px;margin:0}
 .badge.badge-fw{display:inline-block;min-width:112px;text-align:center}
@@ -184,6 +201,8 @@ select.inp{cursor:pointer}
 .page-header .filter-row .btn{height:38px}
 @media(max-width:768px){
   .stat-cell{width:100%;max-width:240px}
+  .st-row{grid-template-columns:1fr 1fr 40px 40px;width:100%}
+  .st-row > .btn{width:40px;height:40px;min-height:40px}
   .file-acts{grid-template-columns:repeat(3,58px)}
   .row-acts{grid-auto-columns:40px}
   .row-acts .btn{width:40px;height:40px;min-height:40px}
@@ -5256,19 +5275,23 @@ function renderJobs(resetFilter) {
     pre = `<div style="font-size:13px;font-weight:700;color:#a21caf;margin-bottom:10px">🎨 Tasarım Geldi — teknisyenin yüklediği tasarımı inceleyin, onaylayın ya da revizyon isteyin</div>`;
   }
   if (!list.length) { document.getElementById('main-job-list').innerHTML = pre + emptyState('🎉', sf === '__design' ? 'Kontrol bekleyen tasarım yok' : 'Devam eden iş yok'); return; }
-  let h = pre + `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Durum</th><th>İşlemler</th></tr></thead><tbody>`;
+  let h = pre + `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Durum · Aşama</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
     const overdue = j.dateout && j.dateout < today();
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
-    const mailBadge = j.mailRef ? `<span title="Kaynak: ${escHtml(j.mailFrom||'')}" style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;margin-left:4px">📧 Mail</span>` : '';
-    const colorHex = j.toothColor ? getColorHex(j.toothColor) : '';
-    const colorChip = j.toothColor ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#fff;border:1px solid #ddd;margin-left:4px"><span style="width:10px;height:10px;border-radius:3px;background:${colorHex};border:1px solid #ccc;display:inline-block"></span>${escHtml(j.toothColor)}</span>` : '';
-    const implant = j.implantParts && String(j.implantParts).trim() ? ` <span title="İmplant parçaları notu: ${escHtml(j.implantParts)}" style="font-size:12px;cursor:help">🔩</span>` : '';
+    const mailBadge = j.mailRef ? `<span class="ic-tag" title="Mailden geldi: ${escHtml(j.mailFrom||'')}">📧</span>` : '';
+    const colorChip = j.toothColor ? `<span class="col-chip" title="Diş rengi"><i style="background:${escHtml(getColorHex(j.toothColor)||'#fff')}"></i>${escHtml(j.toothColor)}</span>` : '';
+    const implant = j.implantParts && String(j.implantParts).trim() ? `<span class="ic-tag" title="İmplant parçaları notu: ${escHtml(j.implantParts)}">🔩</span>` : '';
+    const docDesign = j.designSource === 'doctor' ? `<span class="ic-tag" title="Hekim kendi tasarımını gönderdi (hazır tasarım)">🎨</span>` : '';
+    let techCell;
+    if (!tech) techCell = `<button class="btn btn-sm btn-outline tech-ata" title="Bu işi bir teknisyene ata" onclick="openAssignModal(${j.id})">👤 Ata</button>`;
+    else if (j.techDeclinedAt) techCell = `<button type="button" class="tech-bad" title="${escHtml(tech.name)} reddetti${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''} (${escHtml(new Date(j.techDeclinedAt).toLocaleString('tr-TR'))}) — tıklayın, başka teknisyene atayın" onclick="openAssignModal(${j.id})">⛔ ${escHtml(tech.name)}</button>`;
+    else techCell = `<span class="badge-spec" title="${tech.type === 'dis' ? (j.acceptedByTech ? 'Dış teknisyen · işi kabul etti' : 'Dış teknisyen · kabul bekleniyor') : 'Teknisyen'}">🔧 ${escHtml(tech.name)}</span>`;
     h += `<tr>
       <td><strong>${escHtml(j.drName||'—')}</strong>${mailBadge}</td>
       <td>${escHtml(j.patient||'-')}</td>
-      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${implant}${j.designSource === 'doctor' ? ` <span title="Hekim kendi tasarımını gönderdi" style="font-size:9px;background:#fdf4ff;color:#a21caf;border:1px solid #f0abfc;border-radius:10px;padding:1px 6px;font-weight:700">🎨 Hazır Tasarım</span>` : ''}</td>
-      <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>${j.techDeclinedAt ? `<div style="font-size:10px;color:#b91c1c;font-weight:800;margin-top:3px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:2px 6px" title="${escHtml(new Date(j.techDeclinedAt).toLocaleString('tr-TR'))}">⛔ REDDETTİ${j.techDeclineReason ? ': ' + escHtml(j.techDeclineReason) : ''}<br><a href="#" onclick="event.preventDefault();openAssignModal(${j.id})" style="color:#b91c1c;text-decoration:underline">Başka teknisyene ata</a></div>` : (tech.type === 'dis' ? (j.acceptedByTech ? `<div style="font-size:9.5px;color:#047857;font-weight:700;margin-top:3px" title="${j.acceptedAt ? escHtml(new Date(j.acceptedAt).toLocaleString('tr-TR')) : ''}">✅ Kabul Etti</div>` : `<div style="font-size:9.5px;color:#b45309;font-weight:700;margin-top:3px">⏳ Kabul Bekliyor</div>`) : '')}` : `<button class="btn btn-sm btn-outline" title="Bu işi bir teknisyene ata" onclick="openAssignModal(${j.id})">👤 Ata</button>`}</td>
+      <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${implant}${docDesign}</td>
+      <td style="white-space:nowrap">${techCell}</td>
       <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
       <td style="white-space:nowrap;${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
       <td>${jobFileActs(j)}</td>
@@ -15223,6 +15246,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.24.0", "d": "16.12.2026", "t": "Devam Eden İşler, Tamamlanan İşler düzeninde", "items": ["Devam Eden İşler satırları Tamamlanan İşler gibi tek satır ve sade: her satırda aynı yerde aynı düğmeler", "Durum sütunu dört sabit yuva: durum menüsü · şu anki aşama · ✅ tasarımı onayla · ↩ revizyon iste. Tasarım gelmediyse ✅ ve ↩ gri/pasif görünür", "Aşama kutusu renkli tek satır: Tasarlanıyor, Kabul bekleniyor, Tasarım geldi · kontrol edin, Makinede · makine saat, Makyajda · kim; sorunlar kırmızı, dikkat isteyenler sarı. Uzun yazının tamamı üzerine gelince görünür", "Teknisyen tek etiket: reddettiyse kırmızı etiket, tıklayınca başka teknisyene atama açılır; atanmamışsa 👤 Ata", "Mail, implant notu ve hekimden hazır tasarım küçük simgeler oldu (üzerine gelince açıklama), diş rengi küçük renk etiketi", "Tamamlama Onayı kutusuna tıklayınca Onay Bekleyen sayfası açılır"]},
   {"v": "2.23.0", "d": "16.12.2026", "t": "Sipariş Formu geçmiş tablosu ekrana sığıyor", "items": ["Geçmiş Sipariş Formları tablosu artık dar form sütununa sıkışmıyor, sayfanın tam genişliğini kullanıyor; son sütun ve düğmeler kesilmiyor", "Satırdaki 🖨️ Yazdır ve 🗑️ Sil düğmeleri aynı boyda, sağa hizalı; Sil artık dolu kırmızı değil, kırmızı çerçeveli", "Tarih tek satırda duruyor"]},
   {"v": "2.22.0", "d": "16.12.2026", "t": "Genel Bakış yalnız izleme ekranı", "items": ["Genel Bakış artık sadece durumu gösterir: düğme, durum menüsü ve onay yok (bunlar Devam Eden İşler'de)", "Her işte dört adımlık çizelge: 🎨 Tasarım → ⚙️ Kazıma → 💄 Makyaj → 🏁 Bitiş; biten adım yeşil ✓, şu anki adım vurgulu, bekleyen gri", "Adımların altında ne olduğu yazar: Tasarlanıyor / Kabul bekleniyor / Tasarım geldi · kontrol bekliyor / Revizyonda; Kazıma sırada / Makinede · makine saat / Kazındı · kim; Makyajda · kim; Onayınızı bekliyor / Teslim edildi", "Dikkat isteyenler sarı (kontrol, revizyon, atanmamış), sorunlar kırmızı (teknisyen reddi, kazıma sorunu)", "Teknisyen, hekim · hasta ve teslim tarihi (gecikme şeridiyle) aynı satırda; aşama sekmeleri ve arama duruyor"]},
   {"v": "2.21.0", "d": "16.12.2026", "t": "Genel Bakış: tüm işler tek bakışta", "items": ["2.20.0'da bozulan üstteki kartlar düzeldi (yazılar tek satıra sıkışıyor, Alacak Bakiyesi'nde rakamlar üst üste biniyordu); altı kart tek sırada, eşit boyda", "\"Son İşlemler\" yerine \"Tüm İşler — tek bakışta\": açık işlerin hepsi, teslim tarihine göre en acil en üstte", "Eşit genişlikte aşama sekmeleri ve sayıları: Tümü, Geciken, Bugün, Bekliyor, Tasarımda, Üretimde, Makyajda, Onay, Son Biten; işi olmayan sekme gri", "Geciken satırın solunda kırmızı, bugün teslim olanda sarı, 1–2 gün kalanda yeşil şerit; tarihin altında \"3 gün gecikti\", \"Bugün\", \"Yarın\"", "Her satırda Devam Eden İşler'deki gibi hizalı düğmeler: dosyalar, durum menüsü (tasarım onayı dahil), QR, sohbet, düzenle", "Arama hekim, hasta ve iş türünde"]},
@@ -16515,22 +16539,50 @@ function fileDl2(j, kind, label, cls, title) {
     <button type="button" class="btn btn-sm btn-primary" ${v ? 'title="3D göster"' : 'disabled title="3D gösterilecek dosya yok"'} onclick="event.stopPropagation();open3DById(${id})">🦷 3D</button>
   </div>`;
 }
-// v2.20 — Devam Eden İşler durum hücresi: sabit genişlikte menü, altında
-// varsa kazıma/makyaj ve tasarım bilgisi, tasarım geldiyse iki eşit düğme
+// v2.24 — Devam Eden İşler durum hücresi tek satır, her satırda aynı dört
+// yuva: [durum menüsü][şu anki aşama][✅ tasarımı onayla][↩ revizyon iste].
+// Tasarım gelmediyse ✅/↩ gizlenmez, gri/pasif görünür.
+function jobStageInfo(j) {
+  const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const st = j.status || 'Bekliyor';
+  const m = j.mill || {}, f = j.finish || {};
+  const tech = j.techId ? techArr().find(x => x.id === j.techId) : null;
+  if (st === 'Tamamlama Onayı') return ['warn', '📨 Onay Bekleyen\'den onaylayın'];
+  if (j.techId && j.techDeclinedAt && (st === 'Bekliyor' || st === 'Tasarımda')) return ['bad', '⛔ Teknisyen reddetti' + (j.techDeclineReason ? ': ' + j.techDeclineReason : '')];
+  if (st === 'Üretimde') {
+    if (m.issues && m.lastIssue) return ['bad', '⚠️ Kazıma sorunu: ' + String(m.lastIssue.reason || '')];
+    if (m.state === 'machine') return ['now', '⚙️ Makinede' + (m.machine ? ' · ' + m.machine : '') + (m.startedAt ? ' ' + t(m.startedAt) : '')];
+    if (m.state === 'sinter') return ['now', '🔥 Sinterde' + (m.sinterAt ? ' ' + t(m.sinterAt) : '')];
+    if (m.state === 'done') return ['now', '✓ Kazındı' + (m.doneBy ? ' · ' + m.doneBy : '')];
+    return ['now', '⚙️ Kazıma sırasında'];
+  }
+  if (st === 'Makyajda') {
+    if (f.state === 'work') return ['now', '💄 Makyajda' + (f.startedBy ? ' · ' + f.startedBy : '')];
+    if (f.state === 'back') return ['warn', '↩ Makyajdan geri gönderildi'];
+    return ['now', '💄 Makyaj sırasında'];
+  }
+  if (j.designStatus === 'submitted') return ['design', '🎨 Tasarım geldi · kontrol edin'];
+  if (j.designStatus === 'revision') return ['warn', '🔁 Revizyonda' + (j.designRevisionNote ? ': ' + j.designRevisionNote : '')];
+  if (j.designSource === 'doctor') return ['now', '🎨 Hekimden hazır tasarım'];
+  if (!j.techId) return ['warn', '👤 Teknisyen atanmadı'];
+  if (tech && tech.type === 'dis' && !j.acceptedByTech) return ['warn', '⏳ Kabul bekleniyor'];
+  if (st === 'Tasarımda') return ['now', '🎨 Tasarlanıyor'];
+  return ['', '⏳ Sırada'];
+}
 function jobStatusCell(j) {
+  const id = Number(j.id);
+  const [cls, txt] = jobStageInfo(j);
+  const pill = `<div class="stage-pill ${cls}" title="${escHtml(txt)}"><span>${escHtml(txt)}</span></div>`;
+  const can = j.status !== 'Tamamlama Onayı' && isDesignSubmitted(j);
+  const acts = `<button class="btn btn-sm btn-primary" ${can ? 'title="Tasarımı onayla; iş Üretime geçer ve Kazıma panelinde sıraya girer"' : 'disabled title="Onaylanacak tasarım yok"'} onclick="event.stopPropagation();approveDesign(${id})">✅</button>
+    <button class="btn btn-sm btn-outline" ${can ? 'title="Teknisyenden tasarım revizyonu iste"' : 'disabled title="Revizyon istenecek tasarım yok"'} onclick="event.stopPropagation();requestDesignRevision(${id})">↩</button>`;
   if (j.status === 'Tamamlama Onayı') {
-    return `<div class="stat-cell"><div class="stat-pend">📨 Tamamlama Onayı</div><div class="stat-note">Onay Bekleyen sayfasından onaylayın</div></div>`;
+    return `<div class="st-row"><div class="stat-pend" title="Biten iş onayınızı bekliyor — tıklayın, Onay Bekleyen'de açılır" onclick="goToPendingCompletions()">📨 Tamamlama Onayı</div>${pill}${acts}</div>`;
   }
   const opt = (v, l) => `<option value="${v}" ${j.status === v ? 'selected' : ''}>${l}</option>`;
-  const extra = millChipHtml(j) + designStateChips(j, { noAccept: true, noDecline: true });
-  const rev = isDesignSubmitted(j)
-    ? `<div class="review-acts">
-        <button class="btn btn-sm btn-primary" title="Tasarımı onayla; iş Üretime geçer ve Kazıma panelinde sıraya girer" onclick="event.stopPropagation();approveDesign(${Number(j.id)})">✅ Onayla</button>
-        <button class="btn btn-sm btn-outline" title="Teknisyenden tasarım revizyonu iste" onclick="event.stopPropagation();requestDesignRevision(${Number(j.id)})">↩ Revizyon</button>
-      </div>` : '';
-  return `<div class="stat-cell"><select class="inp" title="Durumu değiştir" onchange="updateStat(${Number(j.id)},this.value)">
+  return `<div class="st-row"><select class="inp" title="Durumu değiştir" onchange="updateStat(${id},this.value)">
       ${opt('Bekliyor', '⏳ Bekliyor')}${opt('Tasarımda', '🎨 Tasarımda')}${opt('Üretimde', '🔧 Üretimde')}${opt('Makyajda', '💄 Makyajda')}${opt('Tamamlandı', '✅ Tamamla')}
-    </select>${extra ? `<div>${extra}</div>` : ''}${rev}</div>`;
+    </select>${pill}${acts}</div>`;
 }
 // Tarama düğmesi zaten 3D içeriyorsa aynı satırda ikinci kez gösterme
 function v3dBtnIfNoScan(j, cls) {
