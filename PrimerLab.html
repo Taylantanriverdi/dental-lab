@@ -220,6 +220,32 @@ select.inp{cursor:pointer}
 @media(max-width:768px){.prog{min-width:0;grid-template-columns:1fr 1fr;width:100%}}
 .job-tbl td{vertical-align:middle}
 .job-tbl td.c-act{width:1%;white-space:nowrap}
+/* v2.26 — iş listeleri (Devam Eden / Tamamlanan) 1920 ekranda yana taşmadan
+   sığsın: hücre boşlukları ve düğmeler biraz daha sıkı; satır ve sütun
+   çizgileri belirgin, çift satırlar hafif gölgeli */
+@media(min-width:769px){
+  .job-tbl{border:1px solid #C9D4D1}
+  .job-tbl th,.job-tbl td{padding:9px 8px;border-right:1px solid #E1E8E6}
+  .job-tbl th:last-child,.job-tbl td:last-child{border-right:0}
+  .job-tbl thead th{background:#EAF0EE;color:#4B5D5B;border-bottom:2px solid #B9C7C3}
+  .job-tbl td{font-size:12.5px;border-bottom:1px solid #D6DFDC}
+  .job-tbl tr:last-child td{border-bottom:0}
+  .job-tbl tbody tr:nth-child(even) td{background:#F8FAF9}
+  .job-tbl tbody tr:hover td{background:#EAF4F2}
+  .job-tbl .row-acts{grid-auto-columns:31px;gap:4px}
+  .job-tbl .row-acts .btn{width:31px;height:31px;min-height:31px;font-size:13px}
+  .job-tbl .file-acts{grid-template-columns:repeat(3,46px);gap:4px}
+  .job-tbl .file-acts .btn{height:31px;min-height:31px;font-size:11px;padding:0 2px}
+  .job-tbl .st-row{grid-template-columns:118px 136px 31px 31px;gap:4px}
+  .job-tbl .st-row > .btn{width:31px;height:31px;min-height:31px;font-size:13px}
+  .job-tbl .st-row > select.inp{height:31px;font-size:11.5px;padding:2px 6px}
+  .job-tbl .st-row .stat-pend,.job-tbl .stage-pill{height:31px;font-size:11px}
+  .job-tbl .stage-pill{padding:0 7px}
+  .job-tbl .badge-spec{max-width:118px}
+  .job-tbl .col-chip{display:inline-block;max-width:92px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .job-tbl .col-chip i{vertical-align:-1px;margin-right:3px}
+  .job-tbl .deliv-btn{width:120px}
+}
 .page-header .filter-row .btn{height:38px}
 @media(max-width:768px){
   .stat-cell{width:100%;max-width:240px}
@@ -5303,7 +5329,7 @@ function renderJobs(resetFilter) {
     const overdue = j.dateout && j.dateout < today();
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     const mailBadge = j.mailRef ? `<span class="ic-tag" title="Mailden geldi: ${escHtml(j.mailFrom||'')}">📧</span>` : '';
-    const colorChip = j.toothColor ? `<span class="col-chip" title="Diş rengi"><i style="background:${escHtml(getColorHex(j.toothColor)||'#fff')}"></i>${escHtml(j.toothColor)}</span>` : '';
+    const colorChip = j.toothColor ? `<span class="col-chip" title="Diş rengi: ${escHtml(j.toothColor)}"><i style="background:${escHtml(getColorHex(j.toothColor)||'#fff')}"></i>${escHtml(j.toothColor)}</span>` : '';
     const implant = j.implantParts && String(j.implantParts).trim() ? `<span class="ic-tag" title="İmplant parçaları notu: ${escHtml(j.implantParts)}">🔩</span>` : '';
     const docDesign = j.designSource === 'doctor' ? `<span class="ic-tag" title="Hekim kendi tasarımını gönderdi (hazır tasarım)">🎨</span>` : '';
     let techCell;
@@ -15311,6 +15337,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.26.0", "d": "16.12.2026", "t": "İş listeleri ekrana sığıyor, çizgiler belirgin", "items": ["Devam Eden İşler tablosu yana taşmıyor: hücre boşlukları ve düğmeler biraz küçüldü, son sütundaki düğmeler kesilmiyor", "Satır ve sütun çizgileri belirgin, tablonun dış çerçevesi var; çift satırlar hafif gölgeli, üzerine gelinen satır vurgulu", "Uzun renk notları kısaltılır, tamamı üzerine gelince görünür", "Aynı görünüm Tamamlanan İşler tablosunda da geçerli"]},
   {"v": "2.25.1", "d": "16.12.2026", "t": "Tasarımcı kazımaya gönderebiliyor", "items": ["Tasarımcı teknisyen tasarımı yükleyip işi kendisi kazımaya gönderebiliyor; böyle işler \"Tasarım kontrol bekliyor\" listesinde görünmez", "Laboratuvar gerekirse yine Revizyon İste ile tasarımı geri gönderebilir"]},
   {"v": "2.25.0", "d": "16.12.2026", "t": "İş Düzenle: tasarım dosyası da eklenebiliyor", "items": ["İş Düzenle penceresinde iki ayrı kutu var: 📦 Tarama dosyaları ve 🎨 Tasarım dosyaları; her birinin kendi yükleme alanı var", "Bir kutuya bırakılan dosya yalnız o kutunun listesine eklenir: taramalar tarama, tasarımlar tasarım olarak kaydedilir, birbirine karışmaz (depoda da ayrı klasörlerde)", "Buradan eklenen tasarımlar teknisyenin yüklediği tasarımlarla aynı yere yazılır: Dosyalar düğmeleri, 3D görüntüleyici ve Kazıma paneli bunları tasarım olarak görür", "Tasarım listesinden yanlış dosya ✕ ile kaldırılabilir; pencere açıkken teknisyen yeni tasarım yüklerse kaydedince o dosya kaybolmaz", "Tamamlanmış işte dosya ekleyip çıkarmak da düzeltme olarak sayılır ve onay özetinde görünür"]},
   {"v": "2.24.0", "d": "16.12.2026", "t": "Devam Eden İşler, Tamamlanan İşler düzeninde", "items": ["Devam Eden İşler satırları Tamamlanan İşler gibi tek satır ve sade: her satırda aynı yerde aynı düğmeler", "Durum sütunu dört sabit yuva: durum menüsü · şu anki aşama · ✅ tasarımı onayla · ↩ revizyon iste. Tasarım gelmediyse ✅ ve ↩ gri/pasif görünür", "Aşama kutusu renkli tek satır: Tasarlanıyor, Kabul bekleniyor, Tasarım geldi · kontrol edin, Makinede · makine saat, Makyajda · kim; sorunlar kırmızı, dikkat isteyenler sarı. Uzun yazının tamamı üzerine gelince görünür", "Teknisyen tek etiket: reddettiyse kırmızı etiket, tıklayınca başka teknisyene atama açılır; atanmamışsa 👤 Ata", "Mail, implant notu ve hekimden hazır tasarım küçük simgeler oldu (üzerine gelince açıklama), diş rengi küçük renk etiketi", "Tamamlama Onayı kutusuna tıklayınca Onay Bekleyen sayfası açılır"]},
