@@ -343,6 +343,33 @@ select.inp{cursor:pointer}
 #toast.info{border-left:4px solid var(--accent)}
 @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
 
+/* ARKA PLANDA YÜKLEME GÖSTERGESİ (v2.28.0) — alt ortada, pencere kapansa da görünür */
+#bgup{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:10050;width:370px;max-width:calc(100vw - 24px);
+  background:#fff;border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.24);border:1px solid var(--border);
+  font-size:12.5px;overflow:hidden;transition:opacity .5s;animation:slideUp .3s ease}
+#bgup.fade{opacity:0}
+.bgup-h{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 13px;background:var(--primary);color:#fff;font-weight:700}
+.bgup-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bgup-h button{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:6px;width:28px;height:24px;cursor:pointer;font-size:13px;flex:none}
+.bgup-bar{height:4px;background:rgba(0,0,0,.08);border-radius:4px;overflow:hidden}
+.bgup-bar i{display:block;height:100%;background:var(--primary);transition:width .3s}
+.bgup-tot{height:3px;border-radius:0}
+.bgup-list{max-height:230px;overflow:auto;padding:4px 12px 8px}
+#bgup.min .bgup-list{display:none}
+.bgup-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px;padding:7px 0;border-bottom:1px solid #EEF2F1}
+.bgup-row:last-child{border-bottom:0}
+.bgup-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bgup-s{color:var(--text-soft);white-space:nowrap;font-size:11.5px;font-weight:600}
+.bgup-row.err .bgup-s,.bgup-row.gone .bgup-s{color:var(--danger)}
+.bgup-row.done .bgup-s{color:var(--success)}
+.bgup-row .bgup-bar{grid-column:1/-1}
+.bgup-btns{display:flex;gap:4px}
+.bgup-btns button{border:1px solid var(--border);background:#fff;border-radius:6px;min-width:28px;height:24px;padding:0 8px;font-size:11.5px;cursor:pointer}
+.bgup-btns button:hover{border-color:var(--primary)}
+.bgup-note{padding:0 12px 9px;color:var(--text-soft);font-size:11.5px}
+#bgup.min .bgup-note{display:none}
+@media(max-width:768px){#bgup{bottom:12px}}
+
 /* İŞ TAMAMLANDI BİLDİRİMLERİ — sol alt köşe, elle kapatılana kadar kapanmaz */
 #completion-notif-stack{position:fixed;bottom:24px;left:24px;z-index:9998;display:flex;
   flex-direction:column-reverse;gap:10px;max-width:360px;pointer-events:none}
@@ -959,6 +986,7 @@ body{background:var(--bg)}
 </div>
 
 <div id="toast"></div>
+<div id="bgup" style="display:none" aria-live="polite"></div>
 <div id="completion-notif-stack"></div>
 <div id="chat-notif-stack"></div>
 
@@ -5844,9 +5872,10 @@ function openJobEditModal(id) {
   const techSel = document.getElementById('edit-tech');
   techSel.innerHTML = '<option value="">Atanmamış</option>' + techArr().map(t=>`<option value="${t.id}" ${j.techId===t.id?'selected':''}>${t.name} (${t.spec})</option>`).join('');
   buildColorPicker('edit-color-picker', j.toothColor||'');
-  _editJobFiles = Array.isArray(j.files) ? j.files.map(f => ({...f, uploading:false, error:false})) : [];
+  _editJobFiles = (Array.isArray(j.files) ? j.files.map(f => ({...f, uploading:false, error:false})) : []).concat(BgUp.entriesFor('jobs', id, 'scan'));
   renderEditFilesList();
   renderEditDesignFilesList(j);
+  { const _bgD = BgUp.entriesFor('jobs', id, 'design'); if (_bgD.length) { _editDesignFiles = _editDesignFiles.concat(_bgD); renderEditDesignList(); } }
   (function () {
     const g = document.getElementById('edit-mill-group'), el = document.getElementById('edit-mill-log');
     const log = [].concat(j.mill && j.mill.log ? Object.values(j.mill.log).map(e => Object.assign({ st: '⚙️' }, e)) : [], j.finish && j.finish.log ? Object.values(j.finish.log).map(e => Object.assign({ st: '💄' }, e)) : []).filter(e => e && e.at).sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -5913,11 +5942,13 @@ function _efRowHtml(f, i, kind) {
       ${!f.uploading && f.uploadedBy ? `<span class="by">${escHtml(f.uploadedBy)}</span>` : ''}
       ${f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener">İndir</a>` : ''}
       ${f.url && Viewer3D.isViewable(f.name) && editingJobId != null && !f.isNew ? `<button type="button" class="b3d" onclick="open3DById(editingJobId)">🦷 3D</button>` : ''}
-      <button type="button" class="rm" onclick="${kind === 'design' ? 'removeEditDesignFile' : 'removeEditFile'}(${i})" title="Listeden kaldır (Güncelle'ye basınca kaydedilir)">✕</button>
+      <button type="button" class="rm" onclick="${kind === 'design' ? 'removeEditDesignFile' : 'removeEditFile'}(${i})" title="${f.uploading ? 'Yüklemeyi durdur' : "Listeden kaldır (Güncelle'ye basınca kaydedilir)"}">✕</button>
     </div>`;
 }
 
 function removeEditFile(idx) {
+  const f = _editJobFiles[idx];
+  if (f && f._bg && (f.uploading || f.error)) { BgUp.askCancel(f._bg); return; } // yüklemeyi durdur / hatayı kapat
   _editJobFiles.splice(idx, 1);
   renderEditFilesList();
 }
@@ -5936,6 +5967,8 @@ function renderEditDesignList() {
   if (v) { v.disabled = !has; v.title = has ? 'Tarama + tasarımı 3D göster' : 'Kayıtlı tasarım yok'; }
 }
 function removeEditDesignFile(idx) {
+  const f = _editDesignFiles[idx];
+  if (f && f._bg && (f.uploading || f.error)) { BgUp.askCancel(f._bg); return; }
   _editDesignFiles.splice(idx, 1);
   renderEditDesignList();
 }
@@ -6133,6 +6166,262 @@ async function downloadAllJobDesignFiles(jobId) {
   });
 })();
 
+// ── ARKA PLANDA YÜKLEME (v2.28.0) ─────────────────────────────────────
+// Yükleme İş Düzenle penceresine bağlı değil: pencere kapansa da sayfa açık
+// kaldıkça sürer, bitince dosya doğrudan işin kaydına eklenir (files /
+// designFiles). Tarayıcı sekmesi kapanırsa tarayıcı yüklemeyi keser; bunun
+// için dosya bu bilgisayarda (IndexedDB) tutulur ve Yönetim yeniden
+// açıldığında yükleme kendiliğinden baştan başlar. Sekme kapatılırken uyarı çıkar.
+const BgUp = (() => {
+  const items = new Map();            // uid → yükleme
+  let seq = 0, hideTimer = null, drawTimer = null, collapsed = false;
+  const MAX_KEEP = 400 * 1024 * 1024; // bundan büyük dosya cihazda saklanmaz (yalnız sayfa açıkken sürer)
+  const KEEP_MS = 7 * 864e5;          // 7 günden eski yarım yükleme atılır
+  // ── IndexedDB (yoksa sessizce devre dışı) ──
+  let _dbp = null;
+  function idb() {
+    if (_dbp) return _dbp;
+    _dbp = new Promise(res => {
+      try {
+        if (typeof indexedDB === 'undefined' || !indexedDB) return res(null);
+        const rq = indexedDB.open('digicad-bgup', 1);
+        rq.onupgradeneeded = () => { try { rq.result.createObjectStore('up', { keyPath: 'uid' }); } catch (e) {} };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = rq.onblocked = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return _dbp;
+  }
+  async function idbDo(mode, fn) {
+    const db = await idb(); if (!db) return null;
+    return new Promise(res => {
+      try {
+        const tx = db.transaction('up', mode), rq = fn(tx.objectStore('up'));
+        tx.oncomplete = () => res(rq ? rq.result : null);
+        tx.onerror = tx.onabort = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  const idbPut = r => idbDo('readwrite', st => st.put(r));
+  const idbDel = uid => idbDo('readwrite', st => st.delete(uid));
+  const idbAll = () => idbDo('readonly', st => st.getAll());
+  const meta = it => ({ uid: it.uid, ws: it.ws, coll: it.coll, rid: it.rid, kind: it.kind, name: it.name, size: it.size, folder: it.folder, at: it.at, uploadedAt: it.uploadedAt || null });
+
+  const curWs = () => _workspace || 'digicad';
+  const ready = it => !!_workspace && _workspace === it.ws && !!_serverState;
+  // İş Düzenle penceresi şu an bu kaydı mı gösteriyor?
+  function modalIs(coll, rid) {
+    if (coll === 'jobs') return editingJobId != null && String(editingJobId) === String(rid);
+    if (coll === 'pendingJobs') return _editingPendingId != null && String(_editingPendingId) === String(rid);
+    return false;
+  }
+  // Kaydı bul. Onay bekleyen iş bu arada onaylandıysa artık ana iş listesindedir.
+  function recOf(it) {
+    if (it.coll === 'pendingJobs') {
+      const p = DB.pendingJobs && DB.pendingJobs[it.rid];
+      if (p) return { coll: 'pendingJobs', id: it.rid, r: p };
+      const j = jobArr().find(x => x && x.approvedFrom != null && String(x.approvedFrom) === String(it.rid));
+      return j ? { coll: 'jobs', id: j.id, r: j } : null;
+    }
+    const j = DB.jobs && DB.jobs[it.rid];
+    return j ? { coll: 'jobs', id: it.rid, r: j } : null;
+  }
+  function changed(it) {
+    if (it && modalIs(it.coll, it.rid)) { try { it.kind === 'design' ? renderEditDesignList() : renderEditFilesList(); } catch (e) {} }
+    clearTimeout(drawTimer); drawTimer = setTimeout(renderPanel, 80);
+  }
+  // Aynı anda iki Yönetim sekmesi açıksa diğer sekme bu yüklemeyi ikinci kez başlatmasın
+  function hold(it) {
+    release(it);
+    try { if (navigator.locks) navigator.locks.request('bgup:' + it.uid, () => new Promise(r => { it._rel = r; })).catch(() => {}); } catch (e) {}
+  }
+  function release(it) { if (it && it._rel) { try { it._rel(); } catch (e) {} it._rel = null; } }
+  function setEntryErr(it) { release(it); if (it.entry) { it.entry.uploading = false; it.entry.error = true; } }
+
+  function start(o) {
+    let it = o.it;
+    if (!it) {
+      it = { uid: 'u' + Date.now().toString(36) + '_' + (++seq), ws: curWs(), coll: o.coll, rid: o.rid, kind: o.kind,
+        name: o.file.name, size: o.file.size || 0, folder: o.folder, file: o.file, at: Date.now(),
+        uploadedAt: o.entry && o.entry.uploadedAt || null };
+      if (it.size <= MAX_KEEP) idbPut(Object.assign(meta(it), { type: o.file.type || '', blob: o.file }));
+    }
+    it.entry = o.entry || it.entry || { name: it.name, size: it.size, url: null, isNew: true };
+    if (it.kind === 'design' && !it.entry.uploadedBy) { it.entry.uploadedBy = 'Yönetici'; it.entry.uploadedAt = it.uploadedAt || new Date().toISOString(); }
+    Object.assign(it.entry, { uploading: true, error: false, progress: 0, _bg: it.uid });
+    it.state = 'up'; it.progress = 0; it.msg = '';
+    items.set(it.uid, it); hold(it);
+    clearTimeout(hideTimer);
+    let task;
+    try {
+      task = it.task = fbStorage.ref(userStoragePath(`${it.folder}/${it.ws}/${it.rid}/${Date.now()}_${it.name}`)).put(it.file);
+    } catch (e) { it.state = 'err'; it.msg = 'yüklenemedi'; setEntryErr(it); changed(it); return it; }
+    task.on('state_changed',
+      snap => {
+        it.progress = snap.totalBytes ? Math.round(snap.bytesTransferred / snap.totalBytes * 100) : 0;
+        if (it.entry) it.entry.progress = it.progress;
+        changed(it);
+      },
+      err => {
+        if (it.state === 'cancel' || (err && err.code === 'storage/canceled')) return;
+        console.error('Dosya yükleme hatası:', err);
+        it.task = null; it.state = 'err'; it.msg = isStorageDenied(err) ? 'yükleme izni yok' : 'yüklenemedi';
+        setEntryErr(it); changed(it);
+        if (isStorageDenied(err)) showStorageHelp();
+        else toast(`"${it.name}" yüklenemedi: ${(err && err.message) || ''}`, 'error');
+      },
+      async () => {
+        if (it.state === 'cancel') return;
+        try { it.url = await task.snapshot.ref.getDownloadURL(); }
+        catch (e) { it.task = null; it.state = 'err'; it.msg = 'yüklenemedi'; setEntryErr(it); changed(it); return; }
+        it.task = null;
+        if (it.entry) { it.entry.url = it.url; it.entry.uploading = false; it.entry.progress = 100; }
+        attach(it);
+      });
+    changed(it);
+    return it;
+  }
+
+  // Yüklenen dosyayı işin kaydına ekle (aynı adres iki kez eklenmez).
+  function attach(it) {
+    if (!it.url) return;
+    if (!ready(it)) {                       // veri henüz yüklenmedi / başka çalışma alanı açık → sonra eklenecek
+      if (it.state !== 'wait') { it.state = 'wait'; release(it); idbPut(Object.assign(meta(it), { url: it.url })); changed(it); }
+      return;
+    }
+    const R = recOf(it);
+    if (!R) { it.state = 'gone'; it.msg = 'iş silinmiş, eklenmedi'; setEntryErr(it); idbDel(it.uid); changed(it); return; }
+    const field = it.kind === 'design' ? 'designFiles' : 'files';
+    const cur = Array.isArray(R.r[field]) ? R.r[field].filter(Boolean) : [];
+    if (!cur.some(f => f.url === it.url)) {
+      const add = { name: it.name, url: it.url, size: it.size };
+      if (it.kind === 'design') { add.uploadedBy = 'Yönetici'; add.uploadedAt = (it.entry && it.entry.uploadedAt) || it.uploadedAt || new Date().toISOString(); }
+      const next = cur.concat([add]);
+      if (R.coll === 'jobs') {
+        const upd = { [field]: next };
+        if (it.kind === 'design') upd.designFilesUpdatedAt = new Date().toISOString();
+        if (R.r.status === 'Tamamlandı') {  // tamamlanmış işte de düzeltme tarihçesine yazılır
+          const tot = (R.r.price || 0) * qtyOf(R.r), cu = R.r.currency || 'TRY';
+          upd.corrections = (Array.isArray(R.r.corrections) ? R.r.corrections : []).concat([{ at: Date.now(),
+            changes: [`• ${it.kind === 'design' ? '🎨 Tasarım' : '📦 Tarama'} dosyası eklendi: ${it.name}`],
+            oldTotal: tot, oldCurrency: cu, newTotal: tot, newCurrency: cu }]);
+        }
+        jobFieldUpdate(R.id, upd);
+      } else {
+        R.r[field] = next; saveDB();
+      }
+    }
+    // Pencere açıksa bu dosya artık "kayıtlı" sayılır (Güncelle'de iki kez sayılmasın)
+    if (it.kind === 'design' && modalIs(R.coll, R.id) && !_editDesignOrigUrls.includes(it.url)) _editDesignOrigUrls.push(it.url);
+    it.state = 'done'; release(it); idbDel(it.uid);
+    changed(it);
+    if (!modalIs(it.coll, it.rid)) { try { _rerenderAfterWorkflow(); } catch (e) {} }
+  }
+
+  function cancel(uid) {
+    const it = items.get(uid); if (!it) return;
+    const t = it.task; it.state = 'cancel'; it.task = null; release(it);
+    if (t) { try { t.cancel(); } catch (e) {} }
+    items.delete(uid); idbDel(uid); changed(null);
+  }
+  function askCancel(uid) {
+    const it = items.get(uid); if (!it) return;
+    if (it.state === 'up' && !confirm(`"${it.name}" yüklemesi durdurulsun mu?`)) return;
+    const inModal = modalIs(it.coll, it.rid);
+    cancel(uid);
+    if (inModal) {   // pencere açıksa listeden de kaldır
+      const arr = it.kind === 'design' ? _editDesignFiles : _editJobFiles;
+      const k = arr.indexOf(it.entry); if (k >= 0) arr.splice(k, 1);
+      try { it.kind === 'design' ? renderEditDesignList() : renderEditFilesList(); } catch (e) {}
+    }
+  }
+  function retry(uid) {
+    const it = items.get(uid); if (!it || it.state !== 'err' || !it.file) return;
+    start({ it });
+  }
+  // Pencere yeniden açıldığında süren/hatalı yüklemeler listede görünsün
+  function entriesFor(coll, rid, kind) {
+    return [...items.values()].filter(it => it.coll === coll && String(it.rid) === String(rid) && it.kind === kind && (it.state === 'up' || it.state === 'err') && it.entry).map(it => it.entry);
+  }
+  const activeCount = () => [...items.values()].filter(it => it.state === 'up').length;
+
+  function renderPanel() {
+    const el = document.getElementById('bgup'); if (!el) return;
+    const list = [...items.values()];
+    if (!list.length) { el.style.display = 'none'; el.innerHTML = ''; el.classList.remove('fade'); return; }
+    const up = list.filter(i => i.state === 'up'), bad = list.filter(i => i.state === 'err' || i.state === 'gone'), wait = list.filter(i => i.state === 'wait');
+    const tb = up.reduce((a, i) => a + (i.size || 1), 0), db = up.reduce((a, i) => a + (i.size || 1) * (i.progress || 0) / 100, 0);
+    const pct = tb ? Math.min(100, Math.round(db / tb * 100)) : 0;
+    const head = up.length ? `⬆️ ${up.length} dosya yükleniyor · %${pct}`
+      : bad.length ? `⚠️ ${bad.length} dosya yüklenemedi`
+      : wait.length ? `⏳ ${wait.length} dosya işe eklenecek`
+      : `✅ Yüklemeler bitti, işe kaydedildi`;
+    const rows = list.map(it => {
+      const R = recOf(it), who = R && R.r ? (R.r.patient || '') : '';
+      const st = it.state === 'up' ? `%${it.progress || 0}` : it.state === 'done' ? 'İşe kaydedildi' : it.state === 'wait' ? 'Sırada' : escHtml(it.msg || 'yüklenemedi');
+      const u = escHtml(it.uid);
+      const btns = it.state === 'up' ? `<button type="button" onclick="BgUp.askCancel('${u}')" title="Yüklemeyi durdur">✕</button>`
+        : it.state === 'err' ? `${it.file ? `<button type="button" onclick="BgUp.retry('${u}')">Tekrar dene</button>` : ''}<button type="button" onclick="BgUp.askCancel('${u}')" title="Kapat">✕</button>`
+        : it.state === 'gone' ? `<button type="button" onclick="BgUp.askCancel('${u}')" title="Kapat">✕</button>` : '';
+      return `<div class="bgup-row ${it.state}">
+        <div class="bgup-n" title="${escHtml((who ? who + ' · ' : '') + it.name)}">${who ? `<b>${escHtml(who)}</b> · ` : ''}${escHtml(it.name)}</div>
+        <span class="bgup-s">${st}</span><div class="bgup-btns">${btns}</div>
+        ${it.state === 'up' ? `<div class="bgup-bar"><i style="width:${it.progress || 0}%"></i></div>` : ''}
+      </div>`;
+    }).join('');
+    el.innerHTML = `<div class="bgup-h"><span>${head}</span><button type="button" onclick="BgUp.toggle()" title="${collapsed ? 'Ayrıntıları göster' : 'Küçült'}">${collapsed ? '▴' : '▾'}</button></div>
+      ${up.length ? `<div class="bgup-bar bgup-tot"><i style="width:${pct}%"></i></div>` : ''}
+      <div class="bgup-list">${rows}</div>
+      ${up.length ? `<div class="bgup-note">Pencereyi kapatabilirsiniz, yükleme sürer. Sekmeyi kapatmayın.</div>` : ''}`;
+    el.className = collapsed ? 'min' : '';
+    el.style.display = 'block';
+    clearTimeout(hideTimer);
+    if (!up.length && !bad.length && !wait.length) {   // hepsi bitti → biraz göster, sonra kaybol
+      hideTimer = setTimeout(() => {
+        el.classList.add('fade');
+        hideTimer = setTimeout(() => {
+          [...items.values()].forEach(i => { if (i.state === 'done') items.delete(i.uid); });
+          el.classList.remove('fade'); renderPanel();
+        }, 600);
+      }, 5000);
+    }
+  }
+  function toggle() { collapsed = !collapsed; renderPanel(); }
+
+  // Sekme kapanıp açıldıysa: cihazda saklanan yarım yüklemeleri baştan başlat
+  const resumed = new Set();
+  async function resume() {
+    if (!_workspace) { resumed.clear(); return; }
+    items.forEach(it => { if (it.state === 'wait' && ready(it)) attach(it); });
+    if (!_adminStorageAuthReady || !_serverState || resumed.has(_workspace)) return;
+    const ws = _workspace; resumed.add(ws);
+    const recs = (await idbAll()) || [];
+    let held = new Set();
+    try { if (navigator.locks && navigator.locks.query) held = new Set(((await navigator.locks.query()).held || []).map(l => l.name)); } catch (e) {}
+    let n = 0;
+    for (const r of recs) {
+      if (!r || !r.uid || items.has(r.uid)) continue;
+      if (!r.at || Date.now() - r.at > KEEP_MS) { idbDel(r.uid); continue; }
+      if (r.ws !== ws || held.has('bgup:' + r.uid)) continue;   // başka sekme hâlâ yüklüyor
+      const it = { uid: r.uid, ws: r.ws, coll: r.coll, rid: r.rid, kind: r.kind, name: r.name, size: r.size || 0, folder: r.folder, at: r.at, uploadedAt: r.uploadedAt || null, url: r.url || null };
+      if (!recOf(it)) { idbDel(r.uid); continue; }
+      it.entry = { name: it.name, size: it.size, url: it.url, isNew: true };
+      if (it.url) { items.set(it.uid, it); it.state = 'wait'; attach(it); n++; continue; }
+      if (!r.blob) { idbDel(r.uid); continue; }
+      it.file = r.blob;
+      start({ it }); n++;
+    }
+    if (n) toast(`${n} yarım kalan dosya yüklemesi yeniden başlatıldı`, 'info');
+  }
+  setInterval(() => { resume().catch(e => console.warn('Yükleme sürdürülemedi:', e)); }, 2500);
+  window.addEventListener('beforeunload', e => {
+    if (!activeCount()) return;
+    e.preventDefault(); e.returnValue = 'Dosya yüklemesi sürüyor. Sayfadan çıkarsanız yükleme durur.';
+    return e.returnValue;
+  });
+  return { start, cancel, askCancel, retry, entriesFor, activeCount, toggle, modalIs, _items: items, _resume: resume };
+})();
+
 function onEditFilesPicked(fileListObj) { return _editUpload(fileListObj, 'scan'); }
 function onEditDesignPicked(fileListObj) { return _editUpload(fileListObj, 'design'); }
 
@@ -6144,6 +6433,9 @@ async function _editUpload(fileListObj, kind) {
   const list = () => kind === 'design' ? _editDesignFiles : _editJobFiles;
   const redraw = () => kind === 'design' ? renderEditDesignList() : renderEditFilesList();
   if (!files.length) return;
+  // Hangi kayda yüklendiği baştan sabitlenir: pencere kapansa da dosya o işe gider
+  const coll = editingJobId != null ? 'jobs' : (_editingPendingId != null ? 'pendingJobs' : null);
+  const rid = editingJobId != null ? editingJobId : _editingPendingId;
 
   const noteEl = document.getElementById('edit-upload-note');
   if (!_adminStorageAuthReady) {
@@ -6161,38 +6453,21 @@ async function _editUpload(fileListObj, kind) {
     }
   }
 
-  const subId = editingJobId || _editingPendingId || Date.now();
+  if (rid == null) { toast('Önce bir iş açın', 'error'); return; }
   const folder = kind === 'design' ? 'adminJobDesigns' : 'adminJobScans';
+  const inModal = BgUp.modalIs(coll, rid);   // bekleme sırasında pencere kapandıysa yükleme yine sürer
   files.forEach(file => {
     const entry = { name: file.name, size: file.size, url: null, uploading: true, error: false, progress: 0, isNew: true };
     if (kind === 'design') { entry.uploadedBy = 'Yönetici'; entry.uploadedAt = new Date().toISOString(); }
-    list().push(entry);
-    redraw();
-
-    const path = `${folder}/${_workspace||'digicad'}/${subId}/${Date.now()}_${file.name}`;
-    const ref = fbStorage.ref(userStoragePath(path));
-    const task = ref.put(file);
-
-    task.on('state_changed',
-      snap => { entry.progress = Math.round((snap.bytesTransferred / snap.totalBytes) * 100); redraw(); },
-      err => {
-        console.error('Dosya yükleme hatası:', err);
-        entry.uploading = false; entry.error = true;
-        redraw();
-        if (isStorageDenied(err)) showStorageHelp();
-        else toast(`"${file.name}" yüklenemedi: ${err.message}`, 'error');
-      },
-      async () => {
-        try { entry.url = await task.snapshot.ref.getDownloadURL(); entry.uploading = false; }
-        catch(e) { entry.error = true; entry.uploading = false; }
-        redraw();
-      }
-    );
+    if (inModal) list().push(entry);
+    BgUp.start({ coll, rid, kind, file, folder, entry });
   });
+  if (inModal) redraw();
   const inp = document.getElementById(inputId); if (inp) inp.value = '';
 }
 
-function closeJobEditModal() {
+function closeJobEditModal(fromSave) {
+  const _bgN = _editJobFiles.concat(_editDesignFiles).filter(f => f && f.uploading).length;
   closeModal('job-edit-modal');
   editingJobId = null;
   _editingPendingId = null;
@@ -6208,13 +6483,15 @@ function closeJobEditModal() {
     warningEl.style.borderColor = '';
     warningEl.style.color = '';
   }
+  if (_bgN && fromSave !== true) toast(`${_bgN} dosya arka planda yükleniyor — bitince işe kaydedilecek`, 'info');
 }
 function saveJobEdit() {
   const j = DB.jobs[editingJobId]; if (!j) return;
-  if (_editJobFiles.some(f => f.uploading) || _editDesignFiles.some(f => f.uploading)) { toast('Dosyalar hâlâ yükleniyor, lütfen bekleyin', 'info'); return; }
+  // Süren yüklemeler kaydı beklemez: bitince arka planda işe eklenir (BgUp)
+  const _bgN = _editJobFiles.concat(_editDesignFiles).filter(f => f.uploading).length;
   // Tasarım listesi: modaldaki liste + modal açıkken teknisyenin yeni
   // yüklediği (açılışta olmayan) dosyalar — böylece onlar kaybolmaz.
-  const _modalDesign = _editDesignFiles.filter(f => f.url).map(f => { const o = { ...f }; delete o.uploading; delete o.error; delete o.progress; delete o.isNew; return o; });
+  const _modalDesign = _editDesignFiles.filter(f => f.url).map(f => { const o = { ...f }; delete o.uploading; delete o.error; delete o.progress; delete o.isNew; delete o._bg; return o; });
   const _liveDesign = Array.isArray(j.designFiles) ? j.designFiles : [];
   const _seen = new Set(_modalDesign.map(f => f.url));
   const _newDesignFiles = _modalDesign.concat(_liveDesign.filter(f => f && f.url && !_editDesignOrigUrls.includes(f.url) && !_seen.has(f.url)));
@@ -6318,7 +6595,7 @@ function saveJobEdit() {
     j.techName = tech ? tech.name : null;
   }
 
-  saveDB(); closeJobEditModal();
+  saveDB(); closeJobEditModal(true);
   // Doğru sayfayı yenile
   if (isCorrection) {
     renderDoneJobs();
@@ -6330,6 +6607,7 @@ function saveJobEdit() {
     renderDash();
     toast(drChanged ? `✏️ İş güncellendi — hekim: ${newVals.drName}` : (_designAdded ? `✏️ İş güncellendi — ${_designAdded} tasarım dosyası eklendi` : '✏️ İş güncellendi'));
   }
+  if (_bgN) toast(`✏️ Kaydedildi — ${_bgN} dosya yükleniyor, bitince işe eklenecek`, 'info');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -12021,7 +12299,7 @@ function openPendingEditModal(id) {
 
   buildColorPicker('edit-color-picker', p.toothColor || '');
 
-  _editJobFiles = Array.isArray(p.files) ? p.files.map(f => ({...f, uploading:false, error:false})) : [];
+  _editJobFiles = (Array.isArray(p.files) ? p.files.map(f => ({...f, uploading:false, error:false})) : []).concat(BgUp.entriesFor('pendingJobs', id, 'scan'));
   renderEditFilesList();
   document.getElementById('edit-design-files-group').style.display = 'none'; // Onay bekleyen kayıtlarda henüz tasarım dosyası olmaz
   document.getElementById('edit-implant-note-group').style.display = 'none';
@@ -12032,7 +12310,7 @@ function openPendingEditModal(id) {
 function savePendingEdit() {
   const p = DB.pendingJobs[_editingPendingId];
   if (!p) { closeJobEditModal(); return; }
-  if (_editJobFiles.some(f => f.uploading)) { toast('Dosyalar hâlâ yükleniyor, lütfen bekleyin', 'info'); return; }
+  const _bgN = _editJobFiles.filter(f => f.uploading).length; // bitince arka planda eklenir
 
   const newDrId = parseInt(document.getElementById('edit-doctor').value);
   if (!newDrId) { toast('Hekim seçimi zorunlu!','error'); return; }
@@ -12070,14 +12348,14 @@ function savePendingEdit() {
   p.files = _editJobFiles.filter(f => f.url).map(f => ({ name: f.name, url: f.url, size: f.size }));
 
   saveDB();
-  closeJobEditModal();
+  closeJobEditModal(true);
   // Edit save button onclick'ini eski haline döndür
   const saveBtn = document.getElementById('edit-save-btn');
   if (saveBtn) saveBtn.onclick = saveJobEdit;
   _editingPendingId = null;
   renderPendingPage();
   updateBadges();
-  toast('✏️ Onay bekleyen iş güncellendi', 'success');
+  toast(_bgN ? `✏️ Kaydedildi — ${_bgN} dosya yükleniyor, bitince işe eklenecek` : '✏️ Onay bekleyen iş güncellendi', _bgN ? 'info' : 'success');
 }
 
 function approvePendingJob(id) {
@@ -15336,6 +15614,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.28.0", "d": "16.12.2026", "t": "Dosya yüklemesi pencere kapansa da sürüyor", "items": ["İş Düzenle penceresinde tarama ya da tasarım yüklerken pencereyi kapatabilirsiniz; yükleme sürer ve bitince dosya kendiliğinden işe kaydedilir", "Ekranın alt ortasında yükleme göstergesi var: hangi hastanın hangi dosyası, yüzde kaçı yüklendi; hata olursa Tekrar dene, istenirse ✕ ile durdurma", "Yükleme sürerken Güncelle'ye basılabilir; süren dosyalar bitince işe eklenir. Tamamlanmış işlere eklenen dosya düzeltme tarihçesine yazılır", "Yükleme sürerken sekme kapatılmak ya da yenilenmek istenirse tarayıcı uyarı verir", "Sekme yine de kapanırsa dosya bu bilgisayarda saklanır; Yönetim yeniden açıldığında yükleme kendiliğinden baştan başlar (7 gün içinde, 400 MB'a kadar)", "Pencere yeniden açıldığında süren yüklemeler listede görünür; onay bekleyen iş bu arada onaylandıysa dosya onaylanan işe eklenir"]},
   {"v": "2.27.1", "d": "16.12.2026", "t": "İş listelerinde dikey çizgiler kaldırıldı", "items": ["Devam Eden İşler ve Tamamlanan İşler tablolarında sütunlar arasındaki dikey çizgiler kaldırıldı; satırları ayıran yatay çizgiler ve dış çerçeve duruyor"]},
   {"v": "2.27.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Gezgin'de kopyalanan dosyalar (ya da ekran görüntüsü) yükleme alanlarına Ctrl+V ile yapıştırılabiliyor: İş Düzenle'deki tarama ve tasarım kutuları, Sipariş Formu taramaları", "Dosya, farenin üzerinde durduğu ya da en son tıklanan kutuya gider; tarama kutusuna yapıştırılan tarama, tasarım kutusuna yapıştırılan tasarım olarak kaydedilir", "İki kutu açıkken hiçbirine tıklanmadıysa dosya yüklenmez, hangi kutu olduğu sorulur; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
   {"v": "2.26.0", "d": "16.12.2026", "t": "İş listeleri ekrana sığıyor, çizgiler belirgin", "items": ["Devam Eden İşler tablosu yana taşmıyor: hücre boşlukları ve düğmeler biraz küçüldü, son sütundaki düğmeler kesilmiyor", "Satır ve sütun çizgileri belirgin, tablonun dış çerçevesi var; çift satırlar hafif gölgeli, üzerine gelinen satır vurgulu", "Uzun renk notları kısaltılır, tamamı üzerine gelince görünür", "Aynı görünüm Tamamlanan İşler tablosunda da geçerli"]},
