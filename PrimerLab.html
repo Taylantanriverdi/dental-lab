@@ -770,6 +770,11 @@ body.ws-primer div.form-group:has(#tq-color-picker){display:none !important}
 
 /* 📎 Sipariş Formu taramaları · 🏷️ vaka QR */
 .of-files-card{max-width:720px;margin:14px auto 0}
+/* Geçmiş formlar: dar form sütununa sıkışmasın, sayfanın tam genişliğini kullansın */
+.of-history-card{margin:18px 0 0;overflow-x:auto}
+.of-hist-tbl td{vertical-align:middle}
+.of-hist-tbl td.c-dt{white-space:nowrap;font-size:11px;color:var(--text-soft)}
+.of-hist-tbl td.c-act{width:1%;white-space:nowrap}
 .of-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px;border:2px dashed var(--border);border-radius:12px;background:#F7F9F8;text-align:center;cursor:pointer;font-size:13px;color:var(--text-soft)}
 .of-drop.drag{border-color:var(--primary);background:#E6F1F0;color:var(--primary)}
 .of-drop b{color:var(--text)}
@@ -2806,7 +2811,7 @@ body{background:var(--bg)}
       </div>
 
       <!-- GEÇMİŞ FORMLAR -->
-      <div class="card" style="max-width:720px;margin:18px auto 0">
+      <div class="card of-history-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
           <h3 style="font-size:14px;color:var(--text);margin:0">📋 Geçmiş Sipariş Formları</h3>
           <input type="text" id="of-history-search" class="inp" placeholder="🔍 Hekim / hasta ara..." style="font-size:12px;padding:6px 10px;width:200px" oninput="renderOrderHistory()">
@@ -10956,9 +10961,9 @@ function renderOrderHistory() {
     el.innerHTML = `<div style="text-align:center;padding:24px;color:var(--text-soft);font-size:12px">📭 Henüz arşivlenmiş sipariş formu yok</div>`;
     return;
   }
-  let h = `<table style="font-size:12px"><thead><tr>
+  let h = `<table class="of-hist-tbl" style="font-size:12px"><thead><tr>
     <th>Tarih</th><th>Hekim</th><th>Hasta</th><th>İş</th>
-    <th style="text-align:center">Üye</th><th style="text-align:center">Yazdırıldı</th><th>İşlem</th>
+    <th style="text-align:center">Üye</th><th style="text-align:center">Yazdırıldı</th><th style="text-align:right">İşlemler</th>
   </tr></thead><tbody>`;
   list.forEach(f => {
     const dt = f.createdAt ? new Date(f.createdAt).toLocaleString('tr-TR', {dateStyle:'short', timeStyle:'short'}) : '-';
@@ -10966,15 +10971,15 @@ function renderOrderHistory() {
       ? `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">✓ EVET</span>`
       : `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa">— HAYIR</span>`;
     h += `<tr>
-      <td style="font-size:10px;color:var(--text-soft)">${dt}</td>
+      <td class="c-dt">${dt}</td>
       <td><strong>${escHtml((f.drName||'').toLocaleUpperCase('tr-TR'))}</strong></td>
       <td>${escHtml(f.patient||'')}</td>
       <td>${escHtml(f.finalType||'')}${f.orderGroupId ? ` <span title="Bu, aynı siparişin ${f.orderGroupTotal||''} kaleminden biri" style="font-size:9px;color:var(--primary);font-weight:700">🔗 ${(f.orderGroupIndex??0)+1}/${f.orderGroupTotal||'?'}</span>` : ''}</td>
       <td style="text-align:center">${qtyOf(f)}</td>
       <td style="text-align:center">${printedBadge}</td>
-      <td><div class="btn-group">
+      <td class="c-act"><div class="row-acts">
         <button class="btn btn-sm btn-outline" title="Tekrar yazdır" onclick="printOrderForm(${f.id})">🖨️</button>
-        <button class="btn btn-sm btn-danger btn-icon" title="Arşivden sil" onclick="deleteOrderForm(${f.id})">🗑️</button>
+        <button class="btn btn-sm btn-outline-danger" title="Arşivden sil" onclick="deleteOrderForm(${f.id})">🗑️</button>
       </div></td>
     </tr>`;
   });
@@ -15218,6 +15223,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.23.0", "d": "16.12.2026", "t": "Sipariş Formu geçmiş tablosu ekrana sığıyor", "items": ["Geçmiş Sipariş Formları tablosu artık dar form sütununa sıkışmıyor, sayfanın tam genişliğini kullanıyor; son sütun ve düğmeler kesilmiyor", "Satırdaki 🖨️ Yazdır ve 🗑️ Sil düğmeleri aynı boyda, sağa hizalı; Sil artık dolu kırmızı değil, kırmızı çerçeveli", "Tarih tek satırda duruyor"]},
   {"v": "2.22.0", "d": "16.12.2026", "t": "Genel Bakış yalnız izleme ekranı", "items": ["Genel Bakış artık sadece durumu gösterir: düğme, durum menüsü ve onay yok (bunlar Devam Eden İşler'de)", "Her işte dört adımlık çizelge: 🎨 Tasarım → ⚙️ Kazıma → 💄 Makyaj → 🏁 Bitiş; biten adım yeşil ✓, şu anki adım vurgulu, bekleyen gri", "Adımların altında ne olduğu yazar: Tasarlanıyor / Kabul bekleniyor / Tasarım geldi · kontrol bekliyor / Revizyonda; Kazıma sırada / Makinede · makine saat / Kazındı · kim; Makyajda · kim; Onayınızı bekliyor / Teslim edildi", "Dikkat isteyenler sarı (kontrol, revizyon, atanmamış), sorunlar kırmızı (teknisyen reddi, kazıma sorunu)", "Teknisyen, hekim · hasta ve teslim tarihi (gecikme şeridiyle) aynı satırda; aşama sekmeleri ve arama duruyor"]},
   {"v": "2.21.0", "d": "16.12.2026", "t": "Genel Bakış: tüm işler tek bakışta", "items": ["2.20.0'da bozulan üstteki kartlar düzeldi (yazılar tek satıra sıkışıyor, Alacak Bakiyesi'nde rakamlar üst üste biniyordu); altı kart tek sırada, eşit boyda", "\"Son İşlemler\" yerine \"Tüm İşler — tek bakışta\": açık işlerin hepsi, teslim tarihine göre en acil en üstte", "Eşit genişlikte aşama sekmeleri ve sayıları: Tümü, Geciken, Bugün, Bekliyor, Tasarımda, Üretimde, Makyajda, Onay, Son Biten; işi olmayan sekme gri", "Geciken satırın solunda kırmızı, bugün teslim olanda sarı, 1–2 gün kalanda yeşil şerit; tarihin altında \"3 gün gecikti\", \"Bugün\", \"Yarın\"", "Her satırda Devam Eden İşler'deki gibi hizalı düğmeler: dosyalar, durum menüsü (tasarım onayı dahil), QR, sohbet, düzenle", "Arama hekim, hasta ve iş türünde"]},
   {"v": "2.20.0", "d": "16.12.2026", "t": "Hizalı ve sade iş listeleri", "items": ["Devam Eden İşler: her satırın düğmeleri tek sırada, aynı boyda ve aynı yerde (QR, sohbet, düzenle, geri al, sil); satırlar kısaldı", "Tarama ve Tasarım tek \"Dosyalar\" sütununda: her satırda aynı üç düğme (📦 tarama, 🎨 tasarım, 🦷 3D); dosya yoksa düğme gri ve basılamaz görünür, çizgi yerine", "Durum menüsü her satırda aynı genişlikte; tasarım geldiyse altında eşit iki düğme (✅ Onayla, ↩ Revizyon)", "Teknisyeni atanmamış işte \"👤 Ata\" düğmesi", "Sil düğmesi artık göz alıcı kırmızı blok değil, kırmızı çerçeveli sade düğme; PDF düğmesi de sadeleşti", "Tamamlanan İşler, Onay Bekleyen ve Dosyalar sayfalarında da aynı hizalı düğmeler; reddedilen işte basılamayan düğmeler pasif", "Uygulamanın her yerinde basılamayan düğmeler gri görünür"]},
