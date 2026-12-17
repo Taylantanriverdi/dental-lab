@@ -279,6 +279,28 @@ select.of-input{cursor:pointer;font-size:13px}
 .mat-row{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#1C2B2D;cursor:pointer}
 .mat-row input{accent-color:var(--primary);width:15px;height:15px}
 .of-notes-box{border:1.5px solid #1C2B2D;padding:10px 12px}
+/* 2.21.0: Sipariş formunda tarama / tasarım dosyaları (sürükle-bırak, Ctrl+V, seç) */
+.of-files{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.of-fz{border:2px dashed #b8c6c3;border-radius:12px;padding:12px;background:#FAFBFB;display:flex;flex-direction:column;gap:8px;min-height:150px;cursor:pointer;outline:none;transition:border-color .15s,background .15s,box-shadow .15s}
+.of-fz.scan{--fz:#2B5F9E}.of-fz.design{--fz:#0E6B6B}
+.of-fz:hover{border-color:var(--fz)}
+.of-fz.sel,.of-fz:focus-visible{border-style:solid;border-color:var(--fz);background:#fff;box-shadow:0 0 0 3px rgba(14,107,107,.12)}
+.of-fz.over{border-style:solid;border-color:var(--fz);background:#EAF4F2}
+.of-fz.off{opacity:.55;cursor:not-allowed}
+.of-fz-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.of-fz-h b{font-size:14px;color:var(--fz)}.of-fz-h small{font-size:11.5px;color:#6b7b7e}
+.of-fz-tip{font-size:12px;color:#3d4f52;line-height:1.45}
+.of-fz-tip kbd{display:inline-block;padding:0 5px;border:1px solid #b8c6c3;border-bottom-width:2px;border-radius:4px;background:#F4F7F6;font-weight:600;font-size:11px;line-height:1.5;color:#172A2E}
+.of-fz.sel .of-fz-tip::before{content:'✓ Seçili alan: ';font-weight:700;color:var(--fz)}
+.of-fz-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.of-fz-list li{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid #E3E8E6;border-radius:8px;background:#fff;font-size:12.5px}
+.of-fz-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.of-fz-list li small{color:#6b7b7e;flex:none}
+.of-fz-list li button{flex:none;border:0;background:none;cursor:pointer;font-size:14px;padding:2px 4px;border-radius:6px}
+.of-fz-list li button:hover{background:#FBE3E3}
+.of-fz-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.of-fz-foot small{color:#6b7b7e;font-size:11.5px}
+@media (max-width:760px){.of-files{grid-template-columns:1fr}}
 .of-notes-box textarea{width:100%;border:none;outline:none;font-family:inherit;font-size:12.5px;font-weight:500;
   resize:vertical;color:#1C2B2D;background:transparent;line-height:1.6;min-height:80px}
 .of-teeth-summary{margin-top:12px;padding:9px 12px;background:#f5f7f9;border-radius:8px;font-size:12.5px}
@@ -961,6 +983,24 @@ body{background:var(--bg)}
           <div class="of-teeth-summary">
             <span style="color:var(--text-soft);font-weight:600">Seçilen Dişler:</span>
             <span style="font-weight:700;color:var(--text)" id="of-selected-teeth-txt">—</span>
+          </div>
+        </div>
+
+        <!-- 2.21.0: Tarama ve tasarım dosyaları — forma basılmaz, "Onaya Gönder" ile işe eklenir -->
+        <div class="of-files" id="of-files">
+          <div class="of-fz scan" data-kind="scan" tabindex="0" role="group" aria-label="Tarama dosyaları: sürükleyip bırakın, ya da alanı seçip Ctrl+V ile yapıştırın">
+            <div class="of-fz-h"><b>📦 Tarama dosyaları</b><small>ağız içi tarama · STL, PLY, OBJ…</small></div>
+            <div class="of-fz-tip">Dosyaları buraya sürükleyin ya da alana tıklayıp Gezgin'den kopyaladıklarınızı <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştırın</div>
+            <ul class="of-fz-list" id="of-fz-list-scan"></ul>
+            <div class="of-fz-foot"><small id="of-fz-n-scan">Dosya yok</small><button type="button" class="btn btn-outline btn-sm" onclick="ofPick('scan')">📂 Dosya seç</button></div>
+            <input type="file" id="of-file-scan" multiple hidden onchange="ofAddFiles('scan', this.files); this.value=''">
+          </div>
+          <div class="of-fz design" data-kind="design" tabindex="0" role="group" aria-label="Tasarım dosyaları: sürükleyip bırakın, ya da alanı seçip Ctrl+V ile yapıştırın">
+            <div class="of-fz-h"><b>🎨 Tasarım dosyaları</b><small>hazır tasarım varsa</small></div>
+            <div class="of-fz-tip">Dosyaları buraya sürükleyin ya da alana tıklayıp Gezgin'den kopyaladıklarınızı <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştırın</div>
+            <ul class="of-fz-list" id="of-fz-list-design"></ul>
+            <div class="of-fz-foot"><small id="of-fz-n-design">Dosya yok</small><button type="button" class="btn btn-outline btn-sm" onclick="ofPick('design')">📂 Dosya seç</button></div>
+            <input type="file" id="of-file-design" multiple hidden onchange="ofAddFiles('design', this.files); this.value=''">
           </div>
         </div>
       </div>
@@ -2496,7 +2536,7 @@ function tkToggleMore(id) {
   const row = document.getElementById('tk-row-' + id);
   if (row) { row.classList.toggle('open', _tkOpen.has(id)); const b = row.querySelector('.tk-more-btn'); if (b) b.setAttribute('aria-expanded', _tkOpen.has(id)); }
 }
-function tkPickDesign(id) { const i = document.getElementById('design-upload-' + Number(id)); if (i) i.click(); }
+function tkPickDesign(id) { const i = document.getElementById('design-upload-' + Number(id)); if (i) i.click(); else { try { tkJobOpen(id); } catch (e) {} } }
 function tkCopy(text, what) {
   const done = () => toast(`📋 ${what} kopyalandı`, 'success');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => toast('Kopyalanamadı', 'error'));
@@ -2579,7 +2619,7 @@ function _tkActBtns(j, done) {
     if (techType === 'ic') prim = `<button type="button" class="btn ${j.designStatus === 'revision' ? 'btn-danger' : 'btn-outline'}" onclick="tkPickDesign(${jid})" title="${j.designStatus === 'revision' ? 'Revize tasarım yükle' : 'Tasarım yükle'}" aria-label="Tasarım yükle">📤</button>`;
     else if (_tkDeclined(j)) prim = `<button type="button" class="btn btn-outline tk-prim" onclick="acceptJob(${jid})">✅ Yine de kabul et</button>`;
     else if (!j.acceptedByTech) prim = `<div class="tk-acc"><button type="button" class="btn btn-success tk-prim" onclick="acceptJob(${jid})">✅ Kabul Et</button><button type="button" class="btn btn-outline tk-no" onclick="declineJob(${jid})" title="Reddet" aria-label="Reddet">⛔</button></div>`;
-    else if (j.designStatus === 'approved') prim = `<button type="button" class="btn btn-outline tk-prim" disabled title="Tasarım onaylandı">✅ Onaylandı</button>`;
+    else if (j.designStatus === 'approved' && _tkArr(j.designFiles).length) prim = `<button type="button" class="btn btn-outline tk-prim" onclick="tkPickDesign(${jid})" title="Tasarım onaylı. Yeni dosya yüklerseniz yeniden kontrole gider">🔁 Revize Yükle</button>`;
     else if (j.designStatus === 'revision') prim = `<button type="button" class="btn btn-danger tk-prim" onclick="tkPickDesign(${jid})">🔁 Revize Yükle</button>`;
     else prim = `<button type="button" class="btn btn-primary tk-prim" onclick="tkPickDesign(${jid})">📤 ${j.designStatus === 'submitted' ? 'Yeniden Yükle' : 'Tasarım Yükle'}</button>`;
   }
@@ -2646,7 +2686,7 @@ function techRowHtml(j, done) {
   if (j.toothColor) meta.push('🎨 ' + j.toothColor);
   if (j.implantBrand) meta.push('🔩 ' + j.implantBrand);
   const cls = ['tk-row', done ? 'done' : (j.designStatus === 'revision' ? 'late' : u.cls), declined ? 'tk-off' : '', isNew ? 'tk-isnew' : '', _tkOpen.has(jid) ? 'open' : ''].filter(Boolean).join(' ');
-  const canUp = !done && open && j.designStatus !== 'approved';
+  const canUp = _tkCanUpload(j);
   const more = `<div class="tk-more">
       ${tt ? `<div><b>Dişler:</b> ${escHtml(_tkTeethArr(j).join(', '))}</div>` : ''}
       ${j.toothColor ? `<div><b>Renk:</b> ${escHtml(j.toothColor)}</div>` : ''}
@@ -2800,7 +2840,19 @@ function _tkJobEl() {
   document.body.appendChild(m);
   return m;
 }
-function _tkJobCanUp(j) { return !isDoneTechJob(j) && _tkAccepted(j) && j.designStatus !== 'approved'; }
+// 2.21.0: Tasarım yükleme kilidi gevşetildi. Tasarım silinince ya da onaylı tasarımı revize
+// etmek gerekince yükleme kapanmıyordu → artık iş tamamlanmadıkça açık:
+//  • tasarım hiç yoksa (silinmişse) her aşamada yeniden yüklenebilir;
+//  • tasarım varsa Bekliyor / Tasarımda / Üretimde (kazıma) aşamasında ya da revizyon istendiğinde
+//    revize edilebilir. Onaylı tasarıma yeni dosya yüklemek onu yeniden kontrole gönderir.
+function _tkCanUpload(j) {
+  if (!j || j.deleted || !_tkAccepted(j)) return false;
+  const st = j.status || '';
+  if (st === 'Tamamlandı' || st === 'İptal') return false;
+  if (!_tkArr(j.designFiles).length) return true;
+  return !st || st === 'Bekliyor' || st === 'Tasarımda' || st === 'Üretimde' || j.designStatus === 'revision';
+}
+function _tkJobCanUp(j) { return _tkCanUpload(j); }
 function _tkFileLi(f, i, jid, kind, canDel) {
   const nm = escHtml((f && f.name) || 'dosya');
   const size = f && f.size ? ` · ${(Number(f.size) / 1048576).toFixed(1)} MB` : '';
@@ -2835,10 +2887,10 @@ function _tkJobRender() {
       : '<div class="tkj-empty">Bu işte tarama dosyası yok.</div>')
     + '</section>';
   const designSec = `<section class="tkj-sec design" aria-label="Tasarım dosyaları"><h4>🎨 Tasarım dosyaları <small>sizin yüklediğiniz</small></h4>`
-    + (designs.length ? `<ul class="tkj-files">${designs.map((f, i) => _tkFileLi(f, i, jid, 'design', !!mine && !done)).join('')}</ul>` : '<div class="tkj-empty">Henüz tasarım yüklenmedi.</div>')
+    + (designs.length ? `<ul class="tkj-files">${designs.map((f, i) => _tkFileLi(f, i, jid, 'design', !!mine && canUp)).join('')}</ul>` : '<div class="tkj-empty">Henüz tasarım yüklenmedi.</div>')
     + (canUp ? `<div class="tkj-drop" role="button" tabindex="0" onclick="tkJobPick()" aria-label="Tasarım dosyası yükle: sürükleyip bırakın ya da seçmek için tıklayın"><span class="tkj-di" aria-hidden="true">📤</span><b>${designs.length ? 'Düzeltilmiş ya da ek tasarımı buraya sürükleyin' : 'Tasarım dosyalarını buraya sürükleyin'}</b><small>ya da tıklayıp seçin · ya da Gezgin'de kopyalayıp <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştırın</small></div>`
         + `<input type="file" id="tkj-file" multiple style="display:none" onchange="if(this.files.length)onDesignFilesPicked(${jid}, this.files); this.value=''">`
-      : `<div class="tkj-drop off" aria-disabled="true"><span class="tkj-di" aria-hidden="true">🔒</span><b>Yükleme kapalı</b><small>${!open ? 'Önce işi kabul edin' : done ? 'İş sonraki aşamada' : 'Tasarım onaylandı'}</small></div>`)
+      : `<div class="tkj-drop off" aria-disabled="true"><span class="tkj-di" aria-hidden="true">🔒</span><b>Yükleme kapalı</b><small>${!open ? 'Önce işi kabul edin' : j.status === 'Tamamlandı' ? 'İş tamamlandı' : 'İş kazımadan sonraki aşamada'}</small></div>`)
     + '</section>';
   const v3 = scans.concat(designs).some(f => f && f.url && Viewer3D.isViewable(f.name || ''));
   let send = '';
@@ -2897,6 +2949,16 @@ document.addEventListener('paste', e => {
   const all = _tkPasteFiles(e); if (!all.length) return;
   if (typeof MILL_MODE !== 'undefined' && MILL_MODE) return;
   if (_tkVisible('job-chat-modal')) return;            // sohbetin kendi davranışı
+  // 2.21.0: Sipariş formu açıksa dosya seçili alana (tarama / tasarım) eklenir
+  const ofv = document.getElementById('view-orderform');
+  if (ofv && !ofv.classList.contains('hidden') && !(document.getElementById('tk-job') || {classList:{contains:()=>false}}).classList.contains('open')) {
+    e.preventDefault();
+    const ae = document.activeElement, fz = ae && ae.closest ? ae.closest('.of-fz') : null;
+    const k = fz ? fz.dataset.kind : _ofZone;
+    if (!k) { toast('Önce 📦 Tarama ya da 🎨 Tasarım alanına tıklayın, sonra Ctrl+V', 'info'); return; }
+    ofAddFiles(k, all);
+    return;
+  }
   const files = all.filter(f => f && f.size > 0);       // klasörler 0 bayt gelir
   const skipped = all.length - files.length;
   if (_tkVisible('file-manager-modal')) {
@@ -2908,7 +2970,7 @@ document.addEventListener('paste', e => {
     e.preventDefault();
     const j = allJobs.find(x => Number(x.id) === _tkJobId);
     if (!j) return;
-    if (!_tkJobCanUp(j)) { toast(!_tkAccepted(j) ? 'Önce işi kabul edin' : isDoneTechJob(j) ? 'Bu iş sonraki aşamada, tasarım yüklenemez' : 'Tasarım onaylandı, yeni dosya yüklenemez', 'info'); return; }
+    if (!_tkJobCanUp(j)) { toast(!_tkAccepted(j) ? 'Önce işi kabul edin' : j.status === 'Tamamlandı' ? 'İş tamamlandı, tasarım yüklenemez' : 'İş kazımadan sonraki aşamada, tasarım yüklenemez', 'info'); return; }
     jid = _tkJobId;
     const z = m.querySelector('.tkj-drop:not(.off)'); if (z) { z.classList.add('over'); setTimeout(() => z.classList.remove('over'), 600); }
   } else {
@@ -5348,6 +5410,119 @@ function _readOrderForm() {
   };
 }
 
+// ── Sipariş formu dosyaları (2.21.0) ──
+// Tarama ve tasarım ayrı alanlarda tutulur; dosya yalnız bırakıldığı / seçildiği /
+// yapıştırıldığı alanın türünde kaydedilir. Ctrl+V seçili (son tıklanan) alana gider;
+// hiçbir alan seçili değilse dosya eklenmez, karışma olmasın diye sorulur.
+let _ofFiles = { scan: [], design: [] }, _ofZone = null, _ofSent = false;
+const _OF_KIND = { scan: '📦 Tarama', design: '🎨 Tasarım' };
+function _ofSize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function ofRenderFiles() {
+  ['scan', 'design'].forEach(k => {
+    const ul = document.getElementById('of-fz-list-' + k), n = document.getElementById('of-fz-n-' + k);
+    const z = document.querySelector(`.of-fz[data-kind="${k}"]`);
+    if (!ul || !z) return;
+    const arr = _ofFiles[k];
+    ul.innerHTML = arr.map((f, i) => `<li><span title="${escHtml(f.name)}">${k === 'scan' ? '📄' : '🎨'} ${escHtml(f.name)}</span><small>${_ofSize(f.size)}</small>`
+      + (_ofSent ? '' : `<button type="button" onclick="event.stopPropagation();ofRemoveFile('${k}', ${i})" title="Listeden çıkar" aria-label="${escHtml(f.name)} dosyasını çıkar">✕</button>`) + '</li>').join('');
+    if (n) n.textContent = arr.length ? `${arr.length} dosya${_ofSent ? ' · gönderildi' : ' · Onaya Gönder ile yüklenir'}` : 'Dosya yok';
+    z.classList.toggle('sel', _ofZone === k && !_ofSent);
+    z.classList.toggle('off', _ofSent);
+    z.setAttribute('aria-disabled', _ofSent ? 'true' : 'false');
+  });
+}
+function ofSelectZone(k) { if (k !== 'scan' && k !== 'design') return; _ofZone = k; ofRenderFiles(); }
+function ofPick(k) {
+  if (_ofSent) { toast('Form gönderildi. Yeni dosya için 🆕 Yeni Form açın', 'info'); return; }
+  ofSelectZone(k); const i = document.getElementById('of-file-' + k); if (i) i.click();
+}
+function ofAddFiles(k, list) {
+  if (k !== 'scan' && k !== 'design') return;
+  if (_ofSent) { toast('Form gönderildi. Yeni dosya için 🆕 Yeni Form açın', 'info'); return; }
+  const all = Array.from(list || []);
+  const files = all.filter(f => f && f.size > 0);
+  const skipped = all.length - files.length;
+  if (!files.length) { if (all.length) toast('Klasör eklenemez, klasörün içindeki dosyaları seçin', 'info'); return; }
+  const arr = _ofFiles[k], other = _ofFiles[k === 'scan' ? 'design' : 'scan'];
+  let added = 0, dup = 0;
+  files.forEach(f => {
+    if (arr.some(x => x.name === f.name && x.size === f.size)) { dup++; return; }
+    arr.push(f); added++;
+  });
+  _ofZone = k; ofRenderFiles();
+  const inOther = files.filter(f => other.some(x => x.name === f.name && x.size === f.size)).length;
+  let msg = added ? `${_OF_KIND[k]} alanına ${added} dosya eklendi` : 'Bu dosyalar zaten ekli';
+  if (dup && added) msg += ` (${dup} tanesi zaten ekliydi)`;
+  if (skipped) msg += ` · ${skipped} klasör atlandı`;
+  toast(msg, added ? 'success' : 'info');
+  if (inOther) toast(`Uyarı: ${inOther} dosya öbür alanda da var. Yanlış alana eklediyseniz ✕ ile çıkarın`, 'info');
+}
+function ofRemoveFile(k, i) { if (_ofSent || !_ofFiles[k]) return; _ofFiles[k].splice(i, 1); ofRenderFiles(); }
+async function _ofUploadAll(groupId) {
+  if (!_techStorageAuthReady) {
+    let waited = 0;
+    while (!_techStorageAuthReady && waited < 6000) { await new Promise(r => setTimeout(r, 200)); waited += 200; }
+    if (!_techStorageAuthReady) throw new Error('dosya yükleme servisine bağlanılamadı');
+  }
+  const items = _ofFiles.scan.map(f => ['scan', f]).concat(_ofFiles.design.map(f => ['design', f]));
+  _uploadProgressList = items.map(([, f]) => ({ name: f.name, progress: 0, done: false, error: false, errMsg: '' }));
+  showUploadProgress(`📤 Sipariş dosyaları yükleniyor (${items.length})…`);
+  renderUploadProgress();
+  const out = { files: [], designFiles: [] }, by = currentTech ? currentTech.name : '';
+  const res = await Promise.all(items.map(([k, file], idx) => new Promise(resolve => {
+    const path = `${k === 'scan' ? 'techScans' : 'techDesigns'}/${WORKSPACE}/order-${groupId}/${Date.now()}_${idx}_${file.name}`;
+    let task;
+    try { task = fbStorage.ref(userStoragePath(path)).put(file); } catch (e) { _uploadProgressList[idx].error = true; _uploadProgressList[idx].errMsg = e.message; renderUploadProgress(); resolve(null); return; }
+    task.on('state_changed',
+      snap => { _uploadProgressList[idx].progress = snap.totalBytes ? Math.round(snap.bytesTransferred / snap.totalBytes * 100) : 0; renderUploadProgress(); },
+      err => { _uploadProgressList[idx].error = true; _uploadProgressList[idx].errMsg = err.message; renderUploadProgress(); resolve(null); },
+      async () => {
+        try {
+          const url = await task.snapshot.ref.getDownloadURL();
+          _uploadProgressList[idx].done = true; renderUploadProgress();
+          resolve([k, { name: file.name, url, size: file.size, uploadedBy: by, uploadedAt: new Date().toISOString() }]);
+        } catch (e) { _uploadProgressList[idx].error = true; renderUploadProgress(); resolve(null); }
+      });
+  })));
+  const failed = res.filter(r => !r).length;
+  setTimeout(hideUploadProgress, failed ? 2500 : 900);
+  if (failed) throw new Error(`${failed} dosya yüklenemedi`);
+  res.forEach(([k, rec]) => (k === 'scan' ? out.files : out.designFiles).push(rec));
+  return out;
+}
+(function ofDropSetup() {
+  const zoneOf = e => e.target && e.target.closest ? e.target.closest('.of-fz') : null;
+  const inForm = e => e.target && e.target.closest && e.target.closest('#view-orderform');
+  const isFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  document.addEventListener('click', e => {
+    const z = zoneOf(e); if (!z || _ofSent) return;
+    if (e.target.closest('button, a, input')) return;
+    ofSelectZone(z.dataset.kind); try { z.focus({ preventScroll: true }); } catch (x) {}
+  });
+  document.addEventListener('focusin', e => { const z = zoneOf(e); if (z && !_ofSent) ofSelectZone(z.dataset.kind); });
+  document.addEventListener('keydown', e => {
+    const z = e.target && e.target.classList && e.target.classList.contains('of-fz') ? e.target : null;
+    if (z && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ofPick(z.dataset.kind); }
+  });
+  document.addEventListener('dragover', e => {
+    if (!isFiles(e) || !inForm(e)) return;
+    e.preventDefault();
+    const z = zoneOf(e);
+    e.dataTransfer.dropEffect = z && !_ofSent ? 'copy' : 'none';
+    document.querySelectorAll('.of-fz.over').forEach(x => { if (x !== z) x.classList.remove('over'); });
+    if (z && !_ofSent) z.classList.add('over');
+  });
+  document.addEventListener('dragleave', e => { const z = zoneOf(e); if (z && !z.contains(e.relatedTarget)) z.classList.remove('over'); });
+  document.addEventListener('drop', e => {
+    if (!isFiles(e) || !inForm(e)) return;
+    e.preventDefault();
+    document.querySelectorAll('.of-fz.over').forEach(x => x.classList.remove('over'));
+    const z = zoneOf(e);
+    if (!z) { toast('Dosyaları 📦 Tarama ya da 🎨 Tasarım alanına bırakın', 'info'); return; }
+    ofAddFiles(z.dataset.kind, e.dataTransfer.files);
+  });
+})();
+
 function newOrderForm() {
   if (!confirm('Yeni bir form açılsın mı? (Mevcut form temizlenecek)')) return;
   clearOrderForm();
@@ -5368,6 +5543,7 @@ function clearOrderForm() {
   _lastSubmittedOrderFormId = null;
   _lastSubmittedOrderGroupId = null;
   setOrderQrSlot([]);
+  _ofFiles = { scan: [], design: [] }; _ofSent = false; _ofZone = null; ofRenderFiles();
   const printBtn = document.getElementById('of-print-btn');
   if (printBtn) { printBtn.disabled = true; printBtn.style.opacity = '.45'; printBtn.style.cursor = 'not-allowed'; printBtn.title = "Önce 'Onaya Gönder' butonuna basmalısınız"; }
   const submitBtn = document.getElementById('of-submit-btn');
@@ -5393,7 +5569,7 @@ function setOrderQrSlot(ids) {
     : '<div class="ph">QR<small>Onaya gönderince oluşur</small></div>';
 }
 
-function submitOrderForm() {
+async function submitOrderForm() {
   if (!currentTech) { toast('Oturumunuz sona ermiş, lütfen tekrar giriş yapın', 'error'); showLoginScreen(); return; }
   const f = _readOrderForm();
   if (!f.dr) { toast('Hekim seçin!', 'error'); document.getElementById('of-doctor-sel').focus(); return; }
@@ -5404,6 +5580,7 @@ function submitOrderForm() {
   const groupId = Date.now();
   const writes = [];
   const createdIds = [];
+  const toWrite = [];
 
   lines.forEach((line, idx) => {
     const id = groupId + idx;
@@ -5448,16 +5625,38 @@ function submitOrderForm() {
       orderGroupTotal: multiLine ? lines.length : null
     };
 
-    writes.push(rtdb.ref(`${dbRoot}/pendingJobs/${id}`).set(pendingJob));
-    writes.push(rtdb.ref(`${dbRoot}/orderForms/${id}`).set(orderFormRecord));
+    toWrite.push([id, pendingJob, orderFormRecord]);
     createdIds.push(id);
   });
 
   const btn = document.getElementById('of-submit-btn');
+  if (btn && btn.disabled) return;
   if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Gönderiliyor…'; }
   setOrderQrSlot(createdIds); // QR basıldığı an görünür (iş numarası burada belli)
 
-  Promise.all(writes)
+  // 2.21.0: forma eklenen tarama / tasarım dosyaları önce yüklenir, sonra işe yazılır
+  let up = { files: [], designFiles: [] };
+  if (_ofFiles.scan.length || _ofFiles.design.length) {
+    try { up = await _ofUploadAll(groupId); }
+    catch (err) {
+      toast('❌ Dosyalar yüklenemedi, form gönderilmedi: ' + ((err && err.message) || err), 'error');
+      setOrderQrSlot([]);
+      if (btn) { btn.disabled = false; btn.innerHTML = '☁️ Onaya Gönder'; }
+      return;
+    }
+  }
+  toWrite.forEach(([id, pendingJob, orderFormRecord]) => {
+    if (up.files.length) pendingJob.files = up.files.slice();
+    if (up.designFiles.length) {
+      const nowIso = new Date().toISOString();
+      Object.assign(pendingJob, { designFiles: up.designFiles.slice(), designFilesUpdatedAt: nowIso, designStatus: 'submitted', designSubmittedAt: nowIso });
+    }
+    if (up.files.length || up.designFiles.length) orderFormRecord.fileCount = up.files.length + up.designFiles.length;
+    writes.push(rtdb.ref(`${dbRoot}/pendingJobs/${id}`).set(pendingJob));
+    writes.push(rtdb.ref(`${dbRoot}/orderForms/${id}`).set(orderFormRecord));
+  });
+
+  return Promise.all(writes)
     .then(() => {
       _lastSubmittedOrderFormId = createdIds[0];
       _lastSubmittedOrderGroupId = multiLine ? groupId : null;
@@ -5471,6 +5670,7 @@ function submitOrderForm() {
       const printBtn = document.getElementById('of-print-btn');
       if (printBtn) { printBtn.disabled = false; printBtn.style.opacity = '1'; printBtn.style.cursor = 'pointer'; printBtn.title = 'Sipariş formunu yazdır'; }
       if (btn) { btn.disabled = true; btn.style.opacity = '.6'; btn.style.cursor = 'not-allowed'; btn.innerHTML = '✅ Gönderildi'; }
+      if (up.files.length || up.designFiles.length) { _ofSent = true; ofRenderFiles(); }
 
       toast(multiLine
         ? `📤 ${lines.length} kalem, ${lines.length} ayrı iş olarak onay bekleyen işlere gönderildi — şimdi yazdırabilirsiniz`
@@ -5638,6 +5838,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.21.0", "d": "17.12.2026", "t": "Sipariş formunda dosya, tasarım kilidi kalktı", "items": ["Sipariş Formu'nda 📦 Tarama ve 🎨 Tasarım dosyaları için iki ayrı alan var: dosyayı alana sürükleyin, 📂 Dosya seç ile seçin ya da alana tıklayıp Gezgin'den kopyaladığınız dosyaları Ctrl+V ile yapıştırın", "Ctrl+V yalnız seçili (son tıklanan) alana ekler; alan seçili değilse dosya eklenmez, tarama ile tasarım karışmaz", "Dosyalar \"Onaya Gönder\"e basınca yüklenir ve işe eklenir; laboratuvar onaylayınca iş bu dosyalarla açılır. Yükleme başarısız olursa form gönderilmez", "Tasarım silinince yükleme alanının \"Yükleme kapalı\" demesi düzeltildi: tasarım yoksa iş tamamlanana kadar yeniden yüklenebilir", "Onaylı ya da kazımaya gönderilmiş tasarım da revize edilebilir (🔁 Revize Yükle); yeni dosya tasarımı yeniden kontrole gönderir"]},
   {"v": "2.20.0", "d": "16.12.2026", "t": "Kopyala-yapıştır ile tasarım yükleme", "items": ["Windows Gezgini'nde tasarım dosyalarını kopyalayıp (Ctrl+C) iş ekranında Ctrl+V'ye basınca dosyalar o işe tasarım olarak yüklenir", "Listede bir iş satırı klavyeyle seçiliyken Ctrl+V de çalışır; yüklemeden önce onay sorulur", "Yapıştırılan dosya hiçbir zaman tarama olarak kaydedilmez; sohbet ya da dosya penceresi açıkken tasarım yüklenmez", "Klasör yapıştırılamaz; klasörün içindeki dosyaları seçip kopyalayın"]},
   {"v": "2.19.1", "d": "16.12.2026", "t": "Kazıma: teslim noktası", "items": ["Teslimi geçmiş işlerde hasta adının önünde küçük kırmızı nokta, bugün teslim olanlarda küçük sarı nokta var", "Noktanın üzerine gelince \"Gecikti · tarih\" ya da \"Bugün teslim\" yazar; sütun başlığında küçük bir açıklama var", "Noktası olmayan satırlarda da aynı yer ayrılır, isimler hizalı kalır"]},
   {"v": "2.19.0", "d": "16.12.2026", "t": "Kazıma: sade satırlar", "items": ["Kazıma listesinde her satırda yalnız hasta adı soyadı, klinik, diş rengi ve üye sayısı var; sütun başlıklarıyla hizalı, bütün satırlar aynı yükseklikte", "Her satırda aynı 4 düğme aynı yerde: ▶ Makineye al (makinedeyse ✅ Bitti → Makyaja), ⬇ İndir, 🦷 3D, ⋯", "Kırmızı / sarı teslim etiketleri, iş no, materyal, tasarımcı ve \"Tasarım dosyası yok\" uyarısı satırdan kalktı; satıra tıklayınca açılan ekranda görünür", "Ayrıntı ekranında notlar, dişler, makine bilgisi, tasarım dosyaları, ⚠️ Sorun bildir ve ↩ Sıraya geri al var", "Liste yine teslim tarihine göre sıralı (en acil üstte)"]},
