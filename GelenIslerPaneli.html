@@ -2321,6 +2321,12 @@ function _gxJobFiles(j, canUpload) {
   </div>`;
 }
 // Satırdaki tek kısa uyarı (en önemlisi); tamamı durum etiketinin üzerine gelince ve iş penceresinde görünür
+// "Kabul bekleniyor": yalnız DIŞ teknisyen işi kabul etmek zorunda (İç teknisyen ve hekimin hazır tasarımı için gösterilmez) — Yönetim ve Teknisyen paneliyle aynı kural
+function _awaitsAccept(j) {
+  if (!j || !j.techId || j.acceptedByTech || j.techDeclinedAt || j.designStatus === 'submitted' || j.designSource === 'doctor') return false;
+  const t = techniciansById[j.techId];
+  return !t || t.type === 'dis';
+}
 function _gxFlag(j) {
   if (!j || j._pending) return null;
   const m = j.mill || {}, f = j.finish || {};
@@ -2329,7 +2335,7 @@ function _gxFlag(j) {
   if (j.status === 'Üretimde' && m.issues && m.lastIssue) return ['bad', '⚠️ Kazımada sorun', 'Kazımada sorun: ' + (m.lastIssue.reason || '')];
   if (_dsAwaiting(j)) return ['info', '🎨 Tasarım geldi', 'Tasarım geldi — kontrol bekliyor'];
   if ((j.status === 'Tasarımda' || j.status === 'Bekliyor') && j.designStatus === 'revision') return ['', '🔁 Revizyonda', 'Tasarım revizyonda' + (j.designRevisionNote ? ': ' + j.designRevisionNote : '')];
-  if ((j.status === 'Tasarımda' || j.status === 'Bekliyor') && j.techId && !j.acceptedByTech && j.designStatus !== 'submitted') return ['', '⏳ Kabul bekleniyor', 'Teknisyenin işi kabul etmesi bekleniyor'];
+  if ((j.status === 'Tasarımda' || j.status === 'Bekliyor') && _awaitsAccept(j)) return ['', '⏳ Kabul bekleniyor', 'Teknisyenin işi kabul etmesi bekleniyor'];
   if (canSendToMill(j)) return ['go', '⚙️ Kazımaya hazır', 'Tasarım hazır — kazımaya gönderilebilir'];
   if (j.status === 'Üretimde' && m.state === 'machine') return ['go', '⚙️ Makinede', 'Makinede' + (m.machine ? ' · ' + m.machine : '')];
   if (j.status === 'Üretimde' && m.state === 'sinter') return ['go', '🔥 Sinterde', 'Sinter fırınında'];
@@ -2420,7 +2426,7 @@ function _designSubStateHtml(j) {
   if (j.status === 'Tasarımda' || j.status === 'Bekliyor') {
     if (j.designStatus === 'submitted') h += tag('🎨 Tasarım geldi — kontrol bekliyor', '#fdf4ff', '#a21caf', '#f0abfc', j.designSubmittedAt ? 'Gönderildi: ' + fmtLocalDay(j.designSubmittedAt) : '');
     else if (j.designStatus === 'revision') h += tag('🔁 Revizyonda', '#fffbeb', '#b45309', '#fde68a', j.designRevisionNote || '');
-    if (j.techId && !j.acceptedByTech && !j.techDeclinedAt && j.designStatus !== 'submitted') h += tag('⏳ Kabul bekleniyor', '#f1f5f9', '#475569', '#cbd5e1', '');
+    if (_awaitsAccept(j)) h += tag('⏳ Kabul bekleniyor', '#f1f5f9', '#475569', '#cbd5e1', '');
   }
   return h ? `<div>${h}</div>` : '';
 }
@@ -4747,6 +4753,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.24.1", "d": "17.12.2026", "t": "Kabul bekleniyor etiketi düzeldi", "items": ["⏳ Kabul bekleniyor artık yalnız işi kabul etmesi gereken DIŞ teknisyenlerde görünür; iç teknisyen ve hekimin hazır tasarımı için çıkmıyor (Yönetim ve Teknisyen paneliyle aynı kural)", "İç teknisyendeki işler artık doğru durumu gösteriyor"]},
   {"v": "2.24.0", "d": "17.12.2026", "t": "Yeni sade iş listeleri", "items": ["İş listeleri baştan düzenlendi: her iş tek, alçak bir satırda; hasta, hekim, iş, teknisyen, durum, teslim ve dosyalar bir bakışta okunur", "Gecikme ve bugün teslim kırmızı/turuncu küçük bir nokta ile gösterilir; satırın tamamı boyanmaz", "Durum tek bir renkli etiket ve yanında en önemli tek not (Tasarım geldi, Makinede, Reddedildi vb.); ayrıntısı üzerine gelince görünür", "Dosyalar sütununda 📦 tarama, 🎨 tasarım ve 🦷 3D küçük düğmeleri; tarama ve tasarım yükleme (Ctrl+V dahil) bu düğmelerden ayrı ayrı yapılır", "Satırda en fazla üç düğme: o anki ana işlem (Kazımaya Gönder ya da Tasarımı Onayla), 💬 mesaj ve ⋯; düğmeler aynı boyda", "Satıra ya da ⋯ düğmesine tıklayınca iş ayrıntısı penceresi açılır: durum değiştirme, tarama/tasarım ekleme, revizyon isteme, teknisyen atama, form ve QR kartı yazdırma, silme hepsi burada; sipariş formu bu pencerede katlanmış durur", "Filtreler tek satıra sığar; aşamalar tek bir açılır listede (sayılarıyla)", "Gelen İşler ayrıntı penceresine Teknisyen Ata ve İptal Talebi düğmeleri taşındı", "Hiçbir özellik kaldırılmadı, yalnızca yerleri değişti; telefonda kart görünümü korunuyor"]},
   {"v": "2.23.0", "d": "16.12.2026", "t": "Derli toplu iş listeleri", "items": ["Gelen İşler, İşleme Alınanlar ve Tamamlanan İşler listeleri bilgisayarda Yönetim'deki Devam Eden İşler tablosuyla aynı düzende: başlıklı sütunlar, yalnız yatay çizgiler, çift satırlar hafif gölgeli", "Düğmeler her satırda aynı yerde ve aynı boyda: önde ana işlem (Aktar, Kazımaya Gönder / Tasarımı Onayla, Teslim Edildi), yanında kare simgeler (Mesaj, Form, Kart, Teknisyen Ata, İptal, Sil); ne yaptıkları üzerine gelince yazar", "O an kullanılamayan düğmeler gizlenmiyor, gri ve pasif görünüyor; böylece satırlar kaymıyor", "Dosyalar sütunu: 3D, tarama ve tasarım düğmeleri sabit yuvalarda; dosya yoksa düğme gri", "Uzun hekim, hasta ve teknisyen adlarının tamamı üzerine gelince görünüyor; tablo dar ekranlarda da sığacak şekilde küçülüyor", "Hiçbir özellik kaldırılmadı; telefonda kart görünümü aynen duruyor"]},
   {"v": "2.22.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Gezgin'de kopyalanan dosyalar Ctrl+V ile yüklenebiliyor: farenin üzerinde durduğu ya da en son tıklanan tarama/tasarım hücresine gider, birbirine karışmaz", "Hekim talebi ayrıntısında ve sipariş formunda tarama alanına yapıştırma çalışıyor; klasör yapıştırılamaz"]},
