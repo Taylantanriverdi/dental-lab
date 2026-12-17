@@ -5578,6 +5578,7 @@ function _designApprovalFields(j) {
 function approveDesign(id) {
   const j = DB.jobs[id];
   if (!j) { toast('İş bulunamadı!', 'error'); return; }
+  const _df = j.designFiles; if (!(Array.isArray(_df) ? _df.filter(Boolean).length : (_df && typeof _df === 'object' ? Object.keys(_df).length : 0))) { toast('Bu işe henüz tasarım dosyası yüklenmemiş — kazımaya gönderilemez', 'error'); return; }
   const upd = _designApprovalFields(j);
   jobFieldUpdate(id, upd);
   _rerenderAfterWorkflow();
@@ -15649,6 +15650,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.29.1", "d": "17.12.2026", "t": "Tasarımsız iş kazımaya gönderilemez", "items": ["Tasarım dosyası olmayan işte \"Onayla → Kazımaya\" artık çalışmaz; önce tasarım yüklenmesi istenir"]},
   {"v": "2.29.0", "d": "17.12.2026", "t": "Fiyat ve ciro gizleme düğmesi", "items": ["Ayarlar'a yeni kart: 💰 Fiyat ve Ciro Bilgileri — tek düğmeyle aç / kapa", "Kapalıyken Genel Bakış'taki Alacak Bakiyesi ve Gider kutuları, Devam Eden ve Tamamlanan İşler'deki tutarlar ile 'Toplam' özeti ••••• olarak gizlenir", "Düğmeye basınca ekran anında güncellenir; ayar bu cihazda hatırlanır, hekim ve teknisyen panellerini etkilemez"]},
   {"v": "2.28.0", "d": "16.12.2026", "t": "Dosya yüklemesi pencere kapansa da sürüyor", "items": ["İş Düzenle penceresinde tarama ya da tasarım yüklerken pencereyi kapatabilirsiniz; yükleme sürer ve bitince dosya kendiliğinden işe kaydedilir", "Ekranın alt ortasında yükleme göstergesi var: hangi hastanın hangi dosyası, yüzde kaçı yüklendi; hata olursa Tekrar dene, istenirse ✕ ile durdurma", "Yükleme sürerken Güncelle'ye basılabilir; süren dosyalar bitince işe eklenir. Tamamlanmış işlere eklenen dosya düzeltme tarihçesine yazılır", "Yükleme sürerken sekme kapatılmak ya da yenilenmek istenirse tarayıcı uyarı verir", "Sekme yine de kapanırsa dosya bu bilgisayarda saklanır; Yönetim yeniden açıldığında yükleme kendiliğinden baştan başlar (7 gün içinde, 400 MB'a kadar)", "Pencere yeniden açıldığında süren yüklemeler listede görünür; onay bekleyen iş bu arada onaylandıysa dosya onaylanan işe eklenir"]},
   {"v": "2.27.1", "d": "16.12.2026", "t": "İş listelerinde dikey çizgiler kaldırıldı", "items": ["Devam Eden İşler ve Tamamlanan İşler tablolarında sütunlar arasındaki dikey çizgiler kaldırıldı; satırları ayıran yatay çizgiler ve dış çerçeve duruyor"]},

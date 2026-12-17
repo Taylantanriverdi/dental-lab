@@ -2441,7 +2441,8 @@ function _dsAwaiting(j) { return !!j && j.designStatus === 'submitted' && (!j.st
 function canSendToMill(j) {
   if (!j || j._pending || j.deleted) return false;
   if (j.status && j.status !== 'Bekliyor' && j.status !== 'Tasarımda') return false;
-  return _designFileCount(j) > 0 || j.designStatus === 'submitted' || j.designStatus === 'approved' || j.designSource === 'doctor';
+  // Tasarım dosyası yüklenmemişse hiçbir iş kazımaya hazır sayılmaz
+  return _designFileCount(j) > 0 && j.designStatus !== 'revision';
 }
 function sendToMillBtnHtml(j, extraCls) {
   if (!canSendToMill(j)) return '';
@@ -2473,6 +2474,7 @@ async function sendToMill(jobId) {
 async function approveDesign(jobId) {
   const j = allJobsList.find(x => x.id === jobId);
   if (!j) { toast('İş bulunamadı', 'error'); return; }
+  if (!_designFileCount(j)) { toast('Bu işe henüz tasarım dosyası yüklenmemiş — önce tasarım yüklenmeli', 'error'); return; }
   if (!confirm(`"${j.patient||'Bu iş'}" tasarımı onaylanıp iş üretime alınsın mı?`)) return;
   const now = new Date().toISOString();
   const upd = { designStatus: 'approved', designApprovedAt: now, designApprovedBy: 'Personel' };
@@ -4753,6 +4755,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.24.2", "d": "17.12.2026", "t": "Tasarımsız iş kazımaya hazır görünmüyor", "items": ["Tasarım dosyası yüklenmemiş hiçbir iş artık \"Kazımaya hazır\" sayılmaz; ⚙️ Kazımaya Gönder düğmesi ve filtresi yalnız tasarımı yüklenmiş işlerde çıkar", "Revizyondaki iş de kazımaya hazır görünmez", "Tasarım dosyası olmayan işte onaylama da engellendi"]},
   {"v": "2.24.1", "d": "17.12.2026", "t": "Kabul bekleniyor etiketi düzeldi", "items": ["⏳ Kabul bekleniyor artık yalnız işi kabul etmesi gereken DIŞ teknisyenlerde görünür; iç teknisyen ve hekimin hazır tasarımı için çıkmıyor (Yönetim ve Teknisyen paneliyle aynı kural)", "İç teknisyendeki işler artık doğru durumu gösteriyor"]},
   {"v": "2.24.0", "d": "17.12.2026", "t": "Yeni sade iş listeleri", "items": ["İş listeleri baştan düzenlendi: her iş tek, alçak bir satırda; hasta, hekim, iş, teknisyen, durum, teslim ve dosyalar bir bakışta okunur", "Gecikme ve bugün teslim kırmızı/turuncu küçük bir nokta ile gösterilir; satırın tamamı boyanmaz", "Durum tek bir renkli etiket ve yanında en önemli tek not (Tasarım geldi, Makinede, Reddedildi vb.); ayrıntısı üzerine gelince görünür", "Dosyalar sütununda 📦 tarama, 🎨 tasarım ve 🦷 3D küçük düğmeleri; tarama ve tasarım yükleme (Ctrl+V dahil) bu düğmelerden ayrı ayrı yapılır", "Satırda en fazla üç düğme: o anki ana işlem (Kazımaya Gönder ya da Tasarımı Onayla), 💬 mesaj ve ⋯; düğmeler aynı boyda", "Satıra ya da ⋯ düğmesine tıklayınca iş ayrıntısı penceresi açılır: durum değiştirme, tarama/tasarım ekleme, revizyon isteme, teknisyen atama, form ve QR kartı yazdırma, silme hepsi burada; sipariş formu bu pencerede katlanmış durur", "Filtreler tek satıra sığar; aşamalar tek bir açılır listede (sayılarıyla)", "Gelen İşler ayrıntı penceresine Teknisyen Ata ve İptal Talebi düğmeleri taşındı", "Hiçbir özellik kaldırılmadı, yalnızca yerleri değişti; telefonda kart görünümü korunuyor"]},
   {"v": "2.23.0", "d": "16.12.2026", "t": "Derli toplu iş listeleri", "items": ["Gelen İşler, İşleme Alınanlar ve Tamamlanan İşler listeleri bilgisayarda Yönetim'deki Devam Eden İşler tablosuyla aynı düzende: başlıklı sütunlar, yalnız yatay çizgiler, çift satırlar hafif gölgeli", "Düğmeler her satırda aynı yerde ve aynı boyda: önde ana işlem (Aktar, Kazımaya Gönder / Tasarımı Onayla, Teslim Edildi), yanında kare simgeler (Mesaj, Form, Kart, Teknisyen Ata, İptal, Sil); ne yaptıkları üzerine gelince yazar", "O an kullanılamayan düğmeler gizlenmiyor, gri ve pasif görünüyor; böylece satırlar kaymıyor", "Dosyalar sütunu: 3D, tarama ve tasarım düğmeleri sabit yuvalarda; dosya yoksa düğme gri", "Uzun hekim, hasta ve teknisyen adlarının tamamı üzerine gelince görünüyor; tablo dar ekranlarda da sığacak şekilde küçülüyor", "Hiçbir özellik kaldırılmadı; telefonda kart görünümü aynen duruyor"]},
