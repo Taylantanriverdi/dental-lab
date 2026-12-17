@@ -187,6 +187,7 @@ select.inp{cursor:pointer}
 .dl2-acts .btn{width:100%;height:32px;min-height:32px;justify-content:center;padding:0 6px;margin:0}
 .badge.badge-fw{display:inline-block;min-width:112px;text-align:center}
 /* v2.21 — Genel Bakış: tek bakışta tüm işler */
+.mny-off{letter-spacing:2px;color:var(--text-soft);font-weight:700}
 .dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
 .dash-stats .stat-box{padding:14px 16px;display:flex;flex-direction:column;min-height:104px}
 .dash-stats .stat-value{font-size:26px;line-height:1.15;margin-top:6px}
@@ -2240,6 +2241,21 @@ body{background:var(--bg)}
             </div>
             <div id="ai-mail-key-status" style="font-size:11px;color:var(--text-soft);margin-top:6px"></div>
           </div>
+        </div>
+
+        <div class="card" style="border-color:#0E6B6B" id="money-card">
+          <div class="card-title">💰 Fiyat ve Ciro Bilgileri</div>
+          <p style="font-size:12px;color:var(--text-soft);margin-bottom:14px">
+            <b>Kapalıyken:</b> Genel Bakış'taki alacak ve gider kutuları ile Devam Eden / Tamamlanan İşler'deki tutarlar ve toplamlar <b>gizlenir</b> (yerine ••••• görünür). Ekranı başkasına gösterirken işe yarar.<br>
+            <b>Açıkken:</b> Her şey normal görünür. Bu ayar yalnız bu cihazda geçerlidir; hekim ve teknisyen panellerini etkilemez.
+          </p>
+          <label style="display:flex;align-items:center;gap:12px;cursor:pointer;background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:12px;padding:12px 16px">
+            <input type="checkbox" id="money-show-toggle" onchange="toggleMoneyVisible(this.checked)" style="width:20px;height:20px;flex-shrink:0">
+            <span style="font-size:13px;font-weight:700">
+              <span id="money-show-label">Fiyat ve ciro: Açık</span>
+              <div style="font-size:11px;color:var(--text-soft);font-weight:400;margin-top:2px">Genel Bakış, Devam Eden İşler, Tamamlanan İşler</div>
+            </span>
+          </label>
         </div>
 
         <div class="card" style="border-color:#C8963E">
@@ -5176,7 +5192,7 @@ function renderDash() {
   // satırı olarak açık döneme taşındı — hepsini toplamak borcu iki kez sayıyordu.
   jobArr().forEach(j => { if(!j.deleted && j.status==='Tamamlandı' && !j.closureId) debtSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j); });
   payArr().forEach(p => { if(!p.closureId) debtSums[p.currency||'TRY'] -= (Number(p.amount)||0); });
-  document.getElementById('stat-debt').innerHTML = formatMultiHtml(debtSums);
+  document.getElementById('stat-debt').innerHTML = mny(formatMultiHtml(debtSums));
 
   // Gider özetleri
   const expMonthSums = {TRY:0, USD:0, EUR:0};
@@ -5191,8 +5207,8 @@ function renderDash() {
   const expMonthEl = document.getElementById('stat-exp-month');
   const expTotalEl = document.getElementById('stat-exp-total');
   const expMonthLabel = document.getElementById('stat-exp-month-label');
-  if (expMonthEl) expMonthEl.innerHTML = formatMultiHtml(expMonthSums);
-  if (expTotalEl) expTotalEl.innerHTML = formatMultiHtml(expTotalSums);
+  if (expMonthEl) expMonthEl.innerHTML = mny(formatMultiHtml(expMonthSums));
+  if (expTotalEl) expTotalEl.innerHTML = mny(formatMultiHtml(expTotalSums));
   if (expMonthLabel) {
     const monthNames = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
     const d = new Date();
@@ -5368,7 +5384,7 @@ function renderJobs(resetFilter) {
       <td>${escHtml(j.patient||'-')}</td>
       <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${implant}${docDesign}</td>
       <td style="white-space:nowrap">${techCell}</td>
-      <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
+      <td class="mono">${mny(fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency))}</td>
       <td style="white-space:nowrap;${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
       <td>${jobFileActs(j)}</td>
       <td>${jobStatusCell(j)}</td>
@@ -5400,7 +5416,7 @@ function renderDoneJobs() {
   let dSums = {TRY:0, USD:0, EUR:0};
   list.forEach(j => dSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j));
   
-  let h = `<div style="margin-bottom:12px"><span class="chip">Toplam: ${formatMultiInline(dSums)} · ${list.length} kayıt</span></div>`;
+  let h = `<div style="margin-bottom:12px"><span class="chip">Toplam: ${mny(formatMultiInline(dSums))} · ${list.length} kayıt</span></div>`;
   h += `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Hekime Teslim</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
@@ -5413,7 +5429,7 @@ function renderDoneJobs() {
       <td><strong>${escHtml(j.drName||'—')}</strong>${correctedBadge}</td>
       <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${implant}</td>
       <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
-      <td class="mono">${fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency)}</td>
+      <td class="mono">${mny(fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency))}</td>
       <td style="white-space:nowrap">${fmtDate(j.dateout)}</td>
       <td>${jobFileActs(j)}</td>
       <td>${deliveryButtonHtml(j)}</td>
@@ -9440,7 +9456,26 @@ function dispatchSetStatus(jobId, status) {
 // ═══════════════════════════════════════════════════════
 let _refreshTimer = null;
 
+// 💰 Fiyat / ciro gizleme (yalnız bu cihaz — localStorage; kural değişikliği gerekmez)
+function moneyVisible() { try { return localStorage.getItem('primer_money_hidden') !== '1'; } catch(e) { return true; } }
+function mny(html) { return moneyVisible() ? html : '<span class="mny-off" title="Gizli — Ayarlar\'dan açabilirsiniz">•••••</span>'; }
+function updateMoneyUI() {
+  const t = document.getElementById('money-show-toggle'), l = document.getElementById('money-show-label');
+  const on = moneyVisible();
+  if (t) t.checked = on;
+  if (l) l.textContent = 'Fiyat ve ciro: ' + (on ? 'Açık' : 'Gizli');
+}
+function toggleMoneyVisible(checked) {
+  try { if (checked) localStorage.removeItem('primer_money_hidden'); else localStorage.setItem('primer_money_hidden', '1'); } catch(e) {}
+  updateMoneyUI();
+  try { renderDash(); } catch(e) {}
+  try { renderJobs(); } catch(e) {}
+  try { renderDoneJobs(); } catch(e) {}
+  toast(checked ? '💰 Fiyat ve ciro bilgileri görünür' : '🙈 Fiyat ve ciro bilgileri gizlendi', 'info');
+}
+
 function renderSettingsPage() {
+  updateMoneyUI();
   renderMailFilterList();
   const stored = parseInt(localStorage.getItem('primer_dental_refresh_min') || '0');
   const sel = document.getElementById('mail-refresh-interval');
@@ -15614,6 +15649,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.29.0", "d": "17.12.2026", "t": "Fiyat ve ciro gizleme düğmesi", "items": ["Ayarlar'a yeni kart: 💰 Fiyat ve Ciro Bilgileri — tek düğmeyle aç / kapa", "Kapalıyken Genel Bakış'taki Alacak Bakiyesi ve Gider kutuları, Devam Eden ve Tamamlanan İşler'deki tutarlar ile 'Toplam' özeti ••••• olarak gizlenir", "Düğmeye basınca ekran anında güncellenir; ayar bu cihazda hatırlanır, hekim ve teknisyen panellerini etkilemez"]},
   {"v": "2.28.0", "d": "16.12.2026", "t": "Dosya yüklemesi pencere kapansa da sürüyor", "items": ["İş Düzenle penceresinde tarama ya da tasarım yüklerken pencereyi kapatabilirsiniz; yükleme sürer ve bitince dosya kendiliğinden işe kaydedilir", "Ekranın alt ortasında yükleme göstergesi var: hangi hastanın hangi dosyası, yüzde kaçı yüklendi; hata olursa Tekrar dene, istenirse ✕ ile durdurma", "Yükleme sürerken Güncelle'ye basılabilir; süren dosyalar bitince işe eklenir. Tamamlanmış işlere eklenen dosya düzeltme tarihçesine yazılır", "Yükleme sürerken sekme kapatılmak ya da yenilenmek istenirse tarayıcı uyarı verir", "Sekme yine de kapanırsa dosya bu bilgisayarda saklanır; Yönetim yeniden açıldığında yükleme kendiliğinden baştan başlar (7 gün içinde, 400 MB'a kadar)", "Pencere yeniden açıldığında süren yüklemeler listede görünür; onay bekleyen iş bu arada onaylandıysa dosya onaylanan işe eklenir"]},
   {"v": "2.27.1", "d": "16.12.2026", "t": "İş listelerinde dikey çizgiler kaldırıldı", "items": ["Devam Eden İşler ve Tamamlanan İşler tablolarında sütunlar arasındaki dikey çizgiler kaldırıldı; satırları ayıran yatay çizgiler ve dış çerçeve duruyor"]},
   {"v": "2.27.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Gezgin'de kopyalanan dosyalar (ya da ekran görüntüsü) yükleme alanlarına Ctrl+V ile yapıştırılabiliyor: İş Düzenle'deki tarama ve tasarım kutuları, Sipariş Formu taramaları", "Dosya, farenin üzerinde durduğu ya da en son tıklanan kutuya gider; tarama kutusuna yapıştırılan tarama, tasarım kutusuna yapıştırılan tasarım olarak kaydedilir", "İki kutu açıkken hiçbirine tıklanmadıysa dosya yüklenmez, hangi kutu olduğu sorulur; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
