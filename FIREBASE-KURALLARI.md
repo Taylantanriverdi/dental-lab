@@ -94,7 +94,7 @@ Bir kez kurulur, yaklaşık 15 dakika.
 git clone https://github.com/taylantanriverdi/dental-lab.git
 cd dental-lab/functions && npm install && cd ..
 npx firebase-tools login --no-localhost
-npx firebase-tools deploy --only functions --project primer-dental
+npx firebase-tools deploy --only functions:default --project primer-dental
 ```
 
 `login` adımı bir bağlantı verir: açın, aynı Google hesabıyla izin verin, çıkan kodu pencereye yapıştırın. `deploy` bazı Google servislerini (ör. **Cloud Scheduler**, zamanlanmış görevler için) açmak için onay isteyebilir: **Y** deyin. 3–5 dakika sürer; sonunda 6 fonksiyon listelenir: `hekimIsAsamasi`, `hekimTalepAlindi`, `bekleyenIsAtama`, `sabahOzeti`, `geceYedegi`, `baglantiIndir`.
@@ -102,7 +102,7 @@ npx firebase-tools deploy --only functions --project primer-dental
 **Daha önce kurduysanız** (güncelleme): Cloud Shell'de tek satır:
 
 ```
-cd dental-lab && git pull && cd functions && npm install && cd .. && npx firebase-tools deploy --only functions --project primer-dental
+cd dental-lab && git pull && cd functions && npm install && cd .. && npx firebase-tools deploy --only functions:default --project primer-dental
 ```
 
 **6.4 — Cihazlarda "🔔 Bildirimleri aç".** Bildirim yalnız bunu açan cihazlara gider:
@@ -134,6 +134,10 @@ Kazıma personeli, tasarımı onaylanıp **Üretimde**'ye geçen tüm işleri te
 **💄 Makyaj kuyruğu** aynı şekilde çalışır: Teknisyenler'de kişiye **💄 Makyajcı** rolünü verip **Kaydet**'e basın (bu rol önceden işaretliyse de bir kez Kaydet'e basın). Makyajcı, Teknisyen Paneli'nde **💄 Makyaj** sekmesinde kazıması biten tüm işleri görür: **Makyaja başla → Bitti** dediğinde iş **Son kontrol**e (yönetici onayı) gider. Çatlak / uyum sorunu varsa **↩ Kazımaya geri** ile iş sebebiyle birlikte kazıma sırasına döner. Doğrudan link: `TeknisyenPaneli.html?mod=makyaj`.
 
 Kazımacının yetkisi kuralla sınırlıdır: yalnız **Üretimde** olan işlerin kazıma bilgisini yazabilir ve işi yalnız **Makyajda**'ya geçirebilir; fiyat, hekim, teknisyen ataması gibi alanlara dokunamaz, cari / ödeme bilgilerini göremez.
+
+## Adım 8 (isteğe bağlı): Claude'a yalnız okuyan bağlantı
+
+Claude'a vaka durumu ve cari bakiye sorularını şifre girmeden, anında cevaplatmak için `mcp/` klasöründeki ayrı bağlantı kullanılır. Yalnız okur; paneller, kurallar ve yukarıdaki fonksiyonlar değişmez. Kurulum, kapatma ve maliyet: [mcp/README.md](mcp/README.md).
 
 ## Kurulumdan sonra kim neye erişebilir
 

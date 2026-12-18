@@ -1,5 +1,6 @@
 {
   "functions": [
-    { "source": "functions", "codebase": "default", "runtime": "nodejs20" }
+    { "source": "functions", "codebase": "default", "runtime": "nodejs20" },
+    { "source": "mcp", "codebase": "mcp", "runtime": "nodejs20", "ignore": ["node_modules", "test", ".git", "*.log"] }
   ]
 }
