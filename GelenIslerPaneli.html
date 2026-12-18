@@ -4543,8 +4543,12 @@ function submitOrderFormFromSubmission(id) {
   const drRecord = f.s.drId ? doctorsById[f.s.drId] : null;
   // Hekim hazır tasarım gönderdiyse tasarım teknisyenine gerek yok — otomatik
   // teknisyen yalnızca laboratuvar tasarımı yapılacak işlerde devreye girer.
-  const autoTech = f.s.designSource !== 'doctor' && drRecord && drRecord.autoTechId ? techniciansById[drRecord.autoTechId] : null;
-  const skipApproval = !!autoTech || gipDirectMode;
+  // 🏭 Kazıma hekimi: yalnız hazır tasarım gönderir, iş onay beklemeden doğrudan Kazıma sırasına düşer
+  // (dosya yoksa — örn. yeniden yapım talebi — normal akış)
+  const millDirect = !!(drRecord && drRecord.millOnly) && files.length > 0;
+  const designSrc = (f.s.designSource === 'doctor' || millDirect) ? 'doctor' : (f.s.designSource || 'lab');
+  const autoTech = designSrc !== 'doctor' && drRecord && drRecord.autoTechId ? techniciansById[drRecord.autoTechId] : null;
+  const skipApproval = !!autoTech || gipDirectMode || millDirect;
 
   const writes = [];
   const createdIds = [];
@@ -4582,15 +4586,15 @@ function submitOrderFormFromSubmission(id) {
         // gelen dosyalar hem "files" (orijinal gönderim kaydı) hem
         // "designFiles" (üretime hazır tasarım) olarak işlenir ve iş
         // doğrudan "Üretimde" durumuyla başlar — tasarım aşaması atlanır.
-        status: f.s.designSource === 'doctor' ? 'Üretimde' : (autoTech ? 'Tasarımda' : 'Bekliyor'),
+        status: designSrc === 'doctor' ? 'Üretimde' : (autoTech ? 'Tasarımda' : 'Bekliyor'),
         deleted: false,
         approvedFrom: null,
         approvedAt: new Date().toISOString(),
         note: combinedNote,
         files,
-        designFiles: f.s.designSource === 'doctor' ? files : [],
-        designFilesUpdatedAt: f.s.designSource === 'doctor' ? new Date().toISOString() : null,
-        designSource: f.s.designSource || 'lab',
+        designFiles: designSrc === 'doctor' ? files : [],
+        designFilesUpdatedAt: designSrc === 'doctor' ? new Date().toISOString() : null,
+        designSource: designSrc,
         implantBrand: f.s.implantBrand || '',
         sourceDoctorSubmissionId: id,
         orderGroupId: multiLine ? groupId : null,
@@ -4598,7 +4602,8 @@ function submitOrderFormFromSubmission(id) {
         orderGroupTotal: multiLine ? lines.length : null,
         orderForm: { teeth: f.teeth, material: f.material, jobType: finalType, doctorName: f.doctorName, color: f.color, notes: f.notes },
         autoAssigned: !!autoTech,
-        directMode: !autoTech && gipDirectMode
+        directMode: !autoTech && gipDirectMode,
+        ...(millDirect ? { millOnlyDoctor: true, mill: { state: 'queue', at: Date.now(), log: { [Date.now()]: { at: Date.now(), by: 'Gelen İşler', a: 'Kazıma hekiminden geldi — doğrudan kazıma sırasına alındı' } } } } : {})
       };
       writes.push(rtdb.ref(`${dbRoot}/jobs/${jobId}`).set(job));
     } else {
@@ -4617,9 +4622,9 @@ function submitOrderFormFromSubmission(id) {
         techName: null,
         note: combinedNote,
         files,
-        designFiles: f.s.designSource === 'doctor' ? files : [],
-        designFilesUpdatedAt: f.s.designSource === 'doctor' ? new Date().toISOString() : null,
-        designSource: f.s.designSource || 'lab',
+        designFiles: designSrc === 'doctor' ? files : [],
+        designFilesUpdatedAt: designSrc === 'doctor' ? new Date().toISOString() : null,
+        designSource: designSrc,
         implantBrand: f.s.implantBrand || '',
         sourceDoctorSubmissionId: id, // Hekim Portalı'ndaki gerçek zamanlı durum takibi için
         orderGroupId: multiLine ? groupId : null,
@@ -4697,7 +4702,9 @@ function submitOrderFormFromSubmission(id) {
       _lastSubmittedOrderGroupId = multiLine ? groupId : null;
       toast(autoTech
         ? `⚡ ${lines.length > 1 ? lines.length + ' kalem' : 'İş'} onay beklemeden doğrudan ${autoTech.name}'e atandı — Devam Eden İşler'de görünüyor`
-        : (skipApproval
+        : (millDirect
+          ? `🏭 Kazıma hekimi: ${lines.length > 1 ? lines.length + ' kalem' : 'İş'} doğrudan Kazıma sırasına gönderildi`
+          : skipApproval
             ? `🚀 ${lines.length > 1 ? lines.length + ' kalem' : 'İş'} Direkt Mod sayesinde onay beklemeden Devam Eden İşler'e düştü`
             : (multiLine
                 ? `📤 ${lines.length} kalem, ${lines.length} ayrı iş olarak onay bekleyen işlere gönderildi — şimdi yazdırabilirsiniz`
@@ -4755,6 +4762,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.26.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Kazıma hekiminden gelen iş onay beklemeden doğrudan Kazıma panelinin sırasına düşer; Devam Eden İşler'de Üretimde görünür", "Kazıma hekimi Yönetim Sistemi > Hekimler'den işaretlenir. Dosya göndermeyen taleplerde (örn. yeniden yapım) normal akış sürer"]},
   {"v": "2.25.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Pencerede Bir daha sorma bağlantısıyla kapatılabilir.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
   {"v": "2.24.2", "d": "17.12.2026", "t": "Tasarımsız iş kazımaya hazır görünmüyor", "items": ["Tasarım dosyası yüklenmemiş hiçbir iş artık \"Kazımaya hazır\" sayılmaz; ⚙️ Kazımaya Gönder düğmesi ve filtresi yalnız tasarımı yüklenmiş işlerde çıkar", "Revizyondaki iş de kazımaya hazır görünmez", "Tasarım dosyası olmayan işte onaylama da engellendi"]},
   {"v": "2.24.1", "d": "17.12.2026", "t": "Kabul bekleniyor etiketi düzeldi", "items": ["⏳ Kabul bekleniyor artık yalnız işi kabul etmesi gereken DIŞ teknisyenlerde görünür; iç teknisyen ve hekimin hazır tasarımı için çıkmıyor (Yönetim ve Teknisyen paneliyle aynı kural)", "İç teknisyendeki işler artık doğru durumu gösteriyor"]},

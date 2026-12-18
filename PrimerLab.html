@@ -1560,6 +1560,10 @@ body{background:var(--bg)}
               <select id="d-auto-tech" class="inp inp-w100"><option value="">— Yok, onay bekleyene düşsün —</option></select>
               <p style="font-size:11px;color:var(--text-soft);margin-top:5px;line-height:1.4">Seçilirse, bu hekimin işleri admin onayı beklemeden doğrudan bu teknisyene atanmış olarak "Devam Eden İşler"e düşer.</p>
             </div>
+            <div class="form-group">
+              <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:700"><input type="checkbox" id="d-mill-only" style="width:18px;height:18px;margin-top:2px;flex-shrink:0"><span>🏭 Kazıma Hekimi <span style="font-weight:400;color:var(--text-soft)">— yalnız kazıma hizmeti alır</span></span></label>
+              <p style="font-size:11px;color:var(--text-soft);margin-top:5px;line-height:1.4">İşaretlenirse bu hekim tasarımı hazır gönderir; gelen işler onay beklemeden doğrudan <b>Kazıma</b> sırasına düşer.</p>
+            </div>
             <button class="btn btn-primary" style="width:100%" onclick="saveDoctor()">➕ Hekim Ekle</button>
             <hr class="divider">
             <div class="card-title list-head" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">👨‍⚕️ Hekimler <button class="btn btn-outline btn-sm" style="font-size:11px" onclick="printPortalCards(drArr().map(d => d.id))" title="Portal kullanıcı adı olan tüm hekimler için QR'lı giriş kartı yazdır">🖨️ Portal kartları</button></div>
@@ -2655,6 +2659,10 @@ body{background:var(--bg)}
             <label>⚡ Otomatik Teknisyen <span style="font-weight:400;color:var(--text-soft)">(isteğe bağlı)</span></label>
             <select id="dr-auto-tech-input" class="inp inp-w100"><option value="">— Yok, onay bekleyene düşsün —</option></select>
             <p style="font-size:11px;color:var(--text-soft);margin-top:5px;line-height:1.4">Seçilirse, bu hekimin işleri admin onayı beklemeden doğrudan bu teknisyene atanmış olarak "Devam Eden İşler"e düşer.</p>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:700"><input type="checkbox" id="dr-mill-only-input" style="width:18px;height:18px;margin-top:2px;flex-shrink:0"><span>🏭 Kazıma Hekimi <span style="font-weight:400;color:var(--text-soft)">— yalnız kazıma hizmeti alır</span></span></label>
+            <p style="font-size:11px;color:var(--text-soft);margin-top:5px;line-height:1.4">İşaretlenirse bu hekim tasarımı hazır gönderir (Hekim Portalı'nda tasarım seçeneği otomatik "kendi tasarımım" olur); gelen işler onay beklemeden doğrudan <b>Kazıma</b> sırasına düşer.</p>
           </div>
           <p style="font-size:11px;color:var(--text-soft);margin-top:6px;line-height:1.5">💡 Mail adresi değiştirilirse, bu hekimin mail filtresi de otomatik güncellenir. Mevcut iş kayıtlarındaki hekim adı da otomatik güncellenecektir. Kullanıcı adı/şifre, hekimin Hekim Portalı'na giriş yapmasını sağlar.</p>
         </div>
@@ -6651,13 +6659,14 @@ function saveDoctor() {
   const u = document.getElementById('d-username').value.trim().toLowerCase();
   const pw = document.getElementById('d-password').value.trim();
   const autoTechId = parseInt(document.getElementById('d-auto-tech').value) || null;
+  const millOnly = !!(document.getElementById('d-mill-only') || {}).checked;
   if (!n) { toast('Hekim adı boş olamaz!','error'); return; }
   if (drArr().find(d => d.name.toLowerCase()===n.toLowerCase())) { toast('Bu isimde hekim zaten kayıtlı!','error'); return; }
   if (e && drArr().find(d => d.email===e)) { toast('Bu mail başka hekime kayıtlı!','error'); return; }
   if (u && drArr().find(d => (d.username||'').toLowerCase()===u)) { toast('Bu kullanıcı adı başka hekime kayıtlı!','error'); return; }
   if (u && !pw) { toast('Kullanıcı adı girdiyseniz şifre de girmelisiniz!','error'); return; }
   const id = Date.now();
-  const dr = { id, name:n, phone:p, email:e||'', prices:{}, username:u||'', password:pw||'', autoTechId };
+  const dr = { id, name:n, phone:p, email:e||'', prices:{}, username:u||'', password:pw||'', autoTechId, ...(millOnly ? { millOnly: true } : {}) };
   DB.doctors[id] = dr;
   if (e && !DB.mailFilters.includes(e)) DB.mailFilters.push(e);
   saveDB();
@@ -6695,7 +6704,7 @@ function renderDrNav() {
         <div style="font-weight:600;font-size:13px">${escHtml(d.name)}</div>
         ${d.phone?`<div style="font-size:11px;color:var(--text-soft)">${escHtml(d.phone)}</div>`:''}
         ${d.email?`<div style="font-size:10px;color:var(--primary)">✉️ ${escHtml(d.email)}</div>`:''}
-        ${d.autoTechId ? `<div style="font-size:10px;color:#a21caf;margin-top:2px">⚡ Otomatik: ${escHtml(techArr().find(t=>t.id===d.autoTechId)?.name||'—')}</div>` : ''}
+        ${d.millOnly ? `<div style="font-size:10px;color:#0E6B6B;font-weight:700;margin-top:2px">🏭 Kazıma hekimi</div>` : ''}${d.autoTechId ? `<div style="font-size:10px;color:#a21caf;margin-top:2px">⚡ Otomatik: ${escHtml(techArr().find(t=>t.id===d.autoTechId)?.name||'—')}</div>` : ''}
       </div>
       <span style="font-size:11px;color:var(--text-soft)">${(d.prices||[]).length} fiyat</span>
     </div>`).join('');
@@ -7021,6 +7030,7 @@ function openDrEmailModal() {
   autoTechSel.innerHTML = '<option value="">— Yok, onay bekleyene düşsün —</option>' +
     techArr().map(t => `<option value="${t.id}">${escHtml(t.name)}${t.spec?' ('+escHtml(t.spec)+')':''}</option>`).join('');
   autoTechSel.value = dr.autoTechId || '';
+  { const mo = document.getElementById('dr-mill-only-input'); if (mo) mo.checked = !!dr.millOnly; }
   openModal('dr-email-modal');
 }
 function closeDrEmailModal() { closeModal('dr-email-modal'); }
@@ -7043,6 +7053,7 @@ function _saveDrEmailInner() {
   const newUsername = document.getElementById('dr-username-input').value.trim().toLowerCase();
   const newPassword = document.getElementById('dr-password-input').value.trim();
   const newAutoTechId = parseInt(document.getElementById('dr-auto-tech-input').value) || null;
+  const newMillOnly = !!(document.getElementById('dr-mill-only-input') || {}).checked;
 
   // Validasyonlar
   // ÖNEMLİ: Çakışma kontrolleri SADECE ilgili alan gerçekten DEĞİŞTİRİLDİYSE
@@ -7094,6 +7105,7 @@ function _saveDrEmailInner() {
   dr.username = newUsername || '';
   dr.password = newPassword || '';
   dr.autoTechId = newAutoTechId;
+  if (newMillOnly) dr.millOnly = true; else delete dr.millOnly;
 
   const changes = [];
   if (nameChanged)  changes.push('ad');
@@ -11024,7 +11036,9 @@ function submitOrderForm() {
     .concat(_ofFiles.filter(x => x.url && !x.error).map(x => ({ name: x.name, size: x.size, url: x.url })));
   // Hekim Portalı'ndan gelen "Hazır Tasarım" bilgisi ve implant markası
   // önceden bu aşamada kayboluyordu (onayda "doğrudan Üretimde" mantığı hiç çalışmıyordu).
-  const sourceDesign = sourceSub && sourceSub.designSource === 'doctor' ? 'doctor' : 'lab';
+  // 🏭 Kazıma hekimi: dosya varsa tasarım hazır sayılır ve iş doğrudan Kazıma'ya gider
+  const _millDirect = !!(f.dr && f.dr.millOnly) && sourceSubFiles.length > 0;
+  const sourceDesign = (_millDirect || (sourceSub && sourceSub.designSource === 'doctor')) ? 'doctor' : 'lab';
   const sourceImplant = sourceSub && sourceSub.implantBrand ? sourceSub.implantBrand : '';
 
   const groupId = Date.now() + 1;
@@ -11094,6 +11108,8 @@ function submitOrderForm() {
         techName: 'Sipariş Formu',
         note:     combinedNote,
         files:    sourceSubFiles,
+        designFiles: sourceDesign === 'doctor' ? sourceSubFiles : [],
+        designFilesUpdatedAt: sourceDesign === 'doctor' ? new Date().toISOString() : null,
         sourceDoctorSubmissionId: _importedDoctorSubId || null, // Hekim Portalı'ndaki gerçek zamanlı durum takibi için
         remakeOf: (sourceSub && sourceSub.remakeOf) || null,
         remakeReason: (sourceSub && sourceSub.remakeReason) || null,
@@ -11145,6 +11161,7 @@ function submitOrderForm() {
 
   saveDB();
   updateBadges();
+  if (_millDirect) { try { createdIds.forEach(i => approvePendingJob(i, true)); toast('🏭 Kazıma hekimi: iş doğrudan Kazıma sırasına gönderildi', 'success'); } catch (e) { console.error(e); } }
   _lastSubmittedOrderFormId = createdIds[0];
   _lastSubmittedOrderGroupId = multiLine ? groupId : null;
 
@@ -12409,10 +12426,10 @@ function savePendingEdit() {
   toast(_bgN ? `✏️ Kaydedildi — ${_bgN} dosya yükleniyor, bitince işe eklenecek` : '✏️ Onay bekleyen iş güncellendi', _bgN ? 'info' : 'success');
 }
 
-function approvePendingJob(id) {
+function approvePendingJob(id, skipConfirm) {
   const p = pendingArr().find(x => x.id === id);
   if (!p) return;
-  if (!confirm(`"${p.patient}" için ${p.type || 'iş'} kaydını onaylayıp ana listeye eklemek istiyor musunuz?`)) return;
+  if (!skipConfirm && !confirm(`"${p.patient}" için ${p.type || 'iş'} kaydını onaylayıp ana listeye eklemek istiyor musunuz?`)) return;
 
   // Teknisyen ataması mantığı — OTOMATİK atama hâlâ YOK, ama ELLE yapılmış
   // atama (bu düzenleme penceresinden "Teknisyen" alanından seçilmiş olan)
@@ -15665,6 +15682,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.31.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Hekim kartına 🏭 Kazıma Hekimi seçeneği eklendi (Hekim Ekle ve hekim düzenleme penceresi); listede etiketle görünür", "Kazıma hekiminden gelen iş, tasarım dosyası varsa onay beklemeden doğrudan Kazıma sırasına gönderilir (Sipariş Formu ile girilen işlerde de)", "Hekimden gelen hazır tasarım dosyası artık Onay Bekleyen iş kaydında da tasarım olarak tutuluyor"]},
   {"v": "2.30.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Ayarlar'da 📁 İndirme Klasörü kartından açılıp kapatılır.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
   {"v": "2.29.1", "d": "17.12.2026", "t": "Tasarımsız iş kazımaya gönderilemez", "items": ["Tasarım dosyası olmayan işte \"Onayla → Kazımaya\" artık çalışmaz; önce tasarım yüklenmesi istenir"]},
   {"v": "2.29.0", "d": "17.12.2026", "t": "Fiyat ve ciro gizleme düğmesi", "items": ["Ayarlar'a yeni kart: 💰 Fiyat ve Ciro Bilgileri — tek düğmeyle aç / kapa", "Kapalıyken Genel Bakış'taki Alacak Bakiyesi ve Gider kutuları, Devam Eden ve Tamamlanan İşler'deki tutarlar ile 'Toplam' özeti ••••• olarak gizlenir", "Düğmeye basınca ekran anında güncellenir; ayar bu cihazda hatırlanır, hekim ve teknisyen panellerini etkilemez"]},

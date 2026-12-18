@@ -1261,6 +1261,7 @@ let selectedTeeth = new Set();
 // 🎨 Tasarım kaynağı — 'lab' (varsayılan, laboratuvar tasarlar) | 'doctor' (hekim kendi tasarımını gönderiyor)
 let designSource = 'lab';
 function setDesignSource(value) {
+  if (typeof currentDoctor !== 'undefined' && currentDoctor && currentDoctor.millOnly) value = 'doctor'; // 🏭 kazıma hekimi: tasarım her zaman kendinden
   designSource = value;
   if (typeof saveDraft === 'function') saveDraft();
   document.querySelectorAll('#hp-design-source .design-source-opt').forEach(el => {
@@ -1615,7 +1616,22 @@ async function loadSecureDoctor(user) {
 }
 
 // Hekim kaydı değiştiğinde (fiyat listesi, cari görünürlüğü) formu bozmadan güncelle
+// 🏭 Kazıma hekimi: tasarım kaynağı seçimi gizlenir, hep "kendi tasarımım" olur
+function applyMillOnlyUI() {
+  const on = !!(currentDoctor && currentDoctor.millOnly);
+  const grid = document.getElementById('hp-design-source');
+  if (grid) {
+    grid.style.display = on ? 'none' : '';
+    const note = grid.previousElementSibling;
+    if (note && note.classList.contains('section-note')) note.style.display = on ? 'none' : '';
+    let b = document.getElementById('hp-mill-only-note');
+    if (on && !b) { b = document.createElement('div'); b.id = 'hp-mill-only-note'; b.style.cssText = 'margin:6px 0 12px;padding:10px 14px;background:#E1EFEC;border:1px solid #99d5cb;border-radius:10px;font-size:12.5px;color:#0E6B6B;font-weight:600'; b.textContent = '🏭 Hesabınız kazıma hizmeti içindir: lütfen üretime hazır tasarım dosyanızı (STL vb.) yükleyin. İşiniz doğrudan kazımaya alınır.'; grid.parentNode.insertBefore(b, grid); }
+    if (!on && b) b.remove();
+  }
+  if (on) setDesignSource('doctor');
+}
 function applyDoctorUpdate(freshDr) {
+  if (!!freshDr.millOnly !== !!currentDoctor.millOnly) { currentDoctor.millOnly = !!freshDr.millOnly; applyMillOnlyUI(); if (!currentDoctor.millOnly) setDesignSource('lab'); }
   const oldSig = JSON.stringify(currentDoctor.prices || {});
   currentDoctor.prices = freshDr.prices || {};
   if (oldSig !== JSON.stringify(currentDoctor.prices)) renderJobTypeSelect(true);
@@ -1919,7 +1935,8 @@ function enterSession(dr) {
     rawName: dr.name || '',
     prices: dr.prices || {},
     pwSig: pwSignature(dr.password),
-    portalBalance: dr.portalBalance
+    portalBalance: dr.portalBalance,
+    millOnly: !!dr.millOnly
   };
   initNotificationSystem();
   document.getElementById('login-wrap').classList.add('hidden');
@@ -1938,6 +1955,7 @@ function enterSession(dr) {
   document.getElementById('hp-dateout').min = localDateStr();
   startSettingsListener();
   restoreDraft();
+  applyMillOnlyUI();
   loadDoctorHistory(currentDoctor.id);
   startMySubmissionsListener();
   startMyJobsStatusListener();
@@ -5330,6 +5348,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.16.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Kazıma hekimi olarak işaretli hesaplarda tasarım kaynağı seçimi gizlenir; yalnızca hazır tasarım dosyası yüklenir ve iş doğrudan kazımaya alınır"]},
   {"v": "2.15.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Pencerede Bir daha sorma bağlantısıyla kapatılabilir.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
   {"v": "2.14.0", "d": "16.12.2026", "t": "İşlerinizi adım adım takip edin", "items": ["Gönderdiğim İşler kartında her iş artık gerçek aşamasını gösterir: Tasarımda, Tasarım kontrolde, Kazıma sırasında, Kazılıyor, Sinterde, Makyajda, Son kontrolde, Hazır, Teslim edildi; altında ilerleme çubuğu var", "Bir işe tıklayınca aşamalar tek tek, geçtiği gün ve saatle görünür: Laboratuvara alındı → Tasarım → Kazıma · Sinter → Makyaj → Son kontrol · Hazır → Teslim", "Aynı pencereden \"Laboratuvara mesaj yaz\" ile o iş hakkında yazışabilirsiniz; yeni mesaj varsa kartta ve düğmede belirtilir", "İşlerim'deki Devam Eden İşler'de durum etiketine ya da Takip düğmesine basınca aynı takip penceresi açılır", "Talep henüz laboratuvar onayındaysa takip ve mesajlaşma onaydan sonra açılır"]},
   {"v": "2.13.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Bilgisayarda Gezgin'de kopyalanan tarama/tasarım dosyaları yeni iş formundaki yükleme alanına Ctrl+V ile yapıştırılabiliyor", "Gönderilmiş bir işe dosya eklerken de yapıştırma çalışıyor; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
