@@ -5956,6 +5956,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.27.0", "d": "18.12.2026", "t": "QR yalnız iç teknisyen", "items": ["Dış teknisyenler QR Okut düğmesini ve QR ile iş açmayı görmez; yalnız iç teknisyenler kullanır."]},
   {"v": "2.26.0", "d": "18.12.2026", "t": "Kazımada makine düzeltme", "items": ["Makinedeki işin ayrıntısında \"✏️ Değiştir\": yanlış yazılan makine adı ya da disk bilgisi iş makinede kalarak düzeltilir; kayıt geçmişine işlenir."]},
   {"v": "2.25.0", "d": "18.12.2026", "t": "📷 QR ile iş durumu", "items": ["Teknisyen Paneli üst çubuğuna \"📷 QR Okut\" eklendi: telefon kamerasıyla kartın QR kodu okutulunca iş açılır.", "İç teknisyen durumu tek dokunuşla değiştirir: Tasarımda / Üretimde / Makyajda / Bitti (son kontrol).", "Kamera yoksa iş numarası elle yazılabilir; yalnızca size atanmış işler açılır, tamamlanmış iş değiştirilemez."]},
   {"v": "2.24.0", "d": "18.12.2026", "t": "Kazımada materyal görünümü", "items": ["Kazıma sırasında her işin satırında artık kazınacak materyal görünür (Zirkonya, E.max, PMMA, Titanyum…); altında iş türü yazar", "Sipariş formunda materyal seçilmemişse materyal iş türünden anlaşılır", "İş ayrıntısında 'Kazınacak materyal' alanı, Makineye al penceresinde işlerin materyali; farklı materyaller seçildiyse uyarı çıkar", "Kazıma aramasında materyal adıyla da arama yapılabilir"]},
@@ -6300,13 +6301,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function parseId(t){ t=String(t||'').trim(); var m=t.match(/[#?&]job=(\d{1,15})\b/); if(m) return Number(m[1]); m=t.match(/^#?(\d{1,15})$/); return m?Number(m[1]):null; }
   function find(id){ id=Number(id); var j=allJobs.find(function(x){return Number(x.id)===id}) || allJobs.find(function(x){return Number(x.approvedFrom)===id}); return j||null; }
   // başlık düğmesi
+  function isIc(){ return typeof techType!=='undefined' && techType==='ic'; }
   function addBtn(){
-    if(document.getElementById('tq-open')) return;
+    var ex=document.getElementById('tq-open');
+    if(!isIc()){ if(ex) ex.remove(); return; } // dış teknisyen QR sistemini görmez
+    if(ex) return;
     var lo=document.querySelector('.h-logout:not(.lab-push-btn)'); if(!lo) return;
     var b=document.createElement('button'); b.type='button'; b.id='tq-open'; b.className='tq-btn'; b.textContent='📷 QR Okut'; b.onclick=window.tqOpen;
     lo.parentNode.insertBefore(b,lo);
   }
   window.tqOpen=async function(){
+    if(!isIc()) return;
     var ov=document.getElementById('tq-ov'); ov.hidden=false; document.body.style.overflow='hidden';
     var hint=document.getElementById('tq-hint'); hint.textContent='Kamera açılıyor…';
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ hint.textContent='Bu tarayıcı kamerayı desteklemiyor — iş numarasını yazın.'; return; }
@@ -6345,6 +6350,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   window.tqManual=function(){ var i=document.getElementById('tq-num'); var id=parseId(i.value); if(!id){ toast('Geçerli bir iş numarası yazın','error'); return; } i.value=''; openJob(id); };
   function openJob(id){
+    if(!isIc()) return;
     var j=find(id);
     if(!j){ try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){} toast('Bu iş size atanmış değil ya da bulunamadı (#'+id+')','error'); return; }
     try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
@@ -6373,7 +6379,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   };
   // iş listesi değişince açık kartı yenile
   var _ra=window.renderAll; if(typeof _ra==='function'){ window.renderAll=function(){ var r=_ra.apply(this,arguments); try{ addBtn(); if(TQ.jobId!=null&&document.getElementById('tq-job').classList.contains('open')) render(); hashOpen(); }catch(e){} return r; }; }
-  function hashOpen(){ var m=(location.hash||'').match(/^#job=(\d+)$/); if(!m||!allJobs.length) return; try{history.replaceState(null,'',location.pathname+location.search)}catch(e){} openJob(Number(m[1])); }
+  function hashOpen(){ if(!isIc()) return; var m=(location.hash||'').match(/^#job=(\d+)$/); if(!m||!allJobs.length) return; try{history.replaceState(null,'',location.pathname+location.search)}catch(e){} openJob(Number(m[1])); }
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ if(!document.getElementById('tq-ov').hidden) tqClose(); else tqJobClose(); } });
   setInterval(addBtn,1500); addBtn();
 })();
