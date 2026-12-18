@@ -15718,6 +15718,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.34.0", "d": "18.12.2026", "t": "Kabul bekleniyor değiştirilebilir", "items": ["Devam Eden İşler'de \"Kabul bekleniyor\" etiketine tıklayınca: teknisyen kabul etti olarak işaretle, teknisyeni değiştir ya da atamayı kaldır."]},
   {"v": "2.33.0", "d": "18.12.2026", "t": "Geçici işi daimiye çevirme", "items": ["Tamamlanan İşler'de geçici işlerin yanında ➜ Daimiye çevir düğmesi (diğer işlerde 📋 Yeni iş) eklendi", "Düğme Sipariş Formu'nu açar: hekim, hasta, renk, dişler ve tarama dosyaları aktarılır; iş türünü (geçici yerine daimi) ve teslim tarihini istediğiniz gibi seçersiniz", "Formu Onaya Gönder deyince yeni iş onay beklemeden Devam Eden İşler'e düşer; form açık kalır, yazdırabilirsiniz. Eski geçici iş Tamamlananlar'da kalır"]},
   {"v": "2.32.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.31.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Hekim kartına 🏭 Kazıma Hekimi seçeneği eklendi (Hekim Ekle ve hekim düzenleme penceresi); listede etiketle görünür", "Kazıma hekiminden gelen iş, tasarım dosyası varsa onay beklemeden doğrudan Kazıma sırasına gönderilir (Sipariş Formu ile girilen işlerde de)", "Hekimden gelen hazır tasarım dosyası artık Onay Bekleyen iş kaydında da tasarım olarak tutuluyor"]},
@@ -17122,10 +17123,41 @@ function jobStageInfo(j) {
   if (st === 'Tasarımda') return ['now', '🎨 Tasarlanıyor'];
   return ['', '⏳ Sırada'];
 }
+// "Kabul bekleniyor": yönetici işi elle kabul edilmiş sayabilir, teknisyeni değiştirebilir ya da atamayı kaldırabilir
+function acceptMenu(jobId) {
+  const j = DB.jobs && DB.jobs[jobId]; if (!j) return;
+  closeAcceptMenu();
+  const o = document.createElement('div'); o.id = 'acc-menu';
+  o.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(12,23,25,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.onclick = e => { if (e.target === o) closeAcceptMenu(); };
+  o.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:min(380px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <h3 style="margin:0 0 4px;font-size:16px">⏳ Kabul bekleniyor</h3>
+    <div style="font-size:12.5px;color:#5b6b6e;margin-bottom:12px">${escHtml(j.patient || '—')} · #${Number(jobId)} · ${escHtml(j.techName || '—')}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn btn-primary" onclick="markAccepted(${Number(jobId)})">✅ Teknisyen kabul etti olarak işaretle</button>
+      <button type="button" class="btn btn-outline" onclick="closeAcceptMenu();openAssignModal(${Number(jobId)})">👤 Teknisyeni değiştir</button>
+      <button type="button" class="btn btn-outline" onclick="closeAcceptMenu();_assigningJobId=${Number(jobId)};removeAssignment()">↩ Atamayı kaldır</button>
+      <button type="button" class="btn btn-outline" onclick="closeAcceptMenu()">Vazgeç</button>
+    </div></div>`;
+  document.body.appendChild(o);
+}
+function closeAcceptMenu() { const e = document.getElementById('acc-menu'); if (e) e.remove(); }
+function markAccepted(jobId) {
+  const j = DB.jobs && DB.jobs[jobId]; if (!j) return;
+  j.acceptedByTech = true; j.acceptedAt = new Date().toISOString(); j.acceptedByTechName = (j.techName || '') + ' (yönetici işaretledi)';
+  saveDB(); closeAcceptMenu();
+  try { renderJobs && renderJobs(); } catch (e) {}
+  try { renderDash(); } catch (e) {}
+  try { renderDispatch(); } catch (e) {}
+  toast('✅ Kabul edildi olarak işaretlendi', 'success');
+}
 function jobStatusCell(j) {
   const id = Number(j.id);
   const [cls, txt] = jobStageInfo(j);
-  const pill = `<div class="stage-pill ${cls}" title="${escHtml(txt)}"><span>${escHtml(txt)}</span></div>`;
+  const _waitAcc = /Kabul bekleniyor/.test(txt) && j.status !== 'Tamamlama Onayı';
+  const pill = _waitAcc
+    ? `<div class="stage-pill ${cls}" style="cursor:pointer" title="Tıklayın: kabul edildi olarak işaretle / teknisyeni değiştir" role="button" tabindex="0" onclick="event.stopPropagation();acceptMenu(${id})" onkeydown="if(event.key==='Enter')acceptMenu(${id})"><span>${escHtml(txt)} ▾</span></div>`
+    : `<div class="stage-pill ${cls}" title="${escHtml(txt)}"><span>${escHtml(txt)}</span></div>`;
   const can = j.status !== 'Tamamlama Onayı' && isDesignSubmitted(j);
   const acts = `<button class="btn btn-sm btn-primary" ${can ? 'title="Tasarımı onayla; iş Üretime geçer ve Kazıma panelinde sıraya girer"' : 'disabled title="Onaylanacak tasarım yok"'} onclick="event.stopPropagation();approveDesign(${id})">✅</button>
     <button class="btn btn-sm btn-outline" ${can ? 'title="Teknisyenden tasarım revizyonu iste"' : 'disabled title="Revizyon istenecek tasarım yok"'} onclick="event.stopPropagation();requestDesignRevision(${id})">↩</button>`;
