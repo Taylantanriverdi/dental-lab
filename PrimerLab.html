@@ -12238,10 +12238,11 @@ function renderDeliveryApprovalList() {
   const el = document.getElementById('pending-delivery-list'); if (!el) return;
   const list = deliveryPendingList();
   if (!list.length) { el.innerHTML = emptyState('🚚', 'Teslim onayı bekleyen yok', 'QR Teslim uygulamasında bir iş "Teslim edildi" yapılınca burada görünür.'); return; }
-  let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teslim eden</th><th>Zaman</th><th>İşlem</th></tr></thead><tbody>`;
+  let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>İş durumu</th><th>Teslim eden</th><th>Zaman</th><th>İşlem</th></tr></thead><tbody>`;
   list.forEach(j => {
     const r = j.deliveryRequest || {};
     h += `<tr><td><strong>${escHtml(j.drName || '—')}</strong></td><td>${escHtml(j.patient || '-')}</td><td>${escHtml(j.type || '—')}</td>
+      <td>${j.status === 'Tamamlandı' ? '✅ Tamamlandı' : `<span style="color:#b45309;font-weight:700">${escHtml(j.status || '—')}</span><div style="font-size:10.5px;color:var(--text-soft)">onaylayınca tamamlandı da olur</div>`}</td>
       <td>${escHtml(r.by || '—')}</td><td>${r.at ? new Date(r.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
       <td><div class="pending-actions-grid"><button class="btn btn-sm btn-success" onclick="approveDelivery(${Number(j.id)})">✅ Teslim edildi onayla</button>
       <button class="btn btn-sm btn-outline-danger" onclick="rejectDelivery(${Number(j.id)})">✖ Reddet</button></div></td></tr>`;
@@ -12251,7 +12252,15 @@ function renderDeliveryApprovalList() {
 function approveDelivery(id) {
   const j = DB.jobs && DB.jobs[id]; if (!j || !j.deliveryRequest) return;
   const r = j.deliveryRequest;
+  if (j.status !== 'Tamamlandı') {
+    // Personel "tamamlandı" diyerek teslim bildirdi: teslim onayı aynı zamanda tamamlama onayıdır
+    if (!confirm(`"${j.patient || j.type}" işi henüz "${j.status || '—'}" durumunda. Onaylarsanız iş TAMAMLANDI ve TESLİM EDİLDİ olur. Devam edilsin mi?`)) return;
+    setJobStatusClean(j, 'Tamamlandı');
+    j.completedAt = new Date().toISOString(); j.completionApprovedBy = 'admin'; j.completionApprovedAt = new Date().toISOString();
+    saveDB();
+  }
   jobFieldUpdate(id, { deliveredAt: r.at || new Date().toISOString(), deliveredBy: (r.by || 'Teslimat') + ' (onaylandı)', deliveryRequest: null });
+  try { renderJobs(); renderDash(); } catch (e) {}
   updateBadges(); try { renderPendingPage(); renderDoneJobs(); } catch (e) {}
   toast('🚚 Teslim onaylandı', 'success');
 }
@@ -15793,6 +15802,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.37.0", "d": "18.12.2026", "t": "Teslim onayı: makyajdaki işler", "items": ["QR Teslim'de Makyajda olan iş için personel önce \"tamamlandı\" der, sonra teslim bildirebilir.", "Teslim onayı listesinde işin durumu görünür; tamamlanmamış işin teslimini onaylamak işi aynı anda Tamamlandı yapar."]},
   {"v": "2.36.0", "d": "18.12.2026", "t": "🚚 Teslim Onayı (QR Teslim uygulaması)", "items": ["Yeni uygulama: TeslimPaneli.html (QR Teslim). QR okutulunca sipariş kâğıdı ve tasarım dosyaları görünür; \"Teslim edildi\" yönetici onayına gönderilir.", "Onay Bekleyen sayfasında yeni \"🚚 Teslim Onayı\" bölümü: onaylayınca iş hekime teslim edilmiş sayılır, reddedince teslim edilmemiş kalır.", "Onay Bekleyen rozetine teslim onayları da dahil."]},
   {"v": "2.35.0", "d": "18.12.2026", "t": "Geçici → daimi: dosya seçimi", "items": ["Daimiye çevirirken sorar: aynı dosyalar mı aktarılsın (tasarım hazır sayılır, iş doğrudan Kazıma sırasına gider) yoksa yeni tasarım mı yüklenecek (iş eski teknisyene atanır, tasarımı o yükler).", "Tamamlanan İşler satırındaki düğme diğerleriyle aynı boyutta, düzenli."]},
   {"v": "2.34.0", "d": "18.12.2026", "t": "Kabul bekleniyor değiştirilebilir", "items": ["Devam Eden İşler'de \"Kabul bekleniyor\" etiketine tıklayınca: teknisyen kabul etti olarak işaretle, teknisyeni değiştir ya da atamayı kaldır."]},

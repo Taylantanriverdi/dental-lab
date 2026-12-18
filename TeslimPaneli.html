@@ -2480,16 +2480,20 @@ function renderJob() {
   _tsJobId = Number(j.id);
   document.getElementById('ts-jt').textContent = `${j.patient || '—'} · #${j.id}`;
   let note = '';
-  if (j.status !== 'Tamamlandı') note = `<div class="ts-note">Bu iş henüz <b>tamamlanmadı</b> (durum: ${escHtml(j.status || 'Bekliyor')}). Teslim edilemez.</div>`;
+  const canDeliver = j.status === 'Tamamlandı' || j.status === 'Tamamlama Onayı';
+  if (!canDeliver && j.status === 'Makyajda') note = `<div class="ts-note">İş <b>makyajda</b>. Bittiyse önce "İş tamamlandı" deyin; sonra teslim edebilirsiniz.</div>`;
+  else if (!canDeliver) note = `<div class="ts-note">Bu iş henüz <b>tamamlanmadı</b> (durum: ${escHtml(j.status || 'Bekliyor')}). Teslim edilemez.</div>`;
+  else if (j.status === 'Tamamlama Onayı') note = `<div class="ts-note">İş tamamlandı olarak bildirildi; yönetici onayı bekliyor. Teslim edebilirsiniz.</div>`;
   b.innerHTML = note + `<div class="ts-paper">${paperHtml(j)}</div>` + filesHtml(j);
   if (j.deliveredAt) f.innerHTML = `<button class="ts-do" disabled>✅ Teslim edildi — ${fmtLocalDay(j.deliveredAt)}</button>`;
   else if (j.deliveryRequest) f.innerHTML = `<button class="ts-do wait" disabled>⏳ Yönetici onayı bekleniyor</button><button type="button" style="margin-top:8px;width:100%;border:1.5px solid #cfd8d6;background:#f4f7f6;border-radius:12px;padding:11px;font:inherit;font-weight:700;cursor:pointer" onclick="tsWithdraw()">↩ Bildirimi geri çek</button>`;
-  else if (j.status !== 'Tamamlandı') f.innerHTML = `<button class="ts-do" disabled>🚚 Teslim edildi</button>`;
+  else if (j.status === 'Makyajda') f.innerHTML = `<button class="ts-do wait" id="ts-comp" onclick="tsComplete()">✅ İş tamamlandı mı?</button>`;
+  else if (!canDeliver) f.innerHTML = `<button class="ts-do" disabled>🚚 Teslim edildi</button>`;
   else { let nm = ''; try { nm = localStorage.getItem('teslim_by') || ''; } catch (e) {}
     f.innerHTML = `<div class="ts-by"><label for="ts-by">Teslim eden</label><input id="ts-by" value="${escHtml(nm)}" placeholder="Adınız (isteğe bağlı)" maxlength="40"></div><button class="ts-do" id="ts-do" onclick="tsDeliver()">🚚 Teslim edildi</button>`; }
 }
 async function tsDeliver() {
-  const j = findJob(_tsJobId); if (!j || j.status !== 'Tamamlandı' || j.deliveredAt || j.deliveryRequest) return;
+  const j = findJob(_tsJobId); if (!j || (j.status !== 'Tamamlandı' && j.status !== 'Tamamlama Onayı') || j.deliveredAt || j.deliveryRequest) return;
   const by = (document.getElementById('ts-by').value || '').trim().slice(0, 40) || 'Teslimat';
   try { localStorage.setItem('teslim_by', by === 'Teslimat' ? '' : by); } catch (e) {}
   const btn = document.getElementById('ts-do'); if (btn) btn.disabled = true;
@@ -2497,6 +2501,16 @@ async function tsDeliver() {
     await rtdb.ref(`${dbRoot}/jobs/${j.id}/deliveryRequest`).set({ at: new Date().toISOString(), by });
     try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
     toast('🚚 Teslim bildirildi — yönetici onayı bekleniyor', 'success');
+  } catch (e) { toast('Kaydedilemedi: ' + (e && e.message), 'error'); if (btn) btn.disabled = false; }
+}
+async function tsComplete() {
+  const j = findJob(_tsJobId); if (!j || j.status !== 'Makyajda') return;
+  if (!confirm(`"${j.patient || 'İş'}" makyajı bitti, iş tamamlandı mı? (Yönetici onayına da gider)`)) return;
+  const btn = document.getElementById('ts-comp'); if (btn) btn.disabled = true;
+  const now = new Date().toISOString();
+  try {
+    await rtdb.ref(`${dbRoot}/jobs/${j.id}`).update({ status: 'Tamamlama Onayı', statusUpdatedAt: now, submittedForApprovalAt: now });
+    toast('✅ Tamamlandı olarak bildirildi — artık teslim edebilirsiniz', 'success');
   } catch (e) { toast('Kaydedilemedi: ' + (e && e.message), 'error'); if (btn) btn.disabled = false; }
 }
 async function tsWithdraw() {
