@@ -16,6 +16,8 @@ Araçlar: `search_cases` (hasta adına göre vaka), `list_clinic_open_cases` (kl
 
 Bilgisayardan yapın. Daha önce bildirim fonksiyonlarını yüklediğiniz yöntemle aynı.
 
+**0. Önce faturalandırmanın açık olduğunu kontrol edin.** Sunucu fonksiyonları ve gizli anahtar yalnız ücretli (Blaze) planda çalışır. https://console.cloud.google.com/billing → **primer-dental** projesinin bağlı olduğu faturalandırma hesabı "Etkin" görünmeli. Hesap askıya alınmış ya da kapatılmışsa önce geçerli bir ödeme yöntemiyle yeniden açın ya da projeyi çalışan bir faturalandırma hesabına bağlayın; aksi halde aşağıdaki yükleme hata verir.
+
 **1. Cloud Shell'i açın.** https://console.cloud.google.com → üstten **primer-dental** projesini seçin → sağ üstte **>_** (Cloud Shell) simgesi.
 
 **2. Alttaki pencereye şu satırları sırayla yapıştırın** (her biri bitince sonrakine geçin):
