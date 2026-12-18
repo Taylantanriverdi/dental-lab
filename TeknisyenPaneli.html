@@ -4669,7 +4669,7 @@ function _millJobRender() {
     + box('Kazınacak materyal', `<b style="color:#0E6B6B">${escHtml(mat || 'belirtilmemiş')}</b>`)
     + box('Dişler', `<b>${escHtml(teeth || '—')}</b>`)
     + box('Tasarım', `<b>${escHtml(j.techName || '—')}</b>`)
-    + (st === 'machine' ? box('Makine', `<b>${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}</b>${mi.startedAt ? `<small>${escHtml(_millTime(mi.startedAt))}'de başladı${mi.startedBy ? ' · ' + escHtml(mi.startedBy) : ''}</small>` : ''}`) : '');
+    + (st === 'machine' ? box('Makine', `<b>${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}</b>${mi.startedAt ? `<small>${escHtml(_millTime(mi.startedAt))}'de başladı${mi.startedBy ? ' · ' + escHtml(mi.startedBy) : ''}</small>` : ''}<button type="button" class="btn btn-outline btn-sm" style="margin-top:6px" onclick="millEditMachine(${id})">✏️ Değiştir</button>`) : '');
   const notes = [];
   if (!df.length) notes.push({ c: 'bad', h: '📂 Tasarım dosyası yok', t: 'Laboratuvara bildirin' });
   if (mi.lastIssue && mi.issues) notes.push({ c: 'bad', h: `⚠️ ${mi.issues}. sorun · ${mi.lastIssue.by || ''}${mi.lastIssue.at ? ', ' + new Date(mi.lastIssue.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : ''}`, t: mi.lastIssue.reason || 'Sorun bildirildi' });
@@ -4788,6 +4788,32 @@ async function millFinish(ids) {
 }
 // Eski çağrılar için (sinter adımı kaldırıldı)
 function millAdvance(jobId, to) { return millFinish([jobId]); }
+
+// Yanlış makine/disk yazıldıysa makinedeki işte düzeltme
+function millEditMachine(jobId) {
+  const j = findAnyJob(jobId); if (!j || millStateOf(j) !== 'machine') return;
+  const mi = j.mill || {}; _millEditId = jobId;
+  const dl = (id, k) => `<datalist id="${id}">${_millRecent(k).map(v => `<option value="${escHtml(v)}">`).join('')}</datalist>`;
+  millModal(`<h3>✏️ Makine / disk düzelt</h3>
+    <p class="mill-dlg-sub">${escHtml(j.patient || '—')} <span class="mill-id">#${jobId}</span> — iş makinede kalır, yalnız bilgi düzelir.</p>
+    <label class="mill-lbl">Makine<input id="mill-ed-machine" class="inp" list="mill-dl-machine2" maxlength="60" value="${escHtml(mi.machine || '')}"></label>${dl('mill-dl-machine2', 'machine')}
+    <label class="mill-lbl">Disk / blok <small>(isteğe bağlı)</small><input id="mill-ed-disk" class="inp" list="mill-dl-disk2" maxlength="60" value="${escHtml(mi.disk || '')}"></label>${dl('mill-dl-disk2', 'disk')}
+    <div class="mill-dlg-a"><button type="button" class="btn btn-outline" onclick="millModalClose()">Vazgeç</button><button type="button" class="btn btn-primary" onclick="millEditConfirm()">Kaydet</button></div>`);
+  setTimeout(() => { const e = document.getElementById('mill-ed-machine'); if (e) { e.focus(); e.select(); } }, 50);
+}
+let _millEditId = null;
+async function millEditConfirm() {
+  const j = findAnyJob(_millEditId); if (!j) return millModalClose();
+  const machine = String(document.getElementById('mill-ed-machine').value || '').trim().slice(0, 60);
+  const disk = String(document.getElementById('mill-ed-disk').value || '').trim().slice(0, 60);
+  if (!machine) { toast('Makine adını yazın', 'error'); return; }
+  const old = j.mill || {}, now = Date.now(), by = _millWho(), k = _millLogKey();
+  _millRemember('machine', machine); _millRemember('disk', disk);
+  millModalClose();
+  await _millWrite(_millEditId, { 'mill/machine': machine, 'mill/disk': disk || null,
+    [`mill/log/${k}`]: Object.assign({ at: now, by, a: 'Makine düzeltildi', machine }, old.machine && old.machine !== machine ? { note: ('Önceki: ' + old.machine).slice(0, 300) } : {}, disk ? { disk } : {}) }, '✏️ Makine bilgisi düzeltildi');
+  _millJobRefresh(); renderMill();
+}
 // Yanlışlıkla "Makineye al" denmişse: sorun sayılmadan sıraya geri
 async function millUndoStart(jobId) {
   const j = findAnyJob(jobId); if (!j || millStateOf(j) !== 'machine') return;
@@ -5930,6 +5956,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.26.0", "d": "18.12.2026", "t": "Kazımada makine düzeltme", "items": ["Makinedeki işin ayrıntısında \"✏️ Değiştir\": yanlış yazılan makine adı ya da disk bilgisi iş makinede kalarak düzeltilir; kayıt geçmişine işlenir."]},
   {"v": "2.25.0", "d": "18.12.2026", "t": "📷 QR ile iş durumu", "items": ["Teknisyen Paneli üst çubuğuna \"📷 QR Okut\" eklendi: telefon kamerasıyla kartın QR kodu okutulunca iş açılır.", "İç teknisyen durumu tek dokunuşla değiştirir: Tasarımda / Üretimde / Makyajda / Bitti (son kontrol).", "Kamera yoksa iş numarası elle yazılabilir; yalnızca size atanmış işler açılır, tamamlanmış iş değiştirilemez."]},
   {"v": "2.24.0", "d": "18.12.2026", "t": "Kazımada materyal görünümü", "items": ["Kazıma sırasında her işin satırında artık kazınacak materyal görünür (Zirkonya, E.max, PMMA, Titanyum…); altında iş türü yazar", "Sipariş formunda materyal seçilmemişse materyal iş türünden anlaşılır", "İş ayrıntısında 'Kazınacak materyal' alanı, Makineye al penceresinde işlerin materyali; farklı materyaller seçildiyse uyarı çıkar", "Kazıma aramasında materyal adıyla da arama yapılabilir"]},
   {"v": "2.23.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
