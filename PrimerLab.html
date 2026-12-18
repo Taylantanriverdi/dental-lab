@@ -5457,8 +5457,8 @@ function renderDoneJobs() {
       <td>${deliveryButtonHtml(j)}</td>
       <td class="c-act"><div class="row-acts">
         ${/GE[ÇC][İI]C[İI]|TEMP/.test(String(j.type || '').toLocaleUpperCase('tr-TR'))
-          ? `<button class="btn btn-sm btn-primary" title="Bu geçici işten daimi sipariş formu aç — hekim, hasta, dişler ve tarama dosyaları aktarılır" onclick="convertDoneJobToOrder(${j.id})">➜ Daimiye çevir</button>`
-          : `<button class="btn btn-sm btn-outline" title="Bu işten yeni sipariş formu aç (hekim, hasta, dişler, dosyalar aktarılır)" onclick="convertDoneJobToOrder(${j.id})">📋 Yeni iş</button>`}
+          ? `<button class="btn btn-sm btn-primary" title="Daimiye çevir — bu geçici işten sipariş formu aç (aynı dosyalar mı, yeni tasarım mı diye sorar)" aria-label="Daimiye çevir" onclick="convertDoneJobToOrder(${j.id})">➜</button>`
+          : `<button class="btn btn-sm btn-outline" title="Bu işten yeni sipariş formu aç (hekim, hasta, dişler, dosyalar aktarılır)" aria-label="Yeni iş" onclick="convertDoneJobToOrder(${j.id})">📋</button>`}
         <button class="btn btn-sm btn-outline" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
         <button class="btn btn-sm btn-outline" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
         <button class="btn btn-sm btn-outline" title="Düzelt (adet, fiyat, renk vb.)" onclick="openJobEditModal(${j.id})">🛠️</button>
@@ -11041,7 +11041,11 @@ function submitOrderForm() {
   // önceden bu aşamada kayboluyordu (onayda "doğrudan Üretimde" mantığı hiç çalışmıyordu).
   // 🏭 Kazıma hekimi: dosya varsa tasarım hazır sayılır ve iş doğrudan Kazıma'ya gider
   const _millDirect = !!(f.dr && f.dr.millOnly) && sourceSubFiles.length > 0;
-  const sourceDesign = (_millDirect || (sourceSub && sourceSub.designSource === 'doctor')) ? 'doctor' : 'lab';
+  // Tamamlanan işten dönüşüm: 'same' = aynı tasarım dosyaları (hazır tasarım), 'new' = yeni tasarım (eski teknisyene atanır)
+  const _convSame = !!_ofConvertFrom && _ofConvertMode === 'same' && _ofConvertDesign.length > 0;
+  const _convTech = (!!_ofConvertFrom && _ofConvertMode === 'new' && _ofConvertTech) ? techArr().find(t => t.id === _ofConvertTech) : null;
+  const _convDesignFiles = _convSame ? _ofConvertDesign.slice() : [];
+  const sourceDesign = (_millDirect || _convSame || (sourceSub && sourceSub.designSource === 'doctor')) ? 'doctor' : 'lab';
   const sourceImplant = sourceSub && sourceSub.implantBrand ? sourceSub.implantBrand : '';
 
   const groupId = Date.now() + 1;
@@ -11050,7 +11054,7 @@ function submitOrderForm() {
   // o teknisyene atanmış olarak "Devam Eden İşler"e düşer.
   // Hekim kendi tasarımını gönderdiyse (designSource:'doctor') otomatik
   // tasarım teknisyeni UYGULANMAZ — iş normal onay akışına düşer.
-  const autoTech = (sourceDesign !== 'doctor' && f.dr.autoTechId) ? techArr().find(t => t.id === f.dr.autoTechId) : null;
+  const autoTech = (sourceDesign !== 'doctor' && !_ofConvertFrom && f.dr.autoTechId) ? techArr().find(t => t.id === f.dr.autoTechId) : null;
 
   lines.forEach((line, idx) => {
     const id = groupId + idx; // her kalem için benzersiz ardışık id
@@ -11107,11 +11111,11 @@ function submitOrderForm() {
         qty:      line.qty || 1,
         dateout:  f.dateout,
         toothColor: f.color,
-        techId:   null,
-        techName: 'Sipariş Formu',
+        techId:   _convTech ? _convTech.id : null,
+        techName: _convTech ? _convTech.name : 'Sipariş Formu',
         note:     combinedNote,
         files:    sourceSubFiles,
-        designFiles: sourceDesign === 'doctor' ? sourceSubFiles : [],
+        designFiles: _convSame ? _convDesignFiles : (sourceDesign === 'doctor' ? sourceSubFiles : []),
         designFilesUpdatedAt: sourceDesign === 'doctor' ? new Date().toISOString() : null,
         sourceDoctorSubmissionId: _importedDoctorSubId || null, // Hekim Portalı'ndaki gerçek zamanlı durum takibi için
         remakeOf: (sourceSub && sourceSub.remakeOf) || null,
@@ -11164,7 +11168,7 @@ function submitOrderForm() {
 
   saveDB();
   updateBadges();
-  const _fromDone = _ofConvertFrom; _ofConvertFrom = null;
+  const _fromDone = _ofConvertFrom; _ofConvertFrom = null; _ofConvertMode = null; _ofConvertTech = null; _ofConvertDesign = [];
   if (_millDirect) { try { createdIds.forEach(i => approvePendingJob(i, true)); toast('🏭 Kazıma hekimi: iş doğrudan Kazıma sırasına gönderildi', 'success'); } catch (e) { console.error(e); } }
   else if (_fromDone) { try { createdIds.forEach(i => approvePendingJob(i, true)); toast(`✅ #${_fromDone} işinden yeni sipariş Devam Eden İşler'e aktarıldı — formu yazdırabilirsiniz`, 'success'); } catch (e) { console.error(e); } }
   _lastSubmittedOrderFormId = createdIds[0];
@@ -12046,11 +12050,33 @@ function _fillOrderFormFromSubmission(sub, id) {
 }
 
 let _importedDoctorSubId = null;
+let _ofConvertMode = null, _ofConvertTech = null, _ofConvertDesign = [];
 let _ofConvertFrom = null; // Tamamlanan bir işten (örn. geçici → daimi) açılan formun kaynak iş no'su
 
 // Tamamlanan işten yeni sipariş formu: hekim, hasta, renk, dişler ve tarama dosyaları aktarılır;
 // iş türünü (örn. geçici → daimi) formda istediğiniz gibi değiştirirsiniz. Gönderilince onay beklemeden Devam Eden İşler'e düşer.
 function convertDoneJobToOrder(jobId) {
+  const j = DB.jobs && DB.jobs[jobId];
+  if (!j) { toast('İş bulunamadı!', 'error'); return; }
+  const arr = v => (Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : [])).filter(f => f && f.url);
+  const nDes = arr(j.designFiles).length, nScan = arr(j.files).length;
+  const tech = j.techId ? techArr().find(t => t.id === j.techId) : null;
+  closeAcceptMenu();
+  const o = document.createElement('div'); o.id = 'acc-menu';
+  o.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(12,23,25,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.onclick = e => { if (e.target === o) closeAcceptMenu(); };
+  o.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)">
+    <h3 style="margin:0 0 4px;font-size:16px">📋 Dosyalar nasıl olsun?</h3>
+    <div style="font-size:12.5px;color:#5b6b6e;margin-bottom:12px">${escHtml(j.patient || '—')} · #${Number(jobId)} · ${escHtml(j.type || '')}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" class="btn btn-primary" ${nDes ? '' : 'disabled'} style="text-align:left;white-space:normal" onclick="convertDoneJobToOrder2(${Number(jobId)},'same')">📎 Aynı dosyalar aktarılsın<br><small style="font-weight:400">${nScan} tarama + ${nDes} tasarım dosyası taşınır; tasarım hazır sayılır, iş doğrudan Kazıma sırasına gider${nDes ? '' : ' (bu işte tasarım dosyası yok)'}</small></button>
+      <button type="button" class="btn btn-outline" style="text-align:left;white-space:normal" onclick="convertDoneJobToOrder2(${Number(jobId)},'new')">🎨 Yeni tasarım yüklenecek<br><small style="font-weight:400">${nScan} tarama dosyası taşınır; ${tech ? escHtml(tech.name) + ' teknisyene atanır, yeni tasarımı o yükler' : 'teknisyeni siz atarsınız'}</small></button>
+      <button type="button" class="btn btn-outline" onclick="closeAcceptMenu()">Vazgeç</button>
+    </div></div>`;
+  document.body.appendChild(o);
+}
+function convertDoneJobToOrder2(jobId, mode) {
+  closeAcceptMenu();
   const j = DB.jobs && DB.jobs[jobId];
   if (!j) { toast('İş bulunamadı!', 'error'); return; }
   showPage('order', document.querySelector('.nav-item[onclick*="\'order\'"]'));
@@ -12059,10 +12085,11 @@ function convertDoneJobToOrder(jobId) {
     const of = j.orderForm || {};
     const teeth = (Array.isArray(of.teeth) && of.teeth.length ? of.teeth : (Array.isArray(j.teeth) ? j.teeth : [])).map(Number).filter(n => n > 0);
     _fillOrderFormFromSubmission({ drId: j.drId, doctorName: j.drName, patient: j.patient, color: j.toothColor || j.color || of.color || '', teeth, jobTypes: [], notes: '' }, null);
-    _ofConvertFrom = jobId;
+    _ofConvertFrom = jobId; _ofConvertMode = mode; _ofConvertTech = mode === 'new' ? (j.techId || null) : null;
+    _ofConvertDesign = mode === 'same' ? (Array.isArray(j.designFiles) ? j.designFiles : Object.values(j.designFiles || {})).filter(f => f && f.url).map(f => Object.assign({}, f)) : [];
     const old = String(j.type || '').trim();
     const notesEl = document.getElementById('of-notes');
-    if (notesEl) notesEl.value = (`DAİMİ ÜRETİM — #${jobId}${old ? ' (' + old + ')' : ''} işinden aktarıldı.` + (of.notes ? '\n' + of.notes : '')).toLocaleUpperCase('tr-TR');
+    if (notesEl) notesEl.value = (`DAİMİ ÜRETİM — #${jobId}${old ? ' (' + old + ')' : ''} işinden aktarıldı. ${mode === 'same' ? 'AYNI TASARIM KULLANILACAK.' : 'YENİ TASARIM YAPILACAK.'}` + (of.notes ? '\n' + of.notes : '')).toLocaleUpperCase('tr-TR');
     const dateEl = document.getElementById('of-dateout'); if (dateEl) dateEl.value = '';
     const srcFiles = (Array.isArray(j.files) ? j.files : (j.files && typeof j.files === 'object' ? Object.values(j.files) : [])).filter(f => f && f.url);
     _ofFiles = srcFiles.map(f => Object.assign({}, f, { uploading: false, error: false }));
@@ -15718,6 +15745,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.35.0", "d": "18.12.2026", "t": "Geçici → daimi: dosya seçimi", "items": ["Daimiye çevirirken sorar: aynı dosyalar mı aktarılsın (tasarım hazır sayılır, iş doğrudan Kazıma sırasına gider) yoksa yeni tasarım mı yüklenecek (iş eski teknisyene atanır, tasarımı o yükler).", "Tamamlanan İşler satırındaki düğme diğerleriyle aynı boyutta, düzenli."]},
   {"v": "2.34.0", "d": "18.12.2026", "t": "Kabul bekleniyor değiştirilebilir", "items": ["Devam Eden İşler'de \"Kabul bekleniyor\" etiketine tıklayınca: teknisyen kabul etti olarak işaretle, teknisyeni değiştir ya da atamayı kaldır."]},
   {"v": "2.33.0", "d": "18.12.2026", "t": "Geçici işi daimiye çevirme", "items": ["Tamamlanan İşler'de geçici işlerin yanında ➜ Daimiye çevir düğmesi (diğer işlerde 📋 Yeni iş) eklendi", "Düğme Sipariş Formu'nu açar: hekim, hasta, renk, dişler ve tarama dosyaları aktarılır; iş türünü (geçici yerine daimi) ve teslim tarihini istediğiniz gibi seçersiniz", "Formu Onaya Gönder deyince yeni iş onay beklemeden Devam Eden İşler'e düşer; form açık kalır, yazdırabilirsiniz. Eski geçici iş Tamamlananlar'da kalır"]},
   {"v": "2.32.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
