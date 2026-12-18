@@ -2770,7 +2770,7 @@ body{background:var(--bg)}
       </div>
 
       <!-- Özet Kart: İki tip onay sayısı bir bakışta -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px">
         <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,#eff6ff 0%,#dbeafe 100%);border:1px solid #bfdbfe">
           <div style="font-size:32px">📥</div>
           <div style="flex:1">
@@ -2786,6 +2786,14 @@ body{background:var(--bg)}
             <div style="font-size:24px;font-weight:700;color:#92400e;line-height:1.2"><span id="pending-tab-completion-count">0</span></div>
           </div>
           <button class="btn btn-outline btn-sm" onclick="document.getElementById('pending-completion-section').scrollIntoView({behavior:'smooth',block:'start'})" title="Listeye git">↓</button>
+        </div>
+        <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,#ecfdf5 0%,#d1fae5 100%);border:1px solid #a7f3d0">
+          <div style="font-size:32px">🚚</div>
+          <div style="flex:1">
+            <div style="font-size:11px;color:var(--text-soft);font-weight:600;letter-spacing:.5px;text-transform:uppercase">Teslim Onayı</div>
+            <div style="font-size:24px;font-weight:700;color:#065f46;line-height:1.2"><span id="pending-tab-delivery-count">0</span></div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('pending-delivery-section').scrollIntoView({behavior:'smooth',block:'start'})" title="Listeye git">↓</button>
         </div>
       </div>
 
@@ -2824,6 +2832,14 @@ body{background:var(--bg)}
         <div class="card">
           <div class="card-title">📤 Biten İş Onayı <span style="font-size:11px;color:var(--text-soft);font-weight:400;margin-left:8px">— Teknisyenin tamamladığını bildirdiği, son onayınızı bekleyen işler</span></div>
           <div id="pending-completion-list"></div>
+        </div>
+      </div>
+
+      <!-- Teslim Onayı Listesi (QR Teslim uygulamasından gelenler) -->
+      <div id="pending-delivery-section">
+        <div class="card">
+          <div class="card-title">🚚 Teslim Onayı <span style="font-size:11px;color:var(--text-soft);font-weight:400;margin-left:8px">— QR Teslim uygulamasında "Teslim edildi"ye basılan işler; onaylayınca hekime teslim edilmiş sayılır</span></div>
+          <div id="pending-delivery-list"></div>
         </div>
       </div>
 
@@ -3979,7 +3995,7 @@ function updateBadges() {
   // Onay Bekleyen badge'i: gelen iş onayı + biten iş onayı toplamı
   const incomingPending = pendingArr().length;
   const completionPending = jobArr().filter(j => j.status === 'Tamamlama Onayı' && !j.deleted).length;
-  const totalPending = incomingPending + completionPending;
+  const totalPending = incomingPending + completionPending + deliveryPendingList().length;
   const pb = document.getElementById('badge-pending');
   if (pb) { pb.style.display = totalPending ? '' : 'none'; pb.innerText = totalPending; }
   // Hekimden Gelenler badge'i: sadece "Yeni" durumundaki talepler
@@ -5510,7 +5526,7 @@ function setJobStatusClean(j, s) {
     delete j.completedAt;
     if (prev === 'Tamamlandı') {
       delete j.completionApprovedBy; delete j.completionApprovedAt;
-      delete j.deliveredAt; delete j.deliveredBy;
+      delete j.deliveredAt; delete j.deliveredBy; delete j.deliveryRequest;
     }
   }
 }
@@ -12209,10 +12225,42 @@ function renderPendingPage() {
   const cmCntEl = document.getElementById('pending-tab-completion-count');
   if (inCntEl) inCntEl.textContent = incomingCount;
   if (cmCntEl) cmCntEl.textContent = completionCount;
+  const dvCntEl = document.getElementById('pending-tab-delivery-count'); if (dvCntEl) dvCntEl.textContent = deliveryPendingList().length;
 
   // İki listeyi de aynı sayfada render et — geçiş yok
   renderIncomingApprovalList();
   renderCompletionApprovalList(completionList);
+  renderDeliveryApprovalList();
+}
+// 🚚 Teslim onayı: QR Teslim uygulaması jobs/<id>/deliveryRequest yazar; yönetici onaylayınca deliveredAt dolar
+function deliveryPendingList() { return jobArr().filter(j => !j.deleted && j.deliveryRequest && !j.deliveredAt).sort((a, b) => String(b.deliveryRequest.at || '').localeCompare(String(a.deliveryRequest.at || ''))); }
+function renderDeliveryApprovalList() {
+  const el = document.getElementById('pending-delivery-list'); if (!el) return;
+  const list = deliveryPendingList();
+  if (!list.length) { el.innerHTML = emptyState('🚚', 'Teslim onayı bekleyen yok', 'QR Teslim uygulamasında bir iş "Teslim edildi" yapılınca burada görünür.'); return; }
+  let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teslim eden</th><th>Zaman</th><th>İşlem</th></tr></thead><tbody>`;
+  list.forEach(j => {
+    const r = j.deliveryRequest || {};
+    h += `<tr><td><strong>${escHtml(j.drName || '—')}</strong></td><td>${escHtml(j.patient || '-')}</td><td>${escHtml(j.type || '—')}</td>
+      <td>${escHtml(r.by || '—')}</td><td>${r.at ? new Date(r.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
+      <td><div class="pending-actions-grid"><button class="btn btn-sm btn-success" onclick="approveDelivery(${Number(j.id)})">✅ Teslim edildi onayla</button>
+      <button class="btn btn-sm btn-outline-danger" onclick="rejectDelivery(${Number(j.id)})">✖ Reddet</button></div></td></tr>`;
+  });
+  el.innerHTML = h + '</tbody></table>';
+}
+function approveDelivery(id) {
+  const j = DB.jobs && DB.jobs[id]; if (!j || !j.deliveryRequest) return;
+  const r = j.deliveryRequest;
+  jobFieldUpdate(id, { deliveredAt: r.at || new Date().toISOString(), deliveredBy: (r.by || 'Teslimat') + ' (onaylandı)', deliveryRequest: null });
+  updateBadges(); try { renderPendingPage(); renderDoneJobs(); } catch (e) {}
+  toast('🚚 Teslim onaylandı', 'success');
+}
+function rejectDelivery(id) {
+  const j = DB.jobs && DB.jobs[id]; if (!j || !j.deliveryRequest) return;
+  if (!confirm(`"${j.patient || 'İş'}" teslim bildirimi reddedilsin mi? İş teslim edilmemiş olarak kalır.`)) return;
+  jobFieldUpdate(id, { deliveryRequest: null });
+  updateBadges(); try { renderPendingPage(); } catch (e) {}
+  toast('Teslim bildirimi reddedildi', 'info');
 }
 
 // 📥 GELEN İŞ ONAYI (mevcut pendingJobs)
@@ -15745,6 +15793,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.36.0", "d": "18.12.2026", "t": "🚚 Teslim Onayı (QR Teslim uygulaması)", "items": ["Yeni uygulama: TeslimPaneli.html (QR Teslim). QR okutulunca sipariş kâğıdı ve tasarım dosyaları görünür; \"Teslim edildi\" yönetici onayına gönderilir.", "Onay Bekleyen sayfasında yeni \"🚚 Teslim Onayı\" bölümü: onaylayınca iş hekime teslim edilmiş sayılır, reddedince teslim edilmemiş kalır.", "Onay Bekleyen rozetine teslim onayları da dahil."]},
   {"v": "2.35.0", "d": "18.12.2026", "t": "Geçici → daimi: dosya seçimi", "items": ["Daimiye çevirirken sorar: aynı dosyalar mı aktarılsın (tasarım hazır sayılır, iş doğrudan Kazıma sırasına gider) yoksa yeni tasarım mı yüklenecek (iş eski teknisyene atanır, tasarımı o yükler).", "Tamamlanan İşler satırındaki düğme diğerleriyle aynı boyutta, düzenli."]},
   {"v": "2.34.0", "d": "18.12.2026", "t": "Kabul bekleniyor değiştirilebilir", "items": ["Devam Eden İşler'de \"Kabul bekleniyor\" etiketine tıklayınca: teknisyen kabul etti olarak işaretle, teknisyeni değiştir ya da atamayı kaldır."]},
   {"v": "2.33.0", "d": "18.12.2026", "t": "Geçici işi daimiye çevirme", "items": ["Tamamlanan İşler'de geçici işlerin yanında ➜ Daimiye çevir düğmesi (diğer işlerde 📋 Yeni iş) eklendi", "Düğme Sipariş Formu'nu açar: hekim, hasta, renk, dişler ve tarama dosyaları aktarılır; iş türünü (geçici yerine daimi) ve teslim tarihini istediğiniz gibi seçersiniz", "Formu Onaya Gönder deyince yeni iş onay beklemeden Devam Eden İşler'e düşer; form açık kalır, yazdırabilirsiniz. Eski geçici iş Tamamlananlar'da kalır"]},
