@@ -814,6 +814,7 @@ body{background:var(--bg)}
       <div class="mill-top">
         <input id="mill-scan" class="mill-scan" type="search" autocomplete="off" placeholder="📷 İş kartındaki QR'ı okutun ya da hasta / hekim / iş no arayın" aria-label="QR okut veya ara" onkeydown="millScanInput(event)" oninput="millSearchInput(this)">
         <label class="mill-groupt"><input type="checkbox" id="mill-group-cb" onchange="millToggleGroup(this)"> 💿 Disk grubuna göre</label>
+        <label class="mill-groupt" title="Sıradaki işin tasarımı indirilince iş otomatik makineye alınır (son kullanılan makine ile)"><input type="checkbox" id="mill-auto-cb" onchange="try{localStorage.setItem('mill_auto_start',this.checked?'1':'0')}catch(e){}"> ⬇ İndirince makineye al</label>
       </div>
       <div class="mill-segs" role="tablist" style="margin-bottom:12px">
         <button type="button" class="mill-seg" data-f="queue" onclick="millShow('queue')">Sırada <b id="mill-c-queue">0</b></button>
@@ -4769,6 +4770,32 @@ async function millStartConfirm() {
   if (ok) toast(`▶ ${ok} iş makinede (${machine})`, 'success');
   millFilter = 'machine'; renderMill();
 }
+
+// ⬇ İndirince otomatik "Makineye al": Kazıma sırasındaki işin tasarımı indirilince iş son kullanılan makineyle makineye alınır.
+// Makine adı daha önce hiç yazılmadıysa her zamanki "Makineye al" penceresi açılır.
+function millAutoOn() { try { return localStorage.getItem('mill_auto_start') !== '0'; } catch (e) { return true; } }
+async function millAutoStart(ids) {
+  if (!millAutoOn() || !isMillTech()) return;
+  const list = document.getElementById('mill-list'); if (!list || list.offsetParent === null) return; // yalnız Kazıma ekranındayken
+  const q = (ids || []).map(Number).filter(id => { const j = findAnyJob(id); return j && j.status === 'Üretimde' && millStateOf(j) === 'queue'; });
+  if (!q.length) return;
+  const machine = (_millRecent('machine')[0] || '').trim();
+  if (!machine) { millStartDialog(q); return; }
+  const now = Date.now(), by = _millWho(); let ok = 0;
+  for (const id of q) {
+    const k = _millLogKey();
+    if (await _millWrite(id, { 'mill/state': 'machine', 'mill/machine': machine, 'mill/startedAt': now, 'mill/startedBy': by, 'mill/disk': null,
+      [`mill/log/${k}`]: { at: now, by, a: 'Makineye alındı (indirme)', machine } })) { ok++; _millSel.delete(id); }
+  }
+  if (ok) { toast(`▶ ${ok} iş otomatik makineye alındı (${machine})`, 'success'); renderMill(); }
+}
+(function () {
+  const d1 = downloadAllDesignFiles, d2 = millDownloadMany;
+  downloadAllDesignFiles = async function (jobId) { const r = await d1.apply(this, arguments); if (r) millAutoStart([jobId]); return r; };
+  millDownloadMany = async function (ids) { const r = await d2.apply(this, arguments); if (r) millAutoStart(ids); return r; };
+  const cb = () => { const c = document.getElementById('mill-auto-cb'); if (c) c.checked = millAutoOn(); };
+  document.addEventListener('DOMContentLoaded', cb); setTimeout(cb, 1500);
+})();
 // Kazıma bitti → Makyaj (tek iş ya da seçili işler)
 async function millFinish(ids) {
   const jobs = (ids || []).map(findAnyJob).filter(j => j && j.status === 'Üretimde' && millStateOf(j) === 'machine');
@@ -4915,6 +4942,7 @@ async function millDownloadMany(ids, label) {
   a.href = url; a.download = _sanitizeFolderFileName('KAZIMA_' + label + '_' + today()) + '.zip';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 15000);
   toast(ok === all ? `✅ ${ok} dosya indirildi` : `⚠️ ${ok}/${all} dosya paketlendi`, ok === all ? 'success' : 'error');
+  return ok === all;
 }
 
 
@@ -5363,9 +5391,11 @@ async function downloadAllDesignFiles(jobId) {
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(zipUrl), 15000);
     toast(ok === files.length ? `✅ ${files.length} tasarım dosyası indirildi` : `⚠️ ${ok}/${files.length} dosya paketlendi`, ok === files.length ? 'success' : 'error');
+    return ok === files.length;
   } catch (err) {
     console.error(err);
     toast('❌ İndirme hatası: ' + err.message, 'error');
+    return false;
   }
 }
 
@@ -5956,6 +5986,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.0", "d": "18.12.2026", "t": "İndirince makineye al", "items": ["Kazıma sırasındaki işin tasarımı indirilince iş otomatik makineye alınır (son kullanılan makine adıyla); makine hiç yazılmadıysa her zamanki pencere açılır.", "Üstteki \"⬇ İndirince makineye al\" kutusuyla kapatılıp açılabilir (varsayılan açık)."]},
   {"v": "2.27.0", "d": "18.12.2026", "t": "QR yalnız iç teknisyen", "items": ["Dış teknisyenler QR Okut düğmesini ve QR ile iş açmayı görmez; yalnız iç teknisyenler kullanır."]},
   {"v": "2.26.0", "d": "18.12.2026", "t": "Kazımada makine düzeltme", "items": ["Makinedeki işin ayrıntısında \"✏️ Değiştir\": yanlış yazılan makine adı ya da disk bilgisi iş makinede kalarak düzeltilir; kayıt geçmişine işlenir."]},
   {"v": "2.25.0", "d": "18.12.2026", "t": "📷 QR ile iş durumu", "items": ["Teknisyen Paneli üst çubuğuna \"📷 QR Okut\" eklendi: telefon kamerasıyla kartın QR kodu okutulunca iş açılır.", "İç teknisyen durumu tek dokunuşla değiştirir: Tasarımda / Üretimde / Makyajda / Bitti (son kontrol).", "Kamera yoksa iş numarası elle yazılabilir; yalnızca size atanmış işler açılır, tamamlanmış iş değiştirilemez."]},
