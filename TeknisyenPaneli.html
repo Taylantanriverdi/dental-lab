@@ -491,7 +491,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
   .mill-segs{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
 
 /* Kazıma — sade satır (2.19.0): Hasta · Klinik · Renk · Üye · aynı 4 düğme; gerisi satıra tıklayınca */
-.mr-head,.jl-row.mr{display:grid;grid-template-columns:28px minmax(170px,1.6fr) minmax(140px,1.4fr) 86px 84px 388px;align-items:center;column-gap:14px}
+.mr-head,.jl-row.mr{display:grid;grid-template-columns:28px minmax(170px,1.5fr) minmax(130px,1.2fr) minmax(130px,1.2fr) 86px 84px 388px;align-items:center;column-gap:14px}
 .mr-head{padding:7px 14px;font-size:11.5px;font-weight:800;color:#6b7b7e;text-transform:uppercase;letter-spacing:.04em;border-bottom:1.5px solid #E3E8E6;background:#FAFBFB}
 .mr-head .r{text-align:right}
 .jl-row.mr{height:62px;padding:0 14px;border-left:0;cursor:pointer;gap:0 14px}
@@ -500,6 +500,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mr-c{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:#3d4f52}
 .mr-c.pt{font-size:15px;font-weight:700;color:#172A2E}
 .mr-c.col b{color:#172A2E}
+.mr-c.mt{display:flex;flex-direction:column;justify-content:center;line-height:1.2}.mr-c.mt b{color:#0E6B6B;font-size:14px}.mr-c.mt small{font-size:11.5px;color:#6b7b7e;overflow:hidden;text-overflow:ellipsis}.mr-no{color:#9aa8ab}
 .mr-c .mill-units{margin-left:0}
 /* 2.19.1: geciken / bugün teslim için minik nokta; yer her satırda ayrılır, isimler hizalı kalır */
 .mr-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px;flex:none}
@@ -508,9 +509,9 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .mr-leg{font-weight:500;text-transform:none;letter-spacing:0;margin-left:10px;color:#7b8b8e}
 .mr-leg .mr-dot{width:7px;height:7px;margin:0 4px 0 6px;box-shadow:none}
 .jl-act.mr-act{grid-template-columns:172px 76px 76px 46px;justify-content:end}
-@media(max-width:1100px){.mr-head,.jl-row.mr{grid-template-columns:24px minmax(130px,1.4fr) minmax(110px,1.2fr) 70px 74px 352px;column-gap:10px}.jl-act.mr-act{grid-template-columns:150px 68px 68px 42px}}
-@media(max-width:760px){.mr-head{display:none}.jl-row.mr{height:auto;padding:10px 12px;grid-template-columns:24px minmax(0,1fr) auto auto;grid-template-areas:"cb pt co un" "cb kl kl kl" "ac ac ac ac";row-gap:6px}
-  .jl-row.mr>.jl-cb{grid-area:cb}.jl-row.mr>.pt{grid-area:pt}.jl-row.mr>.kl{grid-area:kl;font-size:13px}.jl-row.mr>.col{grid-area:co}.jl-row.mr>.un{grid-area:un}.jl-row.mr>.jl-act{grid-area:ac;grid-template-columns:minmax(0,1fr) 68px 68px 44px}}
+@media(max-width:1100px){.mr-head,.jl-row.mr{grid-template-columns:24px minmax(120px,1.3fr) minmax(100px,1fr) minmax(100px,1fr) 70px 74px 352px;column-gap:10px}.jl-act.mr-act{grid-template-columns:150px 68px 68px 42px}}
+@media(max-width:760px){.mr-head{display:none}.jl-row.mr{height:auto;padding:10px 12px;grid-template-columns:24px minmax(0,1fr) auto auto;grid-template-areas:"cb pt co un" "cb kl mt mt" "ac ac ac ac";row-gap:6px}
+  .jl-row.mr>.jl-cb{grid-area:cb}.jl-row.mr>.pt{grid-area:pt}.jl-row.mr>.kl{grid-area:kl;font-size:13px}.jl-row.mr>.mt{grid-area:mt;text-align:right;align-items:flex-end}.jl-row.mr>.col{grid-area:co}.jl-row.mr>.un{grid-area:un}.jl-row.mr>.jl-act{grid-area:ac;grid-template-columns:minmax(0,1fr) 68px 68px 44px}}
 .mjd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .mjd-grid .tkj-m b{font-size:14px;overflow-wrap:anywhere}
 /* İşlerim — sade liste (2.15.0) */
@@ -4503,7 +4504,7 @@ function millCounts() {
 function millVisible() {
   let list = millFilter === 'done' ? millDoneToday.slice() : millJobs.filter(j => millFilter === 'all' || millStateOf(j) === millFilter);
   const q = millSearch.trim().toLocaleLowerCase('tr-TR');
-  if (q) list = list.filter(j => [j.patient, j.drName, displayDoctorName(j.drName), j.type, millDiskKey(j), String(j.id), _jobTeeth(j), j.mill && j.mill.machine, j.mill && j.mill.disk].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)));
+  if (q) list = list.filter(j => [j.patient, j.drName, displayDoctorName(j.drName), j.type, millMaterial(j), millDiskKey(j), String(j.id), _jobTeeth(j), j.mill && j.mill.machine, j.mill && j.mill.disk].some(v => String(v || '').toLocaleLowerCase('tr-TR').includes(q)));
   if (millFilter !== 'done') list.sort((a, b) => millUrgency(a).rank - millUrgency(b).rank || String(a.dateout || '9').localeCompare(String(b.dateout || '9')) || a.id - b.id);
   return list;
 }
@@ -4567,6 +4568,25 @@ function renderMillSelBar() {
     <button type="button" class="btn btn-outline" onclick="millClearSel()">✕ Seçimi kaldır</button>`;
   bar.classList.remove('hidden');
 }
+// Kazınacak materyal: önce siparişteki materyal, yoksa iş türünden anlaşılır (Zirkonya, E.max, PMMA…)
+function _matNorm(t) {
+  const u = String(t || '').toLocaleUpperCase('tr-TR');
+  if (!u.trim()) return '';
+  if (/Z[İI]RK|ZIRC/.test(u)) return 'Zirkonya';
+  if (/E\.?\s?MAX|L[İI]TYUM|LITHIUM/.test(u)) return 'E.max';
+  if (/PMMA/.test(u)) return 'PMMA';
+  if (/T[İI]TAN/.test(u)) return 'Titanyum';
+  if (/KOBALT|KROM|CR.?CO/.test(u)) return 'Kobalt krom';
+  if (/KOMPOZ[İI]T/.test(u)) return 'Kompozit';
+  if (/LAM[İI]NE|VENEER/.test(u)) return 'Lamine';
+  if (/METAL.*PORSELEN|PORSELEN.*METAL/.test(u)) return 'Metal destekli porselen';
+  if (/\bWAX\b|\bMUM\b/.test(u)) return 'Wax';
+  return '';
+}
+function millMaterial(j) {
+  const ex = (j && ((j.orderForm && j.orderForm.material) || j.material)) || '';
+  return _matNorm(ex) || String(ex).trim() || _matNorm(j && j.type) || '';
+}
 function millRowHtml(j) {
   const st = millStateOf(j), df = _millArr(j.designFiles), sel = _millSel.has(j.id);
   const clinic = displayDoctorName(j.drName) || '—';
@@ -4578,6 +4598,7 @@ function millRowHtml(j) {
     <input type="checkbox" class="jl-cb" ${sel ? 'checked' : ''} onchange="millToggleSel(${j.id}, this.checked)" aria-label="${escHtml(j.patient || 'İş')} seç">
     <div class="mr-c pt" title="${escHtml(j.patient || '')}">${_millDotHtml(j)}${escHtml(j.patient || '—')}</div>
     <div class="mr-c kl" title="${escHtml(clinic)}">${escHtml(clinic)}</div>
+    <div class="mr-c mt" title="${escHtml((millMaterial(j) || '—') + (j.type ? ' · ' + j.type : ''))}">${millMaterial(j) ? `<b>${escHtml(millMaterial(j))}</b>` : '<span class="mr-no">—</span>'}${j.type ? `<small>${escHtml(j.type)}</small>` : ''}</div>
     <div class="mr-c col">${col ? `<b>${escHtml(col)}</b>` : '—'}</div>
     <div class="mr-c un">${millUnitsHtml(j)}</div>
     <div class="jl-act mr-act">
@@ -4595,7 +4616,7 @@ function _millDotHtml(j) {
   if (u.cls === 'today') return '<span class="mr-dot today" title="Bugün teslim" role="img" aria-label="Bugün teslim"></span>';
   return '<span class="mr-dot" aria-hidden="true"></span>';
 }
-function _millHeadHtml() { return '<div class="mr-head" aria-hidden="true"><span></span><span>Hasta<span class="mr-leg"><i class="mr-dot late"></i>gecikti<i class="mr-dot today"></i>bugün</span></span><span>Klinik</span><span>Renk</span><span>Üye</span><span class="r">İşlemler</span></div>'; }
+function _millHeadHtml() { return '<div class="mr-head" aria-hidden="true"><span></span><span>Hasta<span class="mr-leg"><i class="mr-dot late"></i>gecikti<i class="mr-dot today"></i>bugün</span></span><span>Klinik</span><span>Materyal / iş</span><span>Renk</span><span>Üye</span><span class="r">İşlemler</span></div>'; }
 // ── Kazıma iş ayrıntısı (2.19.0): satıra tıklayınca; teslim, iş türü, materyal, dişler,
 // tasarımcı, makine, notlar, dosyalar ve geri al / sorun bildir burada ──
 let _millJobId = null;
@@ -4634,7 +4655,7 @@ function _millJobRender() {
   const j = findAnyJob(_millJobId);
   if (!j) { millJobClose(); return; }
   const id = Number(j.id), st = millStateOf(j), u = millUrgency(j), mi = j.mill || {}, df = _millArr(j.designFiles);
-  const mat = (j.orderForm && j.orderForm.material) || j.material || '';
+  const mat = millMaterial(j);
   const col = j.toothColor || j.color || (j.orderForm && j.orderForm.color) || '';
   const teeth = _jobTeeth(j);
   const box = (l, v) => `<div class="tkj-m"><span>${l}</span>${v}</div>`;
@@ -4645,7 +4666,7 @@ function _millJobRender() {
     + box('Renk', `<b>${escHtml(col || '—')}</b>`)
     + box('Klinik', `<b>${escHtml(displayDoctorName(j.drName) || '—')}</b>`)
     + box('İş türü', `<b>${escHtml(j.type || '—')}</b>`)
-    + box('Materyal', `<b>${escHtml(mat || 'belirtilmemiş')}</b>`)
+    + box('Kazınacak materyal', `<b style="color:#0E6B6B">${escHtml(mat || 'belirtilmemiş')}</b>`)
     + box('Dişler', `<b>${escHtml(teeth || '—')}</b>`)
     + box('Tasarım', `<b>${escHtml(j.techName || '—')}</b>`)
     + (st === 'machine' ? box('Makine', `<b>${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}</b>${mi.startedAt ? `<small>${escHtml(_millTime(mi.startedAt))}'de başladı${mi.startedBy ? ' · ' + escHtml(mi.startedBy) : ''}</small>` : ''}`) : '');
@@ -4717,10 +4738,12 @@ function millStartDialog(ids) {
   if (!_millDlgIds.length) return;
   const noFile = _millDlgIds.filter(id => !_millArr((findAnyJob(id) || {}).designFiles).length);
   const dl = (id, f) => `<datalist id="${id}">${_millRecent(f).map(v => `<option value="${escHtml(v)}">`).join('')}</datalist>`;
-  const names = _millDlgIds.map(id => { const j = findAnyJob(id); return `${escHtml(j.patient || '—')} <span class="mill-id">#${id}</span> <b>(${millUnits(j)} üye)</b>`; }).join(', ');
+  const names = _millDlgIds.map(id => { const j = findAnyJob(id); return `${escHtml(j.patient || '—')} <span class="mill-id">#${id}</span> <b>(${millUnits(j)} üye${millMaterial(j) ? ' · ' + escHtml(millMaterial(j)) : ''})</b>`; }).join(', ');
+  const mats = [...new Set(_millDlgIds.map(id => millMaterial(findAnyJob(id) || {})).filter(Boolean))];
   const unitSum = _millDlgIds.reduce((a, id) => a + millUnits(findAnyJob(id) || {}), 0);
   millModal(`<h3>▶ Makineye al</h3>
     <p class="mill-dlg-sub">${_millDlgIds.length > 1 ? `<b>${_millDlgIds.length} iş · ${unitSum} üye</b>: ` : ''}${names}</p>
+    ${mats.length > 1 ? `<div class="mill-issue">⚠️ Seçili işlerde farklı materyaller var: <b>${escHtml(mats.join(', '))}</b> — aynı diske sığmayabilir.</div>` : mats.length === 1 ? `<p class="mill-dlg-sub">Materyal: <b style="color:#0E6B6B">${escHtml(mats[0])}</b></p>` : ''}
     ${noFile.length ? `<div class="mill-issue">📂 ${noFile.length} işte tasarım dosyası yok — yine de devam edebilirsiniz.</div>` : ''}
     <label class="mill-lbl">Makine<input id="mill-in-machine" class="inp" list="mill-dl-machine" maxlength="60" placeholder="örn. Imes 1" value="${escHtml(_millRecent('machine')[0] || '')}"></label>${dl('mill-dl-machine', 'machine')}
     <label class="mill-lbl">Disk / blok <small>(isteğe bağlı — lot no, renk, kalınlık)</small><input id="mill-in-disk" class="inp" list="mill-dl-disk" maxlength="60" placeholder="örn. Zr A2 98×16 · lot 2411"></label>${dl('mill-dl-disk', 'disk')}
@@ -5907,6 +5930,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.24.0", "d": "18.12.2026", "t": "Kazımada materyal görünümü", "items": ["Kazıma sırasında her işin satırında artık kazınacak materyal görünür (Zirkonya, E.max, PMMA, Titanyum…); altında iş türü yazar", "Sipariş formunda materyal seçilmemişse materyal iş türünden anlaşılır", "İş ayrıntısında 'Kazınacak materyal' alanı, Makineye al penceresinde işlerin materyali; farklı materyaller seçildiyse uyarı çıkar", "Kazıma aramasında materyal adıyla da arama yapılabilir"]},
   {"v": "2.23.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.22.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Pencerede Bir daha sorma bağlantısıyla kapatılabilir.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
   {"v": "2.21.0", "d": "17.12.2026", "t": "Sipariş formunda dosya, tasarım kilidi kalktı", "items": ["Sipariş Formu'nda 📦 Tarama ve 🎨 Tasarım dosyaları için iki ayrı alan var: dosyayı alana sürükleyin, 📂 Dosya seç ile seçin ya da alana tıklayıp Gezgin'den kopyaladığınız dosyaları Ctrl+V ile yapıştırın", "Ctrl+V yalnız seçili (son tıklanan) alana ekler; alan seçili değilse dosya eklenmez, tarama ile tasarım karışmaz", "Dosyalar \"Onaya Gönder\"e basınca yüklenir ve işe eklenir; laboratuvar onaylayınca iş bu dosyalarla açılır. Yükleme başarısız olursa form gönderilmez", "Tasarım silinince yükleme alanının \"Yükleme kapalı\" demesi düzeltildi: tasarım yoksa iş tamamlanana kadar yeniden yüklenebilir", "Onaylı ya da kazımaya gönderilmiş tasarım da revize edilebilir (🔁 Revize Yükle); yeni dosya tasarımı yeniden kontrole gönderir"]},
