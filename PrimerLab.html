@@ -5456,6 +5456,9 @@ function renderDoneJobs() {
       <td>${jobFileActs(j)}</td>
       <td>${deliveryButtonHtml(j)}</td>
       <td class="c-act"><div class="row-acts">
+        ${/GE[ÇC][İI]C[İI]|TEMP/.test(String(j.type || '').toLocaleUpperCase('tr-TR'))
+          ? `<button class="btn btn-sm btn-primary" title="Bu geçici işten daimi sipariş formu aç — hekim, hasta, dişler ve tarama dosyaları aktarılır" onclick="convertDoneJobToOrder(${j.id})">➜ Daimiye çevir</button>`
+          : `<button class="btn btn-sm btn-outline" title="Bu işten yeni sipariş formu aç (hekim, hasta, dişler, dosyalar aktarılır)" onclick="convertDoneJobToOrder(${j.id})">📋 Yeni iş</button>`}
         <button class="btn btn-sm btn-outline" title="QR iş kartı" onclick="openCaseQrModal([${j.id}])">🏷️</button>
         <button class="btn btn-sm btn-outline" title="Bu iş hakkında sohbet" onclick="goToJobChat(${j.id})">💬</button>
         <button class="btn btn-sm btn-outline" title="Düzelt (adet, fiyat, renk vb.)" onclick="openJobEditModal(${j.id})">🛠️</button>
@@ -11161,7 +11164,9 @@ function submitOrderForm() {
 
   saveDB();
   updateBadges();
+  const _fromDone = _ofConvertFrom; _ofConvertFrom = null;
   if (_millDirect) { try { createdIds.forEach(i => approvePendingJob(i, true)); toast('🏭 Kazıma hekimi: iş doğrudan Kazıma sırasına gönderildi', 'success'); } catch (e) { console.error(e); } }
+  else if (_fromDone) { try { createdIds.forEach(i => approvePendingJob(i, true)); toast(`✅ #${_fromDone} işinden yeni sipariş Devam Eden İşler'e aktarıldı — formu yazdırabilirsiniz`, 'success'); } catch (e) { console.error(e); } }
   _lastSubmittedOrderFormId = createdIds[0];
   _lastSubmittedOrderGroupId = multiLine ? groupId : null;
 
@@ -11209,6 +11214,7 @@ function submitOrderForm() {
 
 function newOrderForm() {
   if (!confirm('Yeni bir form açılsın mı? (Mevcut form temizlenecek)')) return;
+  _ofConvertFrom = null;
   document.getElementById('of-doctor-sel').value = '';
   _orderJobTypePrices = [];
   renderOrderJobTypeLines();
@@ -11938,6 +11944,7 @@ function importDoctorSubmissionToOrderForm(id) {
   showPage('order', document.querySelector('.nav-item[onclick*="\'order\'"]'));
 
   try {
+    _ofConvertFrom = null;
     _fillOrderFormFromSubmission(sub, id);
   } catch (err) {
     console.error('Hekimden gelen talep forma aktarılırken hata:', err);
@@ -12039,6 +12046,35 @@ function _fillOrderFormFromSubmission(sub, id) {
 }
 
 let _importedDoctorSubId = null;
+let _ofConvertFrom = null; // Tamamlanan bir işten (örn. geçici → daimi) açılan formun kaynak iş no'su
+
+// Tamamlanan işten yeni sipariş formu: hekim, hasta, renk, dişler ve tarama dosyaları aktarılır;
+// iş türünü (örn. geçici → daimi) formda istediğiniz gibi değiştirirsiniz. Gönderilince onay beklemeden Devam Eden İşler'e düşer.
+function convertDoneJobToOrder(jobId) {
+  const j = DB.jobs && DB.jobs[jobId];
+  if (!j) { toast('İş bulunamadı!', 'error'); return; }
+  showPage('order', document.querySelector('.nav-item[onclick*="\'order\'"]'));
+  try {
+    _importedDoctorSubId = null;
+    const of = j.orderForm || {};
+    const teeth = (Array.isArray(of.teeth) && of.teeth.length ? of.teeth : (Array.isArray(j.teeth) ? j.teeth : [])).map(Number).filter(n => n > 0);
+    _fillOrderFormFromSubmission({ drId: j.drId, doctorName: j.drName, patient: j.patient, color: j.toothColor || j.color || of.color || '', teeth, jobTypes: [], notes: '' }, null);
+    _ofConvertFrom = jobId;
+    const old = String(j.type || '').trim();
+    const notesEl = document.getElementById('of-notes');
+    if (notesEl) notesEl.value = (`DAİMİ ÜRETİM — #${jobId}${old ? ' (' + old + ')' : ''} işinden aktarıldı.` + (of.notes ? '\n' + of.notes : '')).toLocaleUpperCase('tr-TR');
+    const dateEl = document.getElementById('of-dateout'); if (dateEl) dateEl.value = '';
+    const srcFiles = (Array.isArray(j.files) ? j.files : (j.files && typeof j.files === 'object' ? Object.values(j.files) : [])).filter(f => f && f.url);
+    _ofFiles = srcFiles.map(f => Object.assign({}, f, { uploading: false, error: false }));
+    _ofUploadKey = null; renderOrderFiles();
+    const sb = document.getElementById('of-submit-btn');
+    if (sb) { sb.disabled = false; sb.style.opacity = ''; sb.style.cursor = ''; sb.title = ''; }
+    toast(`📋 #${jobId} işinden form açıldı — iş türünü ve teslim tarihini seçip "Onaya Gönder"e basın; iş doğrudan Devam Eden İşler'e düşer`, 'info');
+  } catch (err) {
+    console.error(err);
+    toast('❌ Form açılamadı: ' + (err && err.message ? err.message : err), 'error');
+  }
+}
 
 function markDoctorSubmissionTransferred(id) {
   if (!id) return;
@@ -15682,6 +15718,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.33.0", "d": "18.12.2026", "t": "Geçici işi daimiye çevirme", "items": ["Tamamlanan İşler'de geçici işlerin yanında ➜ Daimiye çevir düğmesi (diğer işlerde 📋 Yeni iş) eklendi", "Düğme Sipariş Formu'nu açar: hekim, hasta, renk, dişler ve tarama dosyaları aktarılır; iş türünü (geçici yerine daimi) ve teslim tarihini istediğiniz gibi seçersiniz", "Formu Onaya Gönder deyince yeni iş onay beklemeden Devam Eden İşler'e düşer; form açık kalır, yazdırabilirsiniz. Eski geçici iş Tamamlananlar'da kalır"]},
   {"v": "2.32.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.31.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Hekim kartına 🏭 Kazıma Hekimi seçeneği eklendi (Hekim Ekle ve hekim düzenleme penceresi); listede etiketle görünür", "Kazıma hekiminden gelen iş, tasarım dosyası varsa onay beklemeden doğrudan Kazıma sırasına gönderilir (Sipariş Formu ile girilen işlerde de)", "Hekimden gelen hazır tasarım dosyası artık Onay Bekleyen iş kaydında da tasarım olarak tutuluyor"]},
   {"v": "2.30.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Ayarlar'da 📁 İndirme Klasörü kartından açılıp kapatılır.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
