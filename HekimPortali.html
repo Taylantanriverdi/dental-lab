@@ -2280,7 +2280,7 @@ function removeFile(idx) {
 const Viewer3D = (() => {
   const EXT_RE = /\.(stl|ply|obj)$/i;
   const VIEW_RE = /\.(stl|ply|obj|zip)$/i;
-  let gl = null, canvas = null, prog = null, meshes = [], cam = null, raf = 0, ui = null, _abort = null;
+  let gl = null, canvas = null, prog = null, bgProg = null, bgBuf = null, meshes = [], cam = null, raf = 0, ui = null, _abort = null;
 
   const isViewable = name => VIEW_RE.test(String(name || ''));
   // ── ZIP: içindeki STL/PLY/OBJ dosyaları çıkarılır (tarayıcının kendi açıcısıyla) ──
@@ -2504,12 +2504,12 @@ const Viewer3D = (() => {
 
   // ── Parça türleri (exocad'deki gibi dosya adından tanınır) ──
   const ROLES = {
-    upper:  { label: 'Üst çene',    tint: [0.94, 0.90, 0.82], o: 1 },
-    lower:  { label: 'Alt çene',    tint: [0.84, 0.87, 0.90], o: 2 },
-    prep:   { label: 'Preparasyon', tint: [0.94, 0.90, 0.82], o: 3 },
-    antag:  { label: 'Antagonist',  tint: [0.84, 0.87, 0.90], o: 4 },
+    upper:  { label: 'Üst çene',    tint: [0.91, 0.78, 0.62], o: 1 },
+    lower:  { label: 'Alt çene',    tint: [0.88, 0.79, 0.66], o: 2 },
+    prep:   { label: 'Preparasyon', tint: [0.93, 0.74, 0.60], o: 3 },
+    antag:  { label: 'Antagonist',  tint: [0.78, 0.80, 0.84], o: 4 },
     bite:   { label: 'Kapanış',     tint: [0.45, 0.68, 0.86], o: 5, alpha: 0.5 },
-    design: { label: 'Tasarım',     tint: [0.98, 0.86, 0.52], o: 6 },
+    design: { label: 'Tasarım',     tint: [0.98, 0.95, 0.86], o: 6 },
     other:  { label: 'Model',       tint: [0.80, 0.88, 0.76], o: 7 }
   };
   const OTHER_TINTS = [[0.80, 0.88, 0.76], [0.90, 0.78, 0.80], [0.85, 0.82, 0.92], [0.72, 0.82, 0.86]];
@@ -2539,9 +2539,10 @@ const Viewer3D = (() => {
     void main(){gl_Position=mvp*vec4(p,1.0);vn=(mv*vec4(n,0.0)).xyz;vc=c;}`;
   const FS = `precision mediump float;varying vec3 vn;varying vec3 vc;uniform vec3 tint;uniform float useCol;uniform float alpha;
     void main(){vec3 N=normalize(vn);if(N.z<0.0)N=-N;
-    float k=max(dot(N,normalize(vec3(-0.35,0.5,0.8))),0.0);float f=max(dot(N,normalize(vec3(0.55,-0.25,0.8))),0.0);
-    vec3 base=mix(tint,vc,useCol);vec3 H=normalize(normalize(vec3(-0.35,0.5,0.8))+vec3(0.0,0.0,1.0));float s=pow(max(dot(N,H),0.0),40.0)*0.35;
-    vec3 col=base*(0.18+0.66*k+0.24*f)+vec3(s);gl_FragColor=vec4(col,alpha);}`;
+    float hl=max(N.z,0.0);float k=max(dot(N,normalize(vec3(-0.3,0.55,0.78))),0.0);float f=max(dot(N,normalize(vec3(0.6,-0.3,0.75))),0.0);
+    vec3 base=mix(tint,vc,useCol);vec3 H=normalize(normalize(vec3(-0.3,0.55,0.78))+vec3(0.0,0.0,1.0));float s=pow(max(dot(N,H),0.0),48.0)*0.20;
+    float rim=pow(1.0-hl,3.0)*0.10;
+    vec3 col=base*(0.22+0.44*hl+0.30*k+0.16*f)+vec3(s)+vec3(rim)*vec3(0.75,0.85,1.0);gl_FragColor=vec4(col,alpha);}`;
 
   function initGL() {
     gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true }) || canvas.getContext('experimental-webgl');
@@ -2552,12 +2553,48 @@ const Viewer3D = (() => {
     gl.linkProgram(prog); gl.useProgram(prog);
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // exocad tarzı mavi-gri degrade zemin
+    bgProg = gl.createProgram();
+    gl.attachShader(bgProg, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying float t;void main(){t=a.y*0.5+0.5;gl_Position=vec4(a,0.0,1.0);}'));
+    gl.attachShader(bgProg, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float t;void main(){vec3 top=vec3(0.42,0.51,0.60);vec3 bot=vec3(0.11,0.16,0.22);gl_FragColor=vec4(mix(bot,top,smoothstep(0.0,1.0,t)),1.0);}'));
+    gl.linkProgram(bgProg);
+    bgBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   }
 
+  // exocad gibi yumuşak (pürüzsüz) gölgeleme: ortak köşelerin normalleri ortalanır; keskin kenarlar (>~60°) korunur
+  function smoothNormals(pos, fn) {
+    const nv = pos.length / 3; let cap = 1; while (cap < nv * 2) cap <<= 1; const mask = cap - 1;
+    const tx = new Int32Array(cap), ty = new Int32Array(cap), tz = new Int32Array(cap), tid = new Int32Array(cap).fill(-1);
+    const vid = new Int32Array(nv), sum = new Float32Array(nv * 3); let nu = 0;
+    for (let i = 0; i < nv; i++) {
+      const ix = Math.round(pos[i * 3] * 1000), iy = Math.round(pos[i * 3 + 1] * 1000), iz = Math.round(pos[i * 3 + 2] * 1000);
+      let h = (Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(iz, 83492791)) & mask;
+      while (tid[h] >= 0 && (tx[h] !== ix || ty[h] !== iy || tz[h] !== iz)) h = (h + 1) & mask;
+      if (tid[h] < 0) { tid[h] = nu++; tx[h] = ix; ty[h] = iy; tz[h] = iz; }
+      const id = tid[h]; vid[i] = id;
+      sum[id * 3] += fn[i * 3]; sum[id * 3 + 1] += fn[i * 3 + 1]; sum[id * 3 + 2] += fn[i * 3 + 2];
+    }
+    const out = new Float32Array(fn.length);
+    for (let i = 0; i < nv; i++) {
+      const id = vid[i] * 3, sx = sum[id], sy = sum[id + 1], sz = sum[id + 2], l = Math.hypot(sx, sy, sz) || 1;
+      const d = (sx * fn[i * 3] + sy * fn[i * 3 + 1] + sz * fn[i * 3 + 2]) / l;
+      if (d > 0.5) { out[i * 3] = sx / l; out[i * 3 + 1] = sy / l; out[i * 3 + 2] = sz / l; }
+      else { out[i * 3] = fn[i * 3]; out[i * 3 + 1] = fn[i * 3 + 1]; out[i * 3 + 2] = fn[i * 3 + 2]; }
+    }
+    return out;
+  }
+  function smoothLater(m) {
+    setTimeout(() => {
+      if (!gl || meshes.indexOf(m) < 0 || !m.pos || m.count > 3000000) return;
+      try { const sn = smoothNormals(m.pos, m.nrm); gl.bindBuffer(gl.ARRAY_BUFFER, m.nb); gl.bufferData(gl.ARRAY_BUFFER, sn, gl.STATIC_DRAW); m.smooth = true; draw(); } catch (e) {}
+    }, 80);
+  }
   function upload(data, tint) {
     const mk = arr => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; };
     const nr = normalsFor(data.pos);
-    return { pb: mk(data.pos), nb: mk(nr), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col, alpha: 1, pos: data.pos, nrm: nr };
+    const mo = { pb: mk(data.pos), nb: mk(nr), cb: data.col ? mk(data.col) : null, count: data.pos.length / 3, tint, visible: true, hasCol: !!data.col, alpha: 1, pos: data.pos, nrm: nr };
+    smoothLater(mo); return mo;
   }
 
   function bounds() {
@@ -2939,6 +2976,13 @@ const Viewer3D = (() => {
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       gl.viewport(0, 0, w, h);
       gl.clearColor(0.27, 0.33, 0.37, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (bgProg) {
+        gl.disable(gl.DEPTH_TEST); gl.useProgram(bgProg);
+        const la = gl.getAttribLocation(bgProg, 'a'); gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+        gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(la);
+        gl.enable(gl.DEPTH_TEST); gl.useProgram(prog);
+      }
       const P = persp(0.75, w / Math.max(1, h), cam.r * 0.02, cam.dist + cam.r * 6);
       let MV = trans(-cam.c[0], -cam.c[1], -cam.c[2]);
       MV = mul(R, MV);
@@ -2963,7 +3007,25 @@ const Viewer3D = (() => {
       gl.enable(gl.BLEND); gl.depthMask(false);
       meshes.forEach(m => { if (m.visible && m.alpha < 1) one(m); });
       gl.depthMask(true); gl.disable(gl.BLEND);
+      drawAxes();
     });
+  }
+  // exocad gibi sol altta küçük eksen göstergesi (X kırmızı · Y yeşil · Z mavi)
+  function drawAxes() {
+    const cv = ui && ui.querySelector && ui.querySelector('.v3d-axes'); if (!cv || !cam) return;
+    const g = cv.getContext('2d'), S = cv.width, c = S / 2, L = S * 0.34;
+    const Vr = mul(rotX(cam.pitch), mul(rotY(cam.yaw), R));
+    g.clearRect(0, 0, S, S);
+    const ax = [['X', '#e5484d', Vr[0], Vr[1], Vr[2]], ['Y', '#3fb950', Vr[4], Vr[5], Vr[6]], ['Z', '#4c8dff', Vr[8], Vr[9], Vr[10]]].sort((p, q) => p[4] - q[4]);
+    g.font = '700 11px Onest,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineCap = 'round';
+    ax.forEach(([n, col, x, y, z]) => {
+      const ex = c + x * L, ey = c - y * L;
+      g.globalAlpha = z < -0.2 ? 0.45 : 1; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(c, c); g.lineTo(ex, ey); g.stroke();
+      g.beginPath(); g.arc(ex, ey, 6.5, 0, 6.2832); g.fill();
+      g.fillStyle = '#fff'; g.fillText(n, ex, ey + 0.5);
+    });
+    g.globalAlpha = 1;
   }
 
   // ── Dokunma / fare ──
@@ -2989,7 +3051,7 @@ const Viewer3D = (() => {
           const rt = [Vr[0], Vr[4], Vr[8]], upv = [Vr[1], Vr[5], Vr[9]];
           setDesignT(mul(trans((rt[0] * dx - upv[0] * dy) * k, (rt[1] * dx - upv[1] * dy) * k, (rt[2] * dx - upv[2] * dy) * k), getDesignT()));
         }
-        else if (last.btn === 2 || e.shiftKey) { const k = cam.dist / canvas.clientHeight; cam.px += dx * k; cam.py -= dy * k; }
+        else if (last.btn === 2 || last.btn === 1 || e.shiftKey) { const k = cam.dist / canvas.clientHeight; cam.px += dx * k; cam.py -= dy * k; }
         else { cam.yaw += dx * 0.008; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + dy * 0.008)); }
         last = { x: e.clientX, y: e.clientY, btn: last.btn }; draw();
       } else if (pts.size === 2 && last && last.d) {
@@ -3001,7 +3063,14 @@ const Viewer3D = (() => {
     });
     const up = e => { pts.delete(e.pointerId); last = pts.size === 1 ? Object.assign({ btn: 0 }, [...pts.values()][0]) : null; };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-    canvas.addEventListener('wheel', e => { e.preventDefault(); _userMoved = true; if (!cam) return; cam.dist = Math.max(cam.r * 0.25, Math.min(cam.r * 20, cam.dist * Math.exp(e.deltaY * 0.0015))); draw(); }, { passive: false });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault(); _userMoved = true; if (!cam) return;
+      // exocad gibi: tekerlek imlecin altındaki noktaya doğru yakınlaştırır
+      const nd = Math.max(cam.r * 0.25, Math.min(cam.r * 20, cam.dist * Math.exp(e.deltaY * 0.0015))), f = nd / cam.dist;
+      const rc = canvas.getBoundingClientRect(), kk = 2 * cam.dist * Math.tan(0.375) / Math.max(1, rc.height);
+      const cx = (e.clientX - rc.left - rc.width / 2) * kk, cy = -(e.clientY - rc.top - rc.height / 2) * kk;
+      cam.px += cx * (f - 1); cam.py += cy * (f - 1); cam.dist = nd; draw();
+    }, { passive: false });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('resize', draw);
   }
@@ -3057,9 +3126,9 @@ const Viewer3D = (() => {
     const my = ++_sess; _userMoved = false;
     ui = document.createElement('div');
     ui.className = 'v3d' + (mini ? ' v3d-mini' : ''); ui.setAttribute('role', 'dialog'); ui.setAttribute('aria-modal', mini ? 'false' : 'true'); ui.setAttribute('aria-label', '3D tarama görüntüleyici');
-    ui.innerHTML = `<div class="v3d-top"><div class="v3d-t"><b></b><small>Döndür: sürükle · Kaydır: sağ tık / Shift · Yakınlaştır: tekerlek / iki parmak</small></div>
+    ui.innerHTML = `<div class="v3d-top"><div class="v3d-t"><b></b><small>Döndür: sol tuş · Kaydır: sağ / orta tuş · Yakınlaştır: tekerlek / iki parmak</small></div>
       <button type="button" class="v3d-btn" data-act="reset" aria-label="Görünümü sıfırla">⟲</button><button type="button" class="v3d-btn" data-act="close" aria-label="Kapat">✕</button></div>
-      <div class="v3d-stage"><canvas></canvas><div class="v3d-views" role="toolbar" aria-label="Görünüm"></div><div class="v3d-msg" aria-live="polite"></div></div>
+      <div class="v3d-stage"><canvas></canvas><div class="v3d-views" role="toolbar" aria-label="Görünüm"></div><canvas class="v3d-axes" width="84" height="84" aria-hidden="true" style="position:absolute;left:10px;bottom:10px;width:84px;height:84px;pointer-events:none;opacity:.95"></canvas><div class="v3d-msg" aria-live="polite"></div></div>
       <div class="v3d-files"></div>`;
     ui.querySelector('.v3d-t b').textContent = title || '3D tarama';
     document.body.appendChild(ui);
@@ -5348,6 +5417,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.17.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.16.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Kazıma hekimi olarak işaretli hesaplarda tasarım kaynağı seçimi gizlenir; yalnızca hazır tasarım dosyası yüklenir ve iş doğrudan kazımaya alınır"]},
   {"v": "2.15.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Pencerede Bir daha sorma bağlantısıyla kapatılabilir.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
   {"v": "2.14.0", "d": "16.12.2026", "t": "İşlerinizi adım adım takip edin", "items": ["Gönderdiğim İşler kartında her iş artık gerçek aşamasını gösterir: Tasarımda, Tasarım kontrolde, Kazıma sırasında, Kazılıyor, Sinterde, Makyajda, Son kontrolde, Hazır, Teslim edildi; altında ilerleme çubuğu var", "Bir işe tıklayınca aşamalar tek tek, geçtiği gün ve saatle görünür: Laboratuvara alındı → Tasarım → Kazıma · Sinter → Makyaj → Son kontrol · Hazır → Teslim", "Aynı pencereden \"Laboratuvara mesaj yaz\" ile o iş hakkında yazışabilirsiniz; yeni mesaj varsa kartta ve düğmede belirtilir", "İşlerim'deki Devam Eden İşler'de durum etiketine ya da Takip düğmesine basınca aynı takip penceresi açılır", "Talep henüz laboratuvar onayındaysa takip ve mesajlaşma onaydan sonra açılır"]},
