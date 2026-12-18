@@ -1123,6 +1123,51 @@ function credUse(c, userInputId, passInputId, loginFn, submit) {
     rtdb.ref(dbRoot + '/pass').once('value').then(snap => { dbPass = snap.val() || '0000'; }).catch(() => {});
   }
 })();
+async function staffSecureLogin() {
+  const inp = document.getElementById('lock-password');
+  const btn = document.getElementById('lock-login-btn');
+  const pw = inp.value;
+  if (!pw) return;
+  btn.disabled = true; btn.textContent = 'Giriş yapılıyor…';
+  document.getElementById('lock-msg').innerText = '';
+  try {
+    await applyRemember();
+    const r = await signInWithCandidates(STAFF_EMAIL, pw);
+    credSave('personel', r.pw);
+    inp.value = '';
+    // Aynı hesap zaten hatırlanıyorsa Firebase yeni olay göndermez — doğrudan doğrula
+    await verifyStaffRole(r.cred.user || fbAuth.currentUser);
+  } catch (err) {
+    const code = err && err.code || '';
+    document.getElementById('lock-msg').innerText = '❌ ' + authErrText(code, 'Hatalı şifre! Personel şifresi, 4 haneli program şifresi değildir — Yönetim Sistemi → Ayarlar → Güvenlik kartında yazar.');
+  }
+  btn.disabled = false; btn.textContent = 'Giriş Yap';
+}
+let _verifyingStaff = null;
+function verifyStaffRole(user) {
+  if (_unlocked || !user) return Promise.resolve();
+  if (_verifyingStaff) return _verifyingStaff;
+  _verifyingStaff = (async () => {
+    try {
+      const role = (await rtdb.ref('roles/' + user.uid).once('value')).val();
+      if (_unlocked) return;
+      if (!role || role.role !== 'staff' || role.ws !== WORKSPACE) {
+        await fbAuth.signOut();
+        document.getElementById('lock-msg').innerText = '❌ Şifre doğru ama personel hesabının yetkisi eksik. Yönetim Sistemi → Ayarlar → Güvenlik → "🛠 Personel hesabını onar"a basıp tekrar deneyin.';
+        return;
+      }
+      _unlocked = true;
+      document.getElementById('lock-screen').style.display = 'none';
+      startApp();
+    } catch (e) {
+      const c = String(e && (e.code || e.message) || '');
+      document.getElementById('lock-msg').innerText = /permission/i.test(c)
+        ? '❌ Şifre doğru ama veritabanı izin vermedi. Yönetim Sistemi → Ayarlar → Güvenlik kartından veritabanı kurallarını kopyalayıp Firebase\'de yeniden yayınlayın.'
+        : '❌ Sunucuya bağlanılamadı (' + c.slice(0, 60) + ').';
+    } finally { _verifyingStaff = null; }
+  })();
+  return _verifyingStaff;
+}
 const escHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 // Sadece http(s) bağlantılar — "javascript:" gibi linkler etkisiz kalır
 const safeUrl = u => { u = String(u || ''); return /^https?:\/\//i.test(u) ? escHtml(u) : '#'; };
