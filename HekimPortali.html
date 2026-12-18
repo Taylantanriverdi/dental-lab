@@ -5330,6 +5330,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.15.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Pencerede Bir daha sorma bağlantısıyla kapatılabilir.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},
   {"v": "2.14.0", "d": "16.12.2026", "t": "İşlerinizi adım adım takip edin", "items": ["Gönderdiğim İşler kartında her iş artık gerçek aşamasını gösterir: Tasarımda, Tasarım kontrolde, Kazıma sırasında, Kazılıyor, Sinterde, Makyajda, Son kontrolde, Hazır, Teslim edildi; altında ilerleme çubuğu var", "Bir işe tıklayınca aşamalar tek tek, geçtiği gün ve saatle görünür: Laboratuvara alındı → Tasarım → Kazıma · Sinter → Makyaj → Son kontrol · Hazır → Teslim", "Aynı pencereden \"Laboratuvara mesaj yaz\" ile o iş hakkında yazışabilirsiniz; yeni mesaj varsa kartta ve düğmede belirtilir", "İşlerim'deki Devam Eden İşler'de durum etiketine ya da Takip düğmesine basınca aynı takip penceresi açılır", "Talep henüz laboratuvar onayındaysa takip ve mesajlaşma onaydan sonra açılır"]},
   {"v": "2.13.0", "d": "16.12.2026", "t": "Dosyalar Ctrl+V ile yapıştırılabiliyor", "items": ["Bilgisayarda Gezgin'de kopyalanan tarama/tasarım dosyaları yeni iş formundaki yükleme alanına Ctrl+V ile yapıştırılabiliyor", "Gönderilmiş bir işe dosya eklerken de yapıştırma çalışıyor; klasör yapıştırılamaz, içindeki dosyalar kopyalanmalı"]},
   {"v": "2.12.4", "d": "16.12.2026", "t": "3D: yalnız tasarım seçeneği", "items": ["3D görüntüleyici gerektiğinde yalnız tasarımı (tarama olmadan) gösterebiliyor; bu sürümde Kazıma Paneli'nde kullanılıyor, bu ekranda görünen bir değişiklik yok"]},
@@ -5609,5 +5610,79 @@ function withPrintBar(html) {
 </script>
 <style>.paste-flash{outline:3px solid #0E6B6B !important;outline-offset:2px;transition:outline-color .3s}</style>
 
+<script>
+// ── İndirme klasörünü seçme ─────────────────────────────────────────
+// Dosya (zip, yedek, yazdırma…) indirilirken "İndirilenler"e doğrudan inmez;
+// bilgisayardaki klasör seçme penceresi açılır. Pencere en son seçilen
+// klasörü hatırlar. Desteklemeyen tarayıcılarda (iPhone/Safari, Firefox)
+// dosyalar eskisi gibi normal iner. Ayar: dgDlSetMode('ask' | 'normal').
+(function () {
+  if (window.__dgDl) return; window.__dgDl = 1;
+  const canSave = typeof window.showSaveFilePicker === 'function', canDir = typeof window.showDirectoryPicker === 'function';
+  const mode = () => { try { return localStorage.getItem('dg_dl_mode') === 'normal' ? 'normal' : 'ask'; } catch (e) { return 'ask'; } };
+  window.dgDlSupported = canSave && !navigator.webdriver;
+  window.dgDlMode = () => window.dgDlSupported ? mode() : 'normal';
+  window.dgDlSetMode = m => { try { if (m === 'normal') localStorage.setItem('dg_dl_mode', 'normal'); else localStorage.removeItem('dg_dl_mode'); } catch (e) {} if (typeof window.dgDlUI === 'function') window.dgDlUI(); const b = document.getElementById('dg-dl-bar'); if (b && m === 'normal') flushNormal(); };
+  if (!window.dgDlSupported) return;
+  const origClick = HTMLAnchorElement.prototype.click;
+  let queue = [], timer = null, held = [];
+  const say = (m, t) => { try { if (typeof toast === 'function') toast(m, t || 'info'); } catch (e) {} };
+  const safe = n => String(n || 'dosya').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 150) || 'dosya';
+  HTMLAnchorElement.prototype.click = function () {
+    const a = this;
+    if (mode() === 'normal' || a.__dgSkip || !a.hasAttribute('download') || !/^(blob:|data:|https?:)/i.test(a.href)) return origClick.apply(a, arguments);
+    let name = a.getAttribute('download');
+    if (!name) { try { name = decodeURIComponent(new URL(a.href).pathname.split('/').pop()); } catch (e) {} }
+    const it = { name: safe(name), orig: () => { a.__dgSkip = 1; try { origClick.call(a); } finally { a.__dgSkip = 0; } } };
+    it.p = fetch(a.href).then(r => { if (!r.ok) throw new Error('http'); return r.blob(); });
+    it.p.catch(() => {});
+    queue.push(it); clearTimeout(timer); timer = setTimeout(() => { const items = queue.splice(0); run(items, true); }, 250);
+  };
+  async function writeTo(fh, it) { const blob = await it.p; const w = await fh.createWritable(); await w.write(blob); await w.close(); }
+  async function run(items, direct) {
+    try {
+      if (items.length === 1) {
+        const it = items[0], ext = (it.name.match(/\.([A-Za-z0-9]{1,8})$/) || [])[1];
+        const opt = { suggestedName: it.name, id: 'digicad-dl' };
+        if (ext) opt.types = [{ description: ext.toUpperCase() + ' dosyası', accept: { 'application/octet-stream': ['.' + ext] } }];
+        const fh = await window.showSaveFilePicker(opt);
+        await writeTo(fh, it);
+        say('💾 Kaydedildi: ' + fh.name, 'success');
+      } else if (canDir) {
+        const d = await window.showDirectoryPicker({ id: 'digicad-dl', mode: 'readwrite' });
+        const used = {};
+        for (const it of items) {
+          let n = it.name; if (used[n]) { const m = n.match(/^(.*?)(\.[^.]*)?$/); n = m[1] + ' (' + used[n] + ')' + (m[2] || ''); } used[it.name] = (used[it.name] || 0) + 1;
+          await writeTo(await d.getFileHandle(n, { create: true }), { p: it.p });
+        }
+        say('💾 ' + items.length + ' dosya klasöre kaydedildi: ' + d.name, 'success');
+      } else { items.forEach(i => i.orig()); }
+      closeBar(items);
+    } catch (e) {
+      if (e && e.name === 'AbortError') { say('İndirme iptal edildi', 'info'); closeBar(items); return; }
+      if (e && (e.name === 'SecurityError' || e.name === 'NotAllowedError') && direct) { showBar(items); return; }
+      // Okunamayan adres / beklenmeyen hata: normal indirmeye dön
+      items.forEach(i => { try { i.orig(); } catch (x) {} }); closeBar(items);
+    }
+  }
+  function closeBar(items) { held = held.filter(x => items.indexOf(x) < 0); if (!held.length) { const b = document.getElementById('dg-dl-bar'); if (b) b.remove(); } else renderBar(); }
+  function flushNormal() { const it = held.splice(0); it.forEach(i => { try { i.orig(); } catch (e) {} }); const b = document.getElementById('dg-dl-bar'); if (b) b.remove(); }
+  function showBar(items) { held = held.concat(items); renderBar(); }
+  function renderBar() {
+    let b = document.getElementById('dg-dl-bar');
+    if (!b) { b = document.createElement('div'); b.id = 'dg-dl-bar'; document.body.appendChild(b); }
+    b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;background:#172A2E;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 10px 36px rgba(0,0,0,.4);font:600 13px Onest,system-ui,sans-serif;max-width:min(94vw,520px);display:flex;flex-direction:column;gap:8px';
+    const names = held.slice(0, 3).map(i => i.name).join(', ') + (held.length > 3 ? ' +' + (held.length - 3) : '');
+    b.innerHTML = '<div>📥 ' + (held.length > 1 ? held.length + ' dosya hazır' : 'Dosya hazır') + ': <span style="font-weight:400;opacity:.85;word-break:break-all"></span></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" id="dg-dl-go" style="background:#0E6B6B;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:700 13px inherit;cursor:pointer">📁 Klasör seç ve kaydet</button>'
+      + '<button type="button" id="dg-dl-norm" style="background:transparent;color:#fff;border:1.5px solid #ffffff55;border-radius:10px;padding:9px 12px;font:600 12px inherit;cursor:pointer">Normal indir</button>'
+      + '<button type="button" id="dg-dl-never" style="background:none;color:#ffffffaa;border:0;font:500 11px inherit;text-decoration:underline;cursor:pointer">Bir daha sorma</button></div>';
+    b.querySelector('span').textContent = names;
+    b.querySelector('#dg-dl-go').onclick = () => { const it = held.slice(); run(it, false); };
+    b.querySelector('#dg-dl-norm').onclick = () => { const it = held.splice(0); it.forEach(i => { try { i.orig(); } catch (e) {} }); b.remove(); };
+    b.querySelector('#dg-dl-never').onclick = () => { window.dgDlSetMode('normal'); say('Dosyalar artık normal inecek. Tekrar açmak için Ayarlar’a bakın.', 'info'); };
+  }
+})();
+</script>
 </body>
 </html>
