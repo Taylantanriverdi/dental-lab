@@ -17,6 +17,9 @@ const { getStorage } = require('firebase-admin/storage');
 const N = require('./notify');
 const { runBackup } = require('./backup');
 const LF = require('./linkfetch');
+const AS = require('./asistan');
+const { defineSecret } = require('firebase-functions/params');
+const DEEPSEEK_KEY = defineSecret('DEEPSEEK_API_KEY');
 
 initializeApp();
 
@@ -115,4 +118,23 @@ exports.baglantiIndir = onCall({ region: REGION, timeoutSeconds: 540, memory: '1
     arr.push(entry); return arr;
   });
   return { file: entry };
+});
+
+// ── Yönetim asistanı (DeepSeek) — yalnız yönetici; anahtar Secret Manager'da ──
+exports.asistan = onCall({ region: REGION, timeoutSeconds: 120, memory: '512MiB', secrets: [DEEPSEEK_KEY] }, async req => {
+  const auth = req.auth;
+  if (!auth || auth.token.firebase.sign_in_provider !== 'password') throw new HttpsError('unauthenticated', 'Giriş gerekli');
+  const { ws, messages } = req.data || {};
+  if (!/^[a-z0-9_-]{1,40}$/i.test(String(ws || '')) || !Array.isArray(messages) || !messages.length) throw new HttpsError('invalid-argument', 'Eksik bilgi');
+  const db = getDatabase();
+  if ((await db.ref(`meta/admins/${auth.uid}`).get()).val() !== true) throw new HttpsError('permission-denied', 'Yalnız yönetici');
+  const mk = new Date().toISOString().slice(0, 7), usageRef = db.ref(`db/${ws}/aiUsage/${mk}`);
+  const used = (await usageRef.get()).val() || {};
+  if ((used.tokens || 0) > AS.MONTH_TOKEN_CAP) throw new HttpsError('resource-exhausted', 'Bu ayın asistan kullanım sınırına ulaşıldı');
+  const data = (await db.ref(`db/${ws}`).get()).val() || {};
+  try {
+    const r = await AS.ask({ messages, data, apiKey: DEEPSEEK_KEY.value(), fetchFn: (u, o) => fetch(u, o), now: Date.now() });
+    await usageRef.transaction(c => ({ tokens: ((c && c.tokens) || 0) + r.tokens, calls: ((c && c.calls) || 0) + 1 }));
+    return { reply: r.reply };
+  } catch (e) { console.error('asistan', e); throw new HttpsError('internal', 'Asistan şu an cevap veremedi'); }
 });

@@ -1,0 +1,90 @@
+// DIGICAD — Yönetim asistanı (DeepSeek). Yalnız yönetici. Hasta adı yapay zekaya GÖNDERİLMEZ.
+'use strict';
+const API = 'https://api.deepseek.com/chat/completions';
+const MODEL = 'deepseek-flash';
+const MONTH_TOKEN_CAP = 6000000;
+const arr = o => Array.isArray(o) ? o.filter(Boolean) : Object.values(o || {}).filter(Boolean);
+const lc = s => String(s || '').toLocaleLowerCase('tr-TR');
+const num = v => Number(v) || 0;
+
+const TOOLS = [
+  { n: 'ozet', d: 'Laboratuvarın genel durumu: aşamalara göre iş sayısı, geciken, bugün teslim, onay bekleyen.', p: {} },
+  { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı verilmez). Alanlar: hekim (ad parçası), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
+    p: { hekim: 's', durum: 's', teknisyen: 's', geciken: 'b', limit: 'n' } },
+  { n: 'hekim_bakiye', d: 'Hekimin cari bakiyesi: tamamlanan işlerin toplamı eksi ödemeler. hekim: ad parçası. Boşsa borcu olan ilk 15 hekim.', p: { hekim: 's' } },
+  { n: 'makine_kuyrugu', d: 'Kazıma/makine durumu: kuyrukta, makinede, sinterde olan işler.', p: {} },
+  { n: 'tamamlanan_sayisi', d: 'Son N günde tamamlanan iş sayısı ve hekime göre dağılımı.', p: { gun: 'n', hekim: 's' } },
+];
+
+function istDate(now) { return new Date(now + 3 * 3600e3).toISOString().slice(0, 10); }
+function liveJobs(data) { return arr(data.jobs).filter(j => !j.deleted); }
+function pick(j) {
+  return { no: j.id, hekim: j.drName, tur: j.type, adet: num(j.qty) || 1, durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, makine: j.mill && j.mill.state || null };
+}
+function runTool(name, a, data, now) {
+  a = a || {};
+  const today = istDate(now), jobs = liveJobs(data);
+  const dr = s => lc(s).includes(lc(a.hekim));
+  if (name === 'ozet') {
+    const by = {}; let late = 0, due = 0;
+    jobs.filter(j => j.status !== 'Tamamlandı').forEach(j => { by[j.status || '?'] = (by[j.status || '?'] || 0) + 1; if (j.dateout && j.dateout < today) late++; if (j.dateout === today) due++; });
+    return { bugun: today, devam_eden_asamalara_gore: by, geciken: late, bugun_teslim_edilecek: due, onay_bekleyen_siparis: arr(data.pendingJobs).length, hekimden_gelen_talep: arr(data.doctorSubmissions).filter(s => !s.status || s.status === 'pending').length };
+  }
+  if (name === 'is_ara') {
+    let r = jobs;
+    if (a.durum) r = r.filter(j => j.status === a.durum); else r = r.filter(j => j.status !== 'Tamamlandı');
+    if (a.hekim) r = r.filter(j => dr(j.drName));
+    if (a.teknisyen) r = r.filter(j => lc(j.techName).includes(lc(a.teknisyen)));
+    if (a.geciken) r = r.filter(j => j.dateout && j.dateout < today);
+    r.sort((x, y) => String(x.dateout || '9').localeCompare(String(y.dateout || '9')));
+    return { toplam: r.length, isler: r.slice(0, Math.min(num(a.limit) || 15, 30)).map(pick) };
+  }
+  if (name === 'hekim_bakiye') {
+    const bal = {};
+    jobs.filter(j => j.status === 'Tamamlandı' && !j.closureId).forEach(j => { const k = j.drName || '?', c = j.currency || 'TRY'; (bal[k] = bal[k] || {})[c] = (bal[k][c] || 0) + num(j.price) * (num(j.qty) || 1); });
+    arr(data.payments).forEach(p => { const k = p.drName || '?', c = p.currency || 'TRY'; (bal[k] = bal[k] || {})[c] = (bal[k][c] || 0) - num(p.amount); });
+    let rows = Object.entries(bal).map(([hekim, v]) => ({ hekim, bakiye: v }));
+    if (a.hekim) rows = rows.filter(r => dr(r.hekim));
+    else rows = rows.filter(r => Object.values(r.bakiye).some(x => x > 0)).sort((x, y) => Math.max(...Object.values(y.bakiye)) - Math.max(...Object.values(x.bakiye))).slice(0, 15);
+    return { not: 'Pozitif = hekimin borcu. Yaklaşık hesap.', hekimler: rows };
+  }
+  if (name === 'makine_kuyrugu') {
+    const g = { queue: [], machine: [], sinter: [] };
+    jobs.forEach(j => { const s = j.mill && j.mill.state; if (g[s]) g[s].push({ ...pick(j), makine: j.mill.machine || null, disk: j.mill.disk || null }); });
+    return { kuyrukta: g.queue.length, makinede: g.machine, sinterde: g.sinter.length, kuyruk_ornek: g.queue.slice(0, 10) };
+  }
+  if (name === 'tamamlanan_sayisi') {
+    const days = Math.min(num(a.gun) || 7, 90), since = new Date(now - days * 864e5).toISOString();
+    let r = jobs.filter(j => j.status === 'Tamamlandı' && String(j.completionApprovedAt || j.completedAt || '') >= since);
+    if (a.hekim) r = r.filter(j => dr(j.drName));
+    const by = {}; r.forEach(j => by[j.drName || '?'] = (by[j.drName || '?'] || 0) + 1);
+    return { gun: days, toplam: r.length, hekime_gore: by };
+  }
+  return { hata: 'Bilinmeyen araç' };
+}
+
+function toolSpecs() {
+  return TOOLS.map(t => ({ type: 'function', function: { name: t.n, description: t.d, parameters: { type: 'object', properties: Object.fromEntries(Object.entries(t.p).map(([k, v]) => [k, { type: v === 's' ? 'string' : v === 'b' ? 'boolean' : 'number' }])) } } }));
+}
+const SYSTEM = (today) => `Sen DIGICAD Dental Laboratuvar'ın yönetim asistanısın. Türkçe, kısa, sıcak ve net konuş; insan gibi sohbet et. Veriyi YALNIZ araçlardan al, asla uydurma; bulamazsan söyle. Bugün ${today}. Hasta adları gizlidir, sende yok; iş numarasıyla anlat. Para tutarlarını para birimiyle yaz. Şimdilik yalnız bilgi veriyorsun, kayıt değiştiremezsin; istenirse bunu nazikçe söyle.`;
+
+async function ask({ messages, data, apiKey, fetchFn, now }) {
+  const today = istDate(now);
+  const msgs = [{ role: 'system', content: SYSTEM(today) }, ...messages.slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 2000) }))];
+  let tokens = 0;
+  for (let i = 0; i < 5; i++) {
+    const r = await fetchFn(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+      body: JSON.stringify({ model: MODEL, messages: msgs, tools: toolSpecs(), max_tokens: 700, temperature: 0.4 }) });
+    if (!r.ok) throw new Error('DeepSeek ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    const j = await r.json(); tokens += (j.usage && j.usage.total_tokens) || 0;
+    const m = j.choices && j.choices[0] && j.choices[0].message; if (!m) throw new Error('Boş cevap');
+    if (!m.tool_calls || !m.tool_calls.length) return { reply: (m.content || '').trim(), tokens };
+    msgs.push({ role: 'assistant', content: m.content || '', tool_calls: m.tool_calls, ...(m.reasoning_content ? { reasoning_content: m.reasoning_content } : {}) });
+    for (const tc of m.tool_calls) {
+      let args = {}; try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) {}
+      msgs.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify(runTool(tc.function.name, args, data, now)) });
+    }
+  }
+  return { reply: 'Bu soruyu şu an tam çözemedim, biraz daha net sorar mısınız?', tokens };
+}
+module.exports = { ask, runTool, TOOLS, MONTH_TOKEN_CAP, MODEL };

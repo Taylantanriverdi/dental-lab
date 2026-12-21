@@ -4657,7 +4657,7 @@ const AI_HELPER_KB = [
   { keywords: ['nasıl kullan','yardım','ne yapabilirim','özellik','genel bakış'],
     a: 'Bu panelden laboratuvarın tüm iş akışını yönetebilirsiniz: sipariş alma, onaylama, teknisyene atama, durum takibi, hekim/teknisyen yönetimi, dosya paylaşımı, sohbet, kasa/muhasebe ve raporlama. Sol menüden ilgili sayfaya gidebilirsiniz.' }
 ];
-const AI_HELPER_SUGGESTIONS = ['Otomatik teknisyen nasıl ayarlanır?', 'Mesajlar nasıl çalışır?', 'İş nasıl atanır?', 'Kasa/Arşiv ne işe yarar?'];
+const AI_HELPER_SUGGESTIONS = ['Bugün kaç iş teslim edilecek?', 'Geciken işler hangileri?', 'Kimin borcu var?', 'Makinede ne var?'];
 const AI_HELPER_FALLBACK = 'Bu konuda henüz hazır bir cevabım yok. "Sipariş formu", "onay bekleyen", "teknisyen atama", "mesajlar", "kasa" gibi anahtar kelimelerle tekrar sorabilirsiniz.';
 let _aiHelperHistory = [];
 
@@ -4669,8 +4669,7 @@ let _helperOn = false;
 function _aiHelperIsOpen() { try { return document.getElementById('ai-helper-modal').style.display === 'flex'; } catch (e) { return false; } }
 function applyHelperVisibility(on) {
   _helperOn = on === true;
-  document.body.classList.toggle('helper-on', _helperOn);
-  if (!_helperOn && _aiHelperIsOpen()) { try { closeAiHelper(); } catch (e) {} }
+  document.body.classList.add('helper-on');   // yönetici panelinde asistan her zaman görünür
   const t = document.getElementById('helper-visibility-toggle'); if (t) t.checked = _helperOn;
   const l = document.getElementById('helper-visibility-label'); if (l) l.textContent = 'Tüm uygulamalarda: ' + (_helperOn ? 'Görünür' : 'Gizli');
 }
@@ -4688,7 +4687,6 @@ function applyHelperVisibility(on) {
 })();
 
 function toggleAiHelper() {
-  if (!_helperOn && !_aiHelperIsOpen()) return;
   const modal = document.getElementById('ai-helper-modal');
   const isOpen = modal.style.display === 'flex';
   if (isOpen) { closeAiHelper(); return; }
@@ -4760,7 +4758,26 @@ ${kbText}`;
 // anahtarı burada da kullanılır — ayrı bir anahtar girmeye gerek yok).
 // Başarısız olursa ya da anahtar yoksa null döner, çağıran taraf eski
 // anahtar-kelime tabanlı sisteme (findAiHelperAnswer) geri döner.
+// Yönetim asistanı (DeepSeek, sunucu üzerinden). Hasta adı gönderilmez; anahtar sunucuda.
+let _asistanOff = false;
+async function askAsistanServer() {
+  if (_asistanOff) return null;
+  try {
+    const fn = fbApp.functions('europe-west1').httpsCallable('asistan', { timeout: 90000 });
+    const msgs = _aiHelperHistory.slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+    const r = await fn({ ws: _workspace, messages: msgs });
+    return (r.data && r.data.reply) || null;
+  } catch (e) {
+    console.warn('asistan:', e && e.code, e && e.message);
+    const c = String((e && e.code) || '');
+    if (c.includes('not-found') || c.includes('unavailable') || c.includes('internal') && /secret|key/i.test(e.message || '')) _asistanOff = true;
+    if (c.includes('resource-exhausted')) return 'Bu ayın asistan kullanım sınırına ulaşıldı.';
+    return null;
+  }
+}
 async function askAiHelperWithAI(question) {
+  const srv = await askAsistanServer();
+  if (srv) return srv;
   if (!aiMailApiKey) return null;
   try {
     const messages = [
@@ -4789,7 +4806,7 @@ async function sendAiHelperQuestion() {
   input.value = '';
   document.getElementById('ai-helper-suggestions').innerHTML = '';
 
-  if (aiMailApiKey) {
+  if (!_asistanOff || aiMailApiKey) {
     showAiHelperTyping();
     const aiAnswer = await askAiHelperWithAI(q);
     removeAiHelperTyping();
@@ -15822,6 +15839,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.0", "d": "21.12.2026", "t": "Yönetim Asistanı (yapay zeka sohbet)", "items": ["Sağ alttaki robot düğmesinden doğal Türkçe ile sorun: bugünkü teslimler, geciken işler, hekim bakiyesi, makine durumu gibi soruları canlı verilerle cevaplar.", "Gizlilik: hasta adları asistana gönderilmez; yalnız iş numarası ve hekim adı kullanılır. Yalnız yönetici kullanır.", "Aylık kullanım sınırı vardır; aşılırsa asistan kendini durdurur."]},
   {"v": "2.38.0", "d": "21.12.2026", "t": "Tamamlanan İşler: sıralama + hekim süzgeci", "items": ["Tamamlanan İşler'de en son onaylanan iş en üstte görünür.", "Üstte hekim seçme listesi: tek bir hekimin tamamlanan işleri süzülür (PDF raporu da aynı süzgeci kullanır)."]},
   {"v": "2.37.0", "d": "18.12.2026", "t": "Teslim onayı: makyajdaki işler", "items": ["QR Teslim'de Makyajda olan iş için personel önce \"tamamlandı\" der, sonra teslim bildirebilir.", "Teslim onayı listesinde işin durumu görünür; tamamlanmamış işin teslimini onaylamak işi aynı anda Tamamlandı yapar."]},
   {"v": "2.36.0", "d": "18.12.2026", "t": "🚚 Teslim Onayı (QR Teslim uygulaması)", "items": ["Yeni uygulama: TeslimPaneli.html (QR Teslim). QR okutulunca sipariş kâğıdı ve tasarım dosyaları görünür; \"Teslim edildi\" yönetici onayına gönderilir.", "Onay Bekleyen sayfasında yeni \"🚚 Teslim Onayı\" bölümü: onaylayınca iş hekime teslim edilmiş sayılır, reddedince teslim edilmemiş kalır.", "Onay Bekleyen rozetine teslim onayları da dahil."]},
