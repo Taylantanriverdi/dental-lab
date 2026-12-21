@@ -4692,9 +4692,7 @@ function toggleAiHelper() {
   if (isOpen) { closeAiHelper(); return; }
   openModal('ai-helper-modal');
   if (!_aiHelperHistory.length) {
-    const welcome = aiMailApiKey
-      ? 'Merhaba! Ben DIGICAD Dental Yönetim Paneli Yardım Asistanıyım 🤖 Artık gelişmiş yapay zeka desteğiyle çalışıyorum — programla ilgili aklınıza takılan HER ŞEYİ, kendi cümlelerinizle, doğal bir şekilde sorabilirsiniz.'
-      : 'Merhaba! Ben DIGICAD Dental Yönetim Paneli Yardım Asistanı 🤖 Programın kullanımıyla ilgili aklınıza takılan her şeyi sorabilirsiniz.\n\n💡 İpucu: Ayarlar sayfasından bir OpenAI API anahtarı girerseniz, çok daha akıllı ve doğal cevaplar verebilirim.';
+    const welcome = 'Merhaba! Ben DIGICAD yönetim asistanınızım 🤖 Bugünkü teslimler, geciken işler, hekim bakiyeleri, makine durumu gibi şeyleri bana doğal cümlelerle sorabilirsiniz. Hasta adlarını yazmayın; iş numarası yeterli.';
     appendAiHelperMessage(welcome, 'bot');
     renderAiHelperSuggestions();
   }
@@ -4771,8 +4769,9 @@ async function askAsistanServer() {
     console.warn('asistan:', e && e.code, e && e.message);
     const c = String((e && e.code) || '');
     if (c.includes('not-found') || c.includes('unavailable') || c.includes('internal') && /secret|key/i.test(e.message || '')) _asistanOff = true;
+    if (_asistanOff) return null;
     if (c.includes('resource-exhausted')) return 'Bu ayın asistan kullanım sınırına ulaşıldı.';
-    return null;
+    return '⚠️ Asistan şu an cevap veremedi (' + (c.replace('functions/','') || 'hata') + '). Birkaç saniye sonra tekrar deneyin; sürerse sayfayı Ctrl+F5 ile yenileyin.';
   }
 }
 async function askAiHelperWithAI(question) {
@@ -15839,6 +15838,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.1", "d": "21.12.2026", "t": "Asistan: hata mesajı ve karşılama", "items": ["Asistan cevap veremezse artık nedenini yazar.", "Karşılama metni yönetim asistanına göre güncellendi."]},
   {"v": "2.39.0", "d": "21.12.2026", "t": "Yönetim Asistanı (yapay zeka sohbet)", "items": ["Sağ alttaki robot düğmesinden doğal Türkçe ile sorun: bugünkü teslimler, geciken işler, hekim bakiyesi, makine durumu gibi soruları canlı verilerle cevaplar.", "Gizlilik: hasta adları asistana gönderilmez; yalnız iş numarası ve hekim adı kullanılır. Yalnız yönetici kullanır.", "Aylık kullanım sınırı vardır; aşılırsa asistan kendini durdurur."]},
   {"v": "2.38.0", "d": "21.12.2026", "t": "Tamamlanan İşler: sıralama + hekim süzgeci", "items": ["Tamamlanan İşler'de en son onaylanan iş en üstte görünür.", "Üstte hekim seçme listesi: tek bir hekimin tamamlanan işleri süzülür (PDF raporu da aynı süzgeci kullanır)."]},
   {"v": "2.37.0", "d": "18.12.2026", "t": "Teslim onayı: makyajdaki işler", "items": ["QR Teslim'de Makyajda olan iş için personel önce \"tamamlandı\" der, sonra teslim bildirebilir.", "Teslim onayı listesinde işin durumu görünür; tamamlanmamış işin teslimini onaylamak işi aynı anda Tamamlandı yapar."]},
