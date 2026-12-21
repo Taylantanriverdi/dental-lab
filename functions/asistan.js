@@ -1,4 +1,4 @@
-// DIGICAD — Yönetim asistanı (DeepSeek). Yalnız yönetici. Hasta adı yapay zekaya GÖNDERİLMEZ.
+// DIGICAD — Yönetim asistanı (DeepSeek). Yalnız yönetici. Hasta adları, laboratuvar sahibinin isteğiyle asistana gönderilir.
 'use strict';
 const API = 'https://api.deepseek.com/chat/completions';
 const MODEL = 'deepseek-flash';
@@ -9,8 +9,8 @@ const num = v => Number(v) || 0;
 
 const TOOLS = [
   { n: 'ozet', d: 'Laboratuvarın genel durumu: aşamalara göre iş sayısı, geciken, bugün teslim, onay bekleyen.', p: {} },
-  { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı verilmez). Alanlar: hekim (ad parçası), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
-    p: { hekim: 's', durum: 's', teknisyen: 's', geciken: 'b', limit: 'n' } },
+  { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı dahil). Alanlar: hekim (ad parçası), hasta (ad parçası), sirala ('yeni' = en son kaydedilen önce; 'teslim' = teslim tarihine göre), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
+    p: { hekim: 's', hasta: 's', sirala: 's', durum: 's', teknisyen: 's', geciken: 'b', limit: 'n' } },
   { n: 'hekim_bakiye', d: 'Hekimin cari bakiyesi: tamamlanan işlerin toplamı eksi ödemeler. hekim: ad parçası. Boşsa borcu olan ilk 15 hekim.', p: { hekim: 's' } },
   { n: 'makine_kuyrugu', d: 'Kazıma/makine durumu: kuyrukta, makinede, sinterde olan işler.', p: {} },
   { n: 'tamamlanan_sayisi', d: 'Son N günde tamamlanan iş sayısı ve hekime göre dağılımı.', p: { gun: 'n', hekim: 's' } },
@@ -18,8 +18,9 @@ const TOOLS = [
 
 function istDate(now) { return new Date(now + 3 * 3600e3).toISOString().slice(0, 10); }
 function liveJobs(data) { return arr(data.jobs).filter(j => !j.deleted); }
+function kayit(j) { const t = Number(j.id); return t > 1e12 ? new Date(t + 3 * 3600e3).toISOString().slice(0, 10) : null; }
 function pick(j) {
-  return { no: j.id, hekim: j.drName, tur: j.type, adet: num(j.qty) || 1, durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, makine: j.mill && j.mill.state || null };
+  return { no: j.id, hasta: j.patient || null, kayit_tarihi: kayit(j), hekim: j.drName, tur: j.type, adet: num(j.qty) || 1, durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, makine: j.mill && j.mill.state || null };
 }
 function runTool(name, a, data, now) {
   a = a || {};
@@ -32,11 +33,12 @@ function runTool(name, a, data, now) {
   }
   if (name === 'is_ara') {
     let r = jobs;
-    if (a.durum) r = r.filter(j => j.status === a.durum); else r = r.filter(j => j.status !== 'Tamamlandı');
+    if (a.durum) r = r.filter(j => j.status === a.durum); else if (!a.hekim && !a.hasta) r = r.filter(j => j.status !== 'Tamamlandı');
+    if (a.hasta) r = r.filter(j => lc(j.patient).includes(lc(a.hasta)));
     if (a.hekim) r = r.filter(j => dr(j.drName));
     if (a.teknisyen) r = r.filter(j => lc(j.techName).includes(lc(a.teknisyen)));
     if (a.geciken) r = r.filter(j => j.dateout && j.dateout < today);
-    r.sort((x, y) => String(x.dateout || '9').localeCompare(String(y.dateout || '9')));
+    if (a.sirala === 'yeni') r.sort((x, y) => num(y.id) - num(x.id)); else r.sort((x, y) => String(x.dateout || '9').localeCompare(String(y.dateout || '9')));
     return { toplam: r.length, isler: r.slice(0, Math.min(num(a.limit) || 15, 30)).map(pick) };
   }
   if (name === 'hekim_bakiye') {
@@ -66,7 +68,7 @@ function runTool(name, a, data, now) {
 function toolSpecs() {
   return TOOLS.map(t => ({ type: 'function', function: { name: t.n, description: t.d, parameters: { type: 'object', properties: Object.fromEntries(Object.entries(t.p).map(([k, v]) => [k, { type: v === 's' ? 'string' : v === 'b' ? 'boolean' : 'number' }])) } } }));
 }
-const SYSTEM = (today) => `Sen DIGICAD Dental Laboratuvar'ın yönetim asistanısın. Türkçe, kısa, sıcak ve net konuş; insan gibi sohbet et. Veriyi YALNIZ araçlardan al, asla uydurma; bulamazsan söyle. Bugün ${today}. Hasta adları gizlidir, sende yok; iş numarasıyla anlat. Para tutarlarını para birimiyle yaz. Şimdilik yalnız bilgi veriyorsun, kayıt değiştiremezsin; istenirse bunu nazikçe söyle.`;
+const SYSTEM = (today) => `Sen DIGICAD Dental Laboratuvar'ın yönetim asistanısın. Türkçe, kısa, sıcak ve net konuş; insan gibi sohbet et. Veriyi YALNIZ araçlardan al, asla uydurma; bulamazsan söyle. Bugün ${today}. Hasta adlarını işlerde görebilirsin, istenince söyle. Bir hekimin 'son işi' sorulursa sirala:'yeni' ve o hekimle ara, durumdan bağımsız (tamamlananlar dahil) en yeni kaydı ver. Kalın yazı için ** kullanabilirsin. Para tutarlarını para birimiyle yaz. Şimdilik yalnız bilgi veriyorsun, kayıt değiştiremezsin; istenirse bunu nazikçe söyle.`;
 
 async function ask({ messages, data, apiKey, fetchFn, now }) {
   const today = istDate(now);

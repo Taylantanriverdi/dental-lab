@@ -4692,7 +4692,7 @@ function toggleAiHelper() {
   if (isOpen) { closeAiHelper(); return; }
   openModal('ai-helper-modal');
   if (!_aiHelperHistory.length) {
-    const welcome = 'Merhaba! Ben DIGICAD yönetim asistanınızım 🤖 Bugünkü teslimler, geciken işler, hekim bakiyeleri, makine durumu gibi şeyleri bana doğal cümlelerle sorabilirsiniz. Hasta adlarını yazmayın; iş numarası yeterli.';
+    const welcome = 'Merhaba! Ben DIGICAD yönetim asistanınızım 🤖 Bugünkü teslimler, geciken işler, hekim bakiyeleri, makine durumu gibi şeyleri bana doğal cümlelerle sorabilirsiniz. Hekim, hasta ve iş sorularını canlı verilerle cevaplarım.';
     appendAiHelperMessage(welcome, 'bot');
     renderAiHelperSuggestions();
   }
@@ -4721,7 +4721,7 @@ function appendAiHelperMessage(text, role) {
   const el = document.getElementById('ai-helper-messages');
   const div = document.createElement('div');
   div.className = `ai-msg-row ${role === 'user' ? 'user' : 'bot'}`;
-  div.innerHTML = `<div class="ai-msg-bubble">${escHtml(text).replace(/\n/g,'<br>')}</div>`;
+  div.innerHTML = `<div class="ai-msg-bubble">${escHtml(text).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}</div>`;
   el.appendChild(div);
   el.scrollTop = el.scrollHeight;
   return div;
@@ -15843,6 +15843,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.3", "d": "21.12.2026", "t": "Asistan: hasta adları ve son iş", "items": ["Asistan artık hasta adlarını görür; hasta adıyla iş arayabilir.", "Bir hekimin son işi gibi sorular en yeni kayda göre cevaplanır.", "Kalın yazılar düzgün görünür."]},
   {"v": "2.39.2", "d": "21.12.2026", "t": "Asistan bağlantı düzeltmesi", "items": ["Masaüstü uygulama penceresinde asistanın bildirim kaydı hatası vermesi giderildi (sunucuya doğrudan bağlanıyor)."]},
   {"v": "2.39.1", "d": "21.12.2026", "t": "Asistan: hata mesajı ve karşılama", "items": ["Asistan cevap veremezse artık nedenini yazar.", "Karşılama metni yönetim asistanına göre güncellendi."]},
   {"v": "2.39.0", "d": "21.12.2026", "t": "Yönetim Asistanı (yapay zeka sohbet)", "items": ["Sağ alttaki robot düğmesinden doğal Türkçe ile sorun: bugünkü teslimler, geciken işler, hekim bakiyesi, makine durumu gibi soruları canlı verilerle cevaplar.", "Gizlilik: hasta adları asistana gönderilmez; yalnız iş numarası ve hekim adı kullanılır. Yalnız yönetici kullanır.", "Aylık kullanım sınırı vardır; aşılırsa asistan kendini durdurur."]},
