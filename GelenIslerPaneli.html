@@ -425,9 +425,9 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
 .gx-chip{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:46px;height:30px;padding:0 7px;border-radius:8px;border:1.5px solid var(--border);background:#fff;font-family:inherit;font-size:12px;font-weight:700;color:var(--text);cursor:pointer;white-space:nowrap}
 .gx-chip:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
 .gx-chip:disabled{background:#F4F6F5;color:#A7B3B1;border-color:#E6EAE8;cursor:default}
-.gx-chip.v3d{background:#0E6B6B;border-color:#0E6B6B;color:#fff}
-.gx-chip.v3d:hover:not(:disabled){background:#0B5858;color:#fff}
-.gx-chip.v3d:disabled{background:#F4F6F5;color:#A7B3B1;border-color:#E6EAE8}
+.gx-chip.g3d{background:#0E6B6B;border-color:#0E6B6B;color:#fff}
+.gx-chip.g3d:hover:not(:disabled){background:#0B5858;color:#fff}
+.gx-chip.g3d:disabled{background:#F4F6F5;color:#A7B3B1;border-color:#E6EAE8}
 .gx-act{display:grid;grid-template-columns:150px 40px 40px;gap:6px;justify-content:end;align-items:center}
 .gx-act .btn{height:32px;min-height:32px;margin:0;padding:0 8px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .gx-act .gx-more{font-size:17px;font-weight:800;line-height:1}
@@ -466,26 +466,26 @@ label.f-label{display:block;font-size:11px;font-weight:700;color:var(--text-soft
   table.list-table.gx td.gx-c{overflow:visible;text-overflow:clip}
   table.list-table.gx td.gx-pt{font-weight:700}
   table.list-table.gx td.gx-dr{color:var(--primary);font-weight:600}
-  table.list-table.gx th.gw-due{width:98px}
+  table.list-table.gx th.gw-due{width:122px}
   table.list-table.gx th.gw-dt{width:96px}
   table.list-table.gx th.gw-col{width:62px}
   table.list-table.gx th.gw-st{width:236px}
   table.list-table.gx th.gw-st2{width:104px}
   table.list-table.gx th.gw-f{width:168px}
   table.list-table.gx th.gw-f2{width:118px}
-  table.list-table.gx th.gw-act{width:268px}
+  table.list-table.gx th.gw-act{width:244px}
 }
 @media (min-width: 641px) and (max-width: 1180px) {
   table.list-table.gx tbody td{padding:0 7px;font-size:12.5px}
   table.list-table.gx thead th{padding:8px 7px}
-  table.list-table.gx th.gw-due{width:88px}
+  table.list-table.gx th.gw-due{width:108px}
   table.list-table.gx th.gw-dt{width:88px}
   table.list-table.gx th.gw-col{width:52px}
   table.list-table.gx th.gw-st{width:150px}
   table.list-table.gx th.gw-st2{width:92px}
   table.list-table.gx th.gw-f{width:136px}
   table.list-table.gx th.gw-f2{width:96px}
-  table.list-table.gx th.gw-act{width:214px}
+  table.list-table.gx th.gw-act{width:194px}
   table.list-table.gx .gx-flag{display:none}
   .gx-chip{min-width:38px;padding:0 4px}
   .gx-act{grid-template-columns:120px 36px 36px}
@@ -2135,7 +2135,7 @@ function renderList() {
       <td data-label="Dosyalar" class="gx-c" onclick="event.stopPropagation()"><div class="gx-files">
         <button type="button" class="gx-chip" title="${fileCount ? fileCount + ' tarama dosyasını indir' : 'Bu talepte tarama dosyası yok'}" ${fileCount ? '' : 'disabled'} onclick="downloadAllSubmissionFiles(${s.id})">📦 ${fileCount}<span class="bl"> Tarama</span></button>
         <button type="button" class="gx-chip" title="${designFileCount ? designFileCount + ' tasarım dosyasını indir' : 'Henüz tasarım dosyası yok'}" ${designFileCount ? '' : 'disabled'} onclick="downloadAllSubmissionDesignFiles(${s.id})">🎨 ${designFileCount}<span class="bl"> Tasarım</span></button>
-        <button type="button" class="gx-chip v3d" title="${has3d ? 'Üst/alt çene, kapanış ve tasarımı 3D göster' : '3D gösterilebilecek dosya yok'}" ${has3d ? '' : 'disabled'} onclick="openSub3D(${Number(s.id)})">🦷 3D</button>
+        <button type="button" class="gx-chip g3d" title="${has3d ? 'Üst/alt çene, kapanış ve tasarımı 3D göster' : '3D gösterilebilecek dosya yok'}" ${has3d ? '' : 'disabled'} onclick="openSub3D(${Number(s.id)})">🦷 3D</button>
       </div></td>
       <td data-label="" class="cell-actions gx-c" onclick="event.stopPropagation()"><div class="gx-act">
         <button type="button" class="btn btn-primary btn-sm gx-main" title="${s.status !== 'Aktarıldı' ? 'Sipariş Formuna Aktar' : 'Bu talep zaten aktarıldı'}" ${s.status !== 'Aktarıldı' ? '' : 'disabled'} onclick="openOrderFormFromList(${s.id})">📝 Forma Aktar</button>
@@ -2317,7 +2317,7 @@ function _gxJobFiles(j, canUpload) {
   return `<div class="gx-files">
     ${z('scan', `<button type="button" class="gx-chip" title="${sc ? sc + ' tarama dosyasını indir' : 'Tarama dosyası yok'}${canUpload ? ' — yüklemek için iş penceresini açın ya da üzerine Ctrl+V' : ''}" ${sc ? '' : 'disabled'} onclick="downloadAllJobFilesDirect(${Number(j.id)})">📦 ${sc}<span class="bl"> Tarama</span></button>`)}
     ${z('design', `<button type="button" class="gx-chip" title="${dc ? dc + ' tasarım dosyasını indir' : 'Tasarım dosyası yok'}${canUpload ? ' — yüklemek için iş penceresini açın ya da üzerine Ctrl+V' : ''}" ${dc ? '' : 'disabled'} onclick="downloadAllJobDesignFilesDirect(${Number(j.id)})">🎨 ${dc}<span class="bl"> Tasarım</span></button>`)}
-    <button type="button" class="gx-chip v3d" title="${has3d ? 'Üst/alt çene, kapanış ve tasarımı 3D göster' : '3D gösterilebilecek dosya yok'}" ${has3d ? '' : 'disabled'} onclick="openJob3D(${Number(j.id)})">🦷 3D</button>
+    <button type="button" class="gx-chip g3d" title="${has3d ? 'Üst/alt çene, kapanış ve tasarımı 3D göster' : '3D gösterilebilecek dosya yok'}" ${has3d ? '' : 'disabled'} onclick="openJob3D(${Number(j.id)})">🦷 3D</button>
   </div>`;
 }
 // Satırdaki tek kısa uyarı (en önemlisi); tamamı durum etiketinin üzerine gelince ve iş penceresinde görünür
@@ -2562,7 +2562,7 @@ function renderProcessingList() {
   const el = document.getElementById('list-container');
 
   let pending = _processingRowFilters(allPendingJobsList.map(p => Object.assign({}, p, { _pending: true })))
-    .sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
+    .sort((a,b) => (Number(b.id)||0) - (Number(a.id)||0));   // son gelen en üstte
   const allActive = _processingRowFilters(allJobsList.filter(j => j.status !== 'Tamamlandı' && !j.isCarryForward));
   const todayStr = localDateStr();
   const counts = { all: allActive.length, unassigned: 0, overdue: 0, today: 0, designSubmitted: 0, techDeclined: 0, millReady: 0 };
@@ -2585,7 +2585,7 @@ function renderProcessingList() {
     if (trackFilter === 'techDeclined') return !!j.techDeclinedAt;
     if (trackFilter === 'millReady') return canSendToMill(j);
     return j.status === trackFilter;
-  }).sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
+  }).sort((a,b) => (Number(b.id)||0) - (Number(a.id)||0));   // son gelen iş en üstte
   const chip = (key, label, cls='') => `<button class="track-chip ${cls} ${trackFilter === key ? 'active' : ''} ${counts[key] ? '' : 'zero'}" onclick="setTrackFilter('${key}')">${label} <b>${counts[key] || 0}</b></button>`;
   const stageOn = TRACK_STATUSES.includes(trackFilter);
   const stageSel = `<select class="${stageOn ? 'on' : ''}" aria-label="Aşamaya göre süz" title="Aşamaya göre süz" onchange="setTrackFilter(this.value || 'all')">
@@ -4781,6 +4781,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.1", "d": "22.12.2026", "t": "İş Takibi: son gelen iş en üstte", "items": ["İş Takibi listesinde son gelen iş ilk sırada görünür; gecikenler yine kırmızı noktayla işaretli ve Geciken düğmesiyle süzülür.", "Satırlardaki 3D düğmesi ekranın üstünde şerit olarak görünüyordu; her işin kendi satırına döndü.", "Teslim tarihi artık kesilmeden tam görünür."]},
   {"v": "2.28.0", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Kazıma hekiminin siparişi personel ekranından gönderilince güvenlik kuralına takılıp kaydedilmiyordu, düzeltildi.", "Yeniden yapım talebi işe aktarılırken 'yeniden yapım' işareti artık korunur.", "Kazımaya geri alınan iş sıradan başlar; eski 'kazındı / bitti' bilgisi temizlenir.", "Personelin formda düzelttiği adet kazımada geçerlidir; tek kalemli siparişte diş seçimi değişince adet de değişir.", "Teslim edilen iş yöneticinin Teslim Onayı listesinde kalmaz."]},
   {"v": "2.27.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.26.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Kazıma hekiminden gelen iş onay beklemeden doğrudan Kazıma panelinin sırasına düşer; Devam Eden İşler'de Üretimde görünür", "Kazıma hekimi Yönetim Sistemi > Hekimler'den işaretlenir. Dosya göndermeyen taleplerde (örn. yeniden yapım) normal akış sürer"]},
