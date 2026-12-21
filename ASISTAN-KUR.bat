@@ -42,7 +42,7 @@ call firebase functions:secrets:set DEEPSEEK_API_KEY --project primer-dental
 if errorlevel 1 ( echo [HATA] Anahtar kaydedilemedi. & pause & exit /b 1 )
 echo.
 echo Asistan yayinlaniyor (2-5 dakika surebilir)...
-call firebase deploy --only functions:asistan --project primer-dental --force
+call firebase deploy --only functions --project primer-dental --force
 if errorlevel 1 ( echo [HATA] Yayin basarisiz, ekrandaki mesaji bana gonderin. & pause & exit /b 1 )
 echo.
 echo ============================================
