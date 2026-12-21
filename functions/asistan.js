@@ -9,7 +9,7 @@ const num = v => Number(v) || 0;
 
 const TOOLS = [
   { n: 'ozet', d: 'Laboratuvarın genel durumu: aşamalara göre iş sayısı, geciken, bugün teslim, onay bekleyen.', p: {} },
-  { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı dahil). Alanlar: hekim (ad parçası), hasta (ad parçası), sirala ('yeni' = en son kaydedilen önce; 'teslim' = teslim tarihine göre), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
+  { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı dahil). Alanlar: hekim (ad parçası), hasta (ad parçası), sirala (yeni = en son kaydedilen önce, teslim = teslim tarihine göre), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
     p: { hekim: 's', hasta: 's', sirala: 's', durum: 's', teknisyen: 's', geciken: 'b', limit: 'n' } },
   { n: 'hekim_bakiye', d: 'Hekimin cari bakiyesi: tamamlanan işlerin toplamı eksi ödemeler. hekim: ad parçası. Boşsa borcu olan ilk 15 hekim.', p: { hekim: 's' } },
   { n: 'makine_kuyrugu', d: 'Kazıma/makine durumu: kuyrukta, makinede, sinterde olan işler.', p: {} },
