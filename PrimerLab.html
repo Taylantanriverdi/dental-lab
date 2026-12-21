@@ -1521,6 +1521,7 @@ body{background:var(--bg)}
         <div class="page-title"><h2>Tamamlanan İşler</h2></div>
         <div class="filter-row" style="margin:0">
           <input type="text" class="inp" placeholder="🔍 Ara..." id="done-search" oninput="renderDoneJobs()" style="width:200px">
+          <select class="inp" id="done-doctor" onchange="renderDoneJobs()" style="width:210px" title="Hekime göre süz"><option value="">👨‍⚕️ Tüm hekimler</option></select>
           <input type="date" class="inp" id="done-start" onchange="renderDoneJobs()">
           <input type="date" class="inp" id="done-end" onchange="renderDoneJobs()">
           <button class="btn btn-outline btn-sm" onclick="exportDonePDF()" title="Listeyi PDF rapor olarak al">📄 PDF</button>
@@ -5441,11 +5442,28 @@ function renderJobs(resetFilter) {
 // ═══════════════════════════════════════════════════════
 //  TAMAMLANAN İŞLER
 // ═══════════════════════════════════════════════════════
+// Tamamlanan İşler: en son onaylanan en üstte + hekim süzgeci
+function doneSortKey(j) { return String(j.completionApprovedAt || j.completedAt || j.statusUpdatedAt || ''); }
+function doneDoctorKey(j) { return j.drId != null && j.drId !== '' ? 'id:' + j.drId : 'n:' + String(j.drName || '').trim().toLocaleLowerCase('tr-TR'); }
+function doneFillDoctorSelect(all) {
+  const sel = document.getElementById('done-doctor'); if (!sel) return;
+  const m = new Map();
+  all.forEach(j => { const k = doneDoctorKey(j); if (!m.has(k)) m.set(k, String(j.drName || '—').trim() || '—'); });
+  const items = [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
+  const sig = items.map(x => x[0] + '|' + x[1]).join('\n');
+  if (sel.dataset.sig === sig) return;
+  const cur = sel.value; sel.dataset.sig = sig;
+  sel.innerHTML = '<option value="">👨‍⚕️ Tüm hekimler</option>' + items.map(([k, n]) => `<option value="${escHtml(k)}">${escHtml(n)}</option>`).join('');
+  if (m.has(cur)) sel.value = cur;
+}
 function renderDoneJobs() {
   const q = (document.getElementById('done-search')?.value||'').toLowerCase();
   const s = document.getElementById('done-start')?.value;
   const e = document.getElementById('done-end')?.value;
-  let list = jobArr().filter(j => j.status==='Tamamlandı' && !j.deleted).sort((a,b) => b.id-a.id);
+  let list = jobArr().filter(j => j.status==='Tamamlandı' && !j.deleted).sort((a,b) => doneSortKey(b).localeCompare(doneSortKey(a)) || b.id-a.id);
+  doneFillDoctorSelect(list);
+  const dsel = document.getElementById('done-doctor')?.value || '';
+  if (dsel) list = list.filter(j => doneDoctorKey(j) === dsel);
   if (q) list = list.filter(j => (j.drName||'').toLowerCase().includes(q)||(j.patient||'').toLowerCase().includes(q)||(j.type||'').toLowerCase().includes(q));
   if (s) list = list.filter(j => j.dateout >= s);
   if (e) list = list.filter(j => j.dateout <= e);
@@ -14336,13 +14354,15 @@ function exportDonePDF() {
   const end   = document.getElementById('done-end')?.value || '';
 
   let list = jobArr().filter(j => !j.deleted && j.status === 'Tamamlandı');
+  const dsel = document.getElementById('done-doctor')?.value || '';
+  if (dsel) list = list.filter(j => doneDoctorKey(j) === dsel);
   if (q) list = list.filter(j =>
     (j.drName||'').toLowerCase().includes(q) ||
     (j.patient||'').toLowerCase().includes(q) ||
     (j.type||'').toLowerCase().includes(q));
   if (start) list = list.filter(j => (j.dateout||'') >= start);
   if (end)   list = list.filter(j => (j.dateout||'') <= end);
-  list.sort((a,b) => (b.dateout||'').localeCompare(a.dateout||''));
+  list.sort((a,b) => doneSortKey(b).localeCompare(doneSortKey(a)) || (b.dateout||'').localeCompare(a.dateout||''));
 
   const sums = {TRY:0, USD:0, EUR:0};
   list.forEach(j => sums[j.currency||'TRY'] += (Number(j.price)||0) * qtyOf(j));
@@ -15802,6 +15822,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.38.0", "d": "21.12.2026", "t": "Tamamlanan İşler: sıralama + hekim süzgeci", "items": ["Tamamlanan İşler'de en son onaylanan iş en üstte görünür.", "Üstte hekim seçme listesi: tek bir hekimin tamamlanan işleri süzülür (PDF raporu da aynı süzgeci kullanır)."]},
   {"v": "2.37.0", "d": "18.12.2026", "t": "Teslim onayı: makyajdaki işler", "items": ["QR Teslim'de Makyajda olan iş için personel önce \"tamamlandı\" der, sonra teslim bildirebilir.", "Teslim onayı listesinde işin durumu görünür; tamamlanmamış işin teslimini onaylamak işi aynı anda Tamamlandı yapar."]},
   {"v": "2.36.0", "d": "18.12.2026", "t": "🚚 Teslim Onayı (QR Teslim uygulaması)", "items": ["Yeni uygulama: TeslimPaneli.html (QR Teslim). QR okutulunca sipariş kâğıdı ve tasarım dosyaları görünür; \"Teslim edildi\" yönetici onayına gönderilir.", "Onay Bekleyen sayfasında yeni \"🚚 Teslim Onayı\" bölümü: onaylayınca iş hekime teslim edilmiş sayılır, reddedince teslim edilmemiş kalır.", "Onay Bekleyen rozetine teslim onayları da dahil."]},
   {"v": "2.35.0", "d": "18.12.2026", "t": "Geçici → daimi: dosya seçimi", "items": ["Daimiye çevirirken sorar: aynı dosyalar mı aktarılsın (tasarım hazır sayılır, iş doğrudan Kazıma sırasına gider) yoksa yeni tasarım mı yüklenecek (iş eski teknisyene atanır, tasarımı o yükler).", "Tamamlanan İşler satırındaki düğme diğerleriyle aynı boyutta, düzenli."]},
