@@ -4,7 +4,10 @@ const API = 'https://api.deepseek.com/chat/completions';
 const MODEL = 'deepseek-flash';
 const MONTH_TOKEN_CAP = 6000000;
 const arr = o => Array.isArray(o) ? o.filter(Boolean) : Object.values(o || {}).filter(Boolean);
-const lc = s => String(s || '').toLocaleLowerCase('tr-TR');
+// Arama: Türkçe büyük/küçük harf ve ı/i, ş/s, ğ/g… farkı gözetilmez ("doga dis" → "DOĞA DİŞ")
+const lc = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+// Yönetim Sistemi'ndeki qtyOf ile aynı: boş = 1, gerçek 0 = 0
+const qtyOf = j => (j.qty === undefined || j.qty === null || j.qty === '') ? 1 : (Number(j.qty) || 0);
 const num = v => Number(v) || 0;
 
 const TOOLS = [
@@ -12,15 +15,17 @@ const TOOLS = [
   { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı dahil). Alanlar: hekim (ad parçası), hasta (ad parçası), sirala (yeni = en son kaydedilen önce, teslim = teslim tarihine göre), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
     p: { hekim: 's', hasta: 's', sirala: 's', durum: 's', teknisyen: 's', geciken: 'b', limit: 'n' } },
   { n: 'hekim_bakiye', d: 'Hekimin cari bakiyesi: tamamlanan işlerin toplamı eksi ödemeler. hekim: ad parçası. Boşsa borcu olan ilk 15 hekim.', p: { hekim: 's' } },
-  { n: 'makine_kuyrugu', d: 'Kazıma/makine durumu: kuyrukta, makinede, sinterde olan işler.', p: {} },
+  { n: 'makine_kuyrugu', d: 'Kazıma/makine durumu: kazıma sırasında bekleyen ve şu an makinede olan işler.', p: {} },
   { n: 'tamamlanan_sayisi', d: 'Son N günde tamamlanan iş sayısı ve hekime göre dağılımı.', p: { gun: 'n', hekim: 's' } },
 ];
 
 function istDate(now) { return new Date(now + 3 * 3600e3).toISOString().slice(0, 10); }
-function liveJobs(data) { return arr(data.jobs).filter(j => !j.deleted); }
+// Devreden bakiye satırları iş değildir; yalnız bakiyede sayılır
+function liveJobs(data) { return arr(data.jobs).filter(j => !j.deleted && !j.isCarryForward); }
 function kayit(j) { const t = Number(j.id); return t > 1e12 ? new Date(t + 3 * 3600e3).toISOString().slice(0, 10) : null; }
+const onMachine = j => !!j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter');
 function pick(j) {
-  return { no: j.id, hasta: j.patient || null, kayit_tarihi: kayit(j), hekim: j.drName, tur: j.type, adet: num(j.qty) || 1, durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, makine: j.mill && j.mill.state || null };
+  return { no: j.id, hasta: j.patient || null, kayit_tarihi: kayit(j), hekim: j.drName, tur: j.type, adet: qtyOf(j), durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, kazima: j.status === 'Üretimde' ? (onMachine(j) ? 'makinede' : 'sırada') : null, teslim_edildi: j.deliveredAt ? String(j.deliveredAt).slice(0, 10) : null };
 }
 function runTool(name, a, data, now) {
   a = a || {};
@@ -29,7 +34,7 @@ function runTool(name, a, data, now) {
   if (name === 'ozet') {
     const by = {}; let late = 0, due = 0;
     jobs.filter(j => j.status !== 'Tamamlandı').forEach(j => { by[j.status || '?'] = (by[j.status || '?'] || 0) + 1; if (j.dateout && j.dateout < today) late++; if (j.dateout === today) due++; });
-    return { bugun: today, devam_eden_asamalara_gore: by, geciken: late, bugun_teslim_edilecek: due, onay_bekleyen_siparis: arr(data.pendingJobs).length, hekimden_gelen_talep: arr(data.doctorSubmissions).filter(s => !s.status || s.status === 'pending').length };
+    return { bugun: today, devam_eden_asamalara_gore: by, geciken: late, bugun_teslim_edilecek: due, onay_bekleyen_siparis: arr(data.pendingJobs).filter(p => !p.deleted && p.status !== 'Reddedildi').length, hekimden_gelen_talep: arr(data.doctorSubmissions).filter(x => x.status === 'Yeni').length, tamamlanip_teslim_edilmemis: jobs.filter(j => j.status === 'Tamamlandı' && !j.deliveredAt).length };
   }
   if (name === 'is_ara') {
     let r = jobs;
@@ -37,23 +42,31 @@ function runTool(name, a, data, now) {
     if (a.hasta) r = r.filter(j => lc(j.patient).includes(lc(a.hasta)));
     if (a.hekim) r = r.filter(j => dr(j.drName));
     if (a.teknisyen) r = r.filter(j => lc(j.techName).includes(lc(a.teknisyen)));
-    if (a.geciken) r = r.filter(j => j.dateout && j.dateout < today);
+    if (a.geciken) r = r.filter(j => j.status !== 'Tamamlandı' && j.dateout && j.dateout < today);
     if (a.sirala === 'yeni') r.sort((x, y) => num(y.id) - num(x.id)); else r.sort((x, y) => String(x.dateout || '9').localeCompare(String(y.dateout || '9')));
     return { toplam: r.length, isler: r.slice(0, Math.min(num(a.limit) || 15, 30)).map(pick) };
   }
   if (name === 'hekim_bakiye') {
-    const bal = {};
-    jobs.filter(j => j.status === 'Tamamlandı' && !j.closureId).forEach(j => { const k = j.drName || '?', c = j.currency || 'TRY'; (bal[k] = bal[k] || {})[c] = (bal[k][c] || 0) + num(j.price) * (num(j.qty) || 1); });
-    arr(data.payments).forEach(p => { const k = p.drName || '?', c = p.currency || 'TRY'; (bal[k] = bal[k] || {})[c] = (bal[k][c] || 0) - num(p.amount); });
-    let rows = Object.entries(bal).map(([hekim, v]) => ({ hekim, bakiye: v }));
-    if (a.hekim) rows = rows.filter(r => dr(r.hekim));
-    else rows = rows.filter(r => Object.values(r.bakiye).some(x => x > 0)).sort((x, y) => Math.max(...Object.values(y.bakiye)) - Math.max(...Object.values(x.bakiye))).slice(0, 15);
-    return { not: 'Pozitif = hekimin borcu. Yaklaşık hesap.', hekimler: rows };
+    // Yönetim Sistemi → Kasa/Arşiv "Kalan Bakiye" ile aynı hesap: yalnız AÇIK dönem; devreden bakiye dahil
+    const bal = {}, names = {};
+    arr(data.doctors).forEach(d => { names[d.id] = d.name; });
+    const add = (rec, amt) => {
+      const k = rec.drId != null ? String(rec.drId) : 'ad:' + lc(rec.drName), c = rec.currency || 'TRY';
+      const b = bal[k] = bal[k] || { hekim: names[rec.drId] || rec.drName || '?', bakiye: {} };
+      b.bakiye[c] = Math.round(((b.bakiye[c] || 0) + amt) * 100) / 100;
+    };
+    arr(data.jobs).filter(j => !j.deleted && j.status === 'Tamamlandı' && !j.closureId).forEach(j => add(j, num(j.price) * qtyOf(j)));
+    arr(data.payments).filter(p => !p.closureId).forEach(p => add(p, -num(p.amount)));
+    let rows = Object.values(bal);
+    if (a.hekim) rows = rows.filter(x => dr(x.hekim));
+    else rows = rows.filter(x => Object.values(x.bakiye).some(v => v > 0)).sort((x, y) => Math.max(...Object.values(y.bakiye)) - Math.max(...Object.values(x.bakiye))).slice(0, 15);
+    return { not: 'Pozitif = hekimin borcu, negatif = fazla ödeme. Açık dönem bakiyesidir (kapatılmış dönemler hariç).', hekimler: rows };
   }
   if (name === 'makine_kuyrugu') {
-    const g = { queue: [], machine: [], sinter: [] };
-    jobs.forEach(j => { const s = j.mill && j.mill.state; if (g[s]) g[s].push({ ...pick(j), makine: j.mill.machine || null, disk: j.mill.disk || null }); });
-    return { kuyrukta: g.queue.length, makinede: g.machine, sinterde: g.sinter.length, kuyruk_ornek: g.queue.slice(0, 10) };
+    const inMill = jobs.filter(j => j.status === 'Üretimde').sort((x, y) => String(x.dateout || '9').localeCompare(String(y.dateout || '9')));
+    const q = inMill.filter(j => !onMachine(j));
+    const m = inMill.filter(onMachine).map(j => ({ ...pick(j), makine: j.mill.machine || null, disk: j.mill.disk || null, dakikadir: j.mill.startedAt ? Math.round((now - j.mill.startedAt) / 6e4) : null }));
+    return { kuyrukta: q.length, kuyruk_ornek: q.slice(0, 15).map(pick), makinede: m };
   }
   if (name === 'tamamlanan_sayisi') {
     const days = Math.min(num(a.gun) || 7, 90), since = new Date(now - days * 864e5).toISOString();

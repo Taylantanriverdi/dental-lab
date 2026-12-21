@@ -2521,6 +2521,17 @@ function statusUpdateFor(j, status, by) {
   const now = new Date().toISOString();
   const upd = { status, statusUpdatedAt: now, statusUpdatedBy: by || 'Gelen İşler Paneli' };
   upd.submittedForApprovalAt = status === 'Tamamlama Onayı' ? now : null;
+  // Kazıma / makyaj kayıtları aşamayla tutarlı kalsın (yönetici panelindeki kuralın aynısı)
+  const _o = ['Bekliyor', 'Tasarımda', 'Üretimde', 'Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
+  const _a = _o.indexOf(j.status || 'Bekliyor'), _b = _o.indexOf(status);
+  if (_b <= 2 && j.mill && (_a > 2 || _b < 2)) {
+    upd['mill/state'] = 'queue';
+    ['doneAt', 'doneBy', 'startedAt', 'startedBy', 'sinterAt', 'sinterBy'].forEach(k => { upd['mill/' + k] = null; });
+  } else if (_a === 2 && _b > 2 && j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter')) {
+    upd['mill/state'] = 'done'; upd['mill/doneAt'] = Date.now(); upd['mill/doneBy'] = String(by || 'Personel').slice(0, 80);
+  }
+  if (_b <= 3 && _a > _b && j.finish) { upd['finish/state'] = null; upd['finish/doneAt'] = null; upd['finish/doneBy'] = null; }
+  if (_b < 4 && j.deliveryRequest) upd.deliveryRequest = null;
   // Gelen tasarım kontrol edilmeden iş üretim aşamasına geçirilirse bu,
   // tasarımın onaylanması sayılır (teknisyen panelinde "onaylandı" görünsün).
   if (j.designStatus === 'submitted' && ['Üretimde','Makyajda','Tamamlama Onayı'].includes(status)) {
@@ -2780,7 +2791,7 @@ async function markGroupDelivered(key) {
   if (!g || !g.jobs.length) return;
   if (!confirm(`${g.name} — ${g.jobs.length} iş teslim edildi olarak işaretlensin mi?`)) return;
   const now = new Date().toISOString(), upd = {};
-  g.jobs.forEach(j => { upd[`${j.id}/deliveredAt`] = now; upd[`${j.id}/deliveredBy`] = 'Personel'; });
+  g.jobs.forEach(j => { upd[`${j.id}/deliveredAt`] = now; upd[`${j.id}/deliveredBy`] = 'Personel'; upd[`${j.id}/deliveryRequest`] = null; });
   try {
     await rtdb.ref(`${dbRoot}/jobs`).update(upd);
     toast(`🚚 ${g.name}: ${g.jobs.length} iş teslim edildi`, 'success');
@@ -3003,7 +3014,7 @@ async function handleScannedText(text) {
   if (_scanMode === 'deliver') {
     if (j.status !== 'Tamamlandı') { showScanResult('err', `${who}`, 'Henüz tamamlanmadı — yönetici onayından sonra teslim edilebilir'); scanFeedback('err'); return; }
     if (j.deliveredAt) { showScanResult('warn', `${who}`, `Zaten teslim edildi (${fmtLocalDay(j.deliveredAt)})`); scanFeedback('warn'); return; }
-    const upd = { deliveredAt: new Date().toISOString(), deliveredBy: 'Personel' };
+    const upd = { deliveredAt: new Date().toISOString(), deliveredBy: 'Personel', deliveryRequest: null };
     return applyScanUpdate(j, upd, '🚚 Teslim edildi');
   }
   const st = _scanMode;
@@ -3012,7 +3023,7 @@ async function handleScannedText(text) {
   return applyScanUpdate(j, statusUpdateFor(j, st, 'QR istasyonu'), TRACK_STATUS_LABEL[st] || st);
 }
 async function applyScanUpdate(j, upd, label) {
-  const prev = {}; Object.keys(upd).forEach(k => { prev[k] = j[k] === undefined ? null : j[k]; });
+  const prev = {}; Object.keys(upd).forEach(k => { const v = k.split('/').reduce((o, p) => (o == null ? undefined : o[p]), j); prev[k] = v === undefined ? null : v; });
   try {
     await rtdb.ref(`${dbRoot}/jobs/${j.id}`).update(upd);
     showScanResult('ok', `${j.patient || '—'} → ${label}`, `${j.type || ''} · Dr. ${j.drName || ''}${!j.techId && upd.status && upd.status !== 'Bekliyor' ? ' · teknisyen atanmamış!' : ''}`);
@@ -3148,7 +3159,7 @@ function qfLoad(j, pending) {
     drId: j.drId != null ? j.drId : null, drName: j.drName || '',
     patient: j.patient || '', color: j.toothColor || (j.orderForm && j.orderForm.color) || '',
     dateout: j.dateout || '', material: (j.orderForm && j.orderForm.material) || '',
-    notes: _qfUserNotes(j), teeth: new Set(_qfTeeth(j)),
+    notes: _qfUserNotes(j), teeth: new Set(_qfTeeth(j)), qtyFixed: group.some(x => x.qtyByAdmin),
     lines: group.map(x => ({ id: Number(x.id), type: x.type || '', qty: Number(x.qty) || 1, status: x.status || '' }))
   };
 }
@@ -3188,7 +3199,7 @@ function qfFormHtml() {
     <div class="of-row of-row-2 qf-r">
       <div class="of-cell qf-stack">
         <div><label class="of-lbl" for="qf-color">RENK</label><input id="qf-color" class="of-input big qf-in" ${dis} value="${escHtml(f.color)}" placeholder="A2 / A3.5 / BL1" autocomplete="off" oninput="qfSet('color', this.value)"></div>
-        <div><div class="of-lbl">ÜYE SAYISI</div><div class="qf-val" id="qf-uye">${teethSorted.length || '—'}</div></div>
+        <div><div class="of-lbl">ÜYE SAYISI</div><div class="qf-val" id="qf-uye">${f.qtyFixed ? f.lines.reduce((n, l) => n + (Number(l.qty) || 0), 0) : (teethSorted.length || '—')}</div></div>
         <div><label class="of-lbl" for="qf-date">TESLİM TARİHİ</label><input id="qf-date" type="date" class="of-input qf-in" ${dis} value="${escHtml(f.dateout)}" onchange="qfSet('dateout', this.value)"></div>
       </div>
       <div class="of-cell"><div class="of-lbl">MATERYAL</div><div class="mat-list">
@@ -3227,7 +3238,10 @@ function qfLine(i, k, v) {
 }
 function qfToggleTooth(n) {
   if (!_qf || _qf.locked) return;
+  const _n0 = _qf.teeth.size;
   _qf.teeth.has(n) ? _qf.teeth.delete(n) : _qf.teeth.add(n);
+  // Tek kalemli siparişte adet diş sayısını izliyorsa birlikte değişir
+  if (_qf.lines.length === 1 && _qf.lines[0].qty === _n0 && _qf.teeth.size) { _qf.lines[0].qty = _qf.teeth.size; const q = document.querySelector('.qf-qty'); if (q) q.value = _qf.teeth.size; }
   document.querySelectorAll('.qf-t').forEach(b => { const t = Number(b.textContent); const on = _qf.teeth.has(t); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
   const arr = [..._qf.teeth].sort((a, b) => a - b);
   document.getElementById('qf-teeth-sum').textContent = arr.length ? arr.join(', ') : '—';
@@ -3260,7 +3274,8 @@ async function saveQrForm() {
       [`${base}/toothColor`]: f.color.trim(), [`${base}/dateout`]: f.dateout || null,
       [`${base}/type`]: type, [`${base}/qty`]: l.qty, [`${base}/note`]: note.trim(),
       [`${base}/orderForm`]: Object.assign({}, r.orderForm || {}, { teeth, material: f.material || '', jobType: type, doctorName: (f.drName || '').toLocaleUpperCase('tr-TR'), color: f.color.trim(), notes: f.notes.trim() }),
-      [`${base}/editedAt`]: now, [`${base}/editedBy`]: 'QR formu'
+      [`${base}/editedAt`]: now, [`${base}/editedBy`]: 'QR formu',
+      ...(l.qty !== (Number(r.qty) || 1) ? { [`${base}/qtyByAdmin`]: true } : {})   // laboratuvarın düzelttiği adet kazımada geçerli
     });
     if (pr && (type !== r.type || f.drId !== r.drId)) { upd[`${base}/price`] = Number(pr.price) || 0; upd[`${base}/currency`] = pr.currency || 'TRY'; }
   });
@@ -3384,10 +3399,10 @@ async function toggleJobDelivered(jobId) {
   try {
     if (j.deliveredAt) {
       if (!confirm(`"${j.patient||'Bu iş'}" için teslim kaydı (${fmtLocalDay(j.deliveredAt)}) geri alınsın mı?`)) return;
-      await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update({ deliveredAt: null, deliveredBy: null });
+      await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update({ deliveredAt: null, deliveredBy: null, deliveryRequest: null });
       toast(`${j.patient||'İş'} — teslim kaydı geri alındı`, 'info');
     } else {
-      await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update({ deliveredAt: new Date().toISOString(), deliveredBy: 'Personel' });
+      await rtdb.ref(`${dbRoot}/jobs/${jobId}`).update({ deliveredAt: new Date().toISOString(), deliveredBy: 'Personel', deliveryRequest: null });
       toast(`🚚 ${j.patient||'İş'} — teslim edildi olarak işaretlendi`, 'success');
     }
   } catch (err) {
@@ -4597,13 +4612,15 @@ function submitOrderFormFromSubmission(id) {
         designSource: designSrc,
         implantBrand: f.s.implantBrand || '',
         sourceDoctorSubmissionId: id,
+        remakeOf: f.s.remakeOf || null,
+        remakeReason: f.s.remakeReason || null,
         orderGroupId: multiLine ? groupId : null,
         orderGroupIndex: multiLine ? idx : null,
         orderGroupTotal: multiLine ? lines.length : null,
         orderForm: { teeth: f.teeth, material: f.material, jobType: finalType, doctorName: f.doctorName, color: f.color, notes: f.notes },
         autoAssigned: !!autoTech,
         directMode: !autoTech && gipDirectMode,
-        ...(millDirect ? { millOnlyDoctor: true, mill: { state: 'queue', at: Date.now(), log: { [Date.now()]: { at: Date.now(), by: 'Gelen İşler', a: 'Kazıma hekiminden geldi — doğrudan kazıma sırasına alındı' } } } } : {})
+        ...(millDirect ? { millOnlyDoctor: true, mill: { state: 'queue', log: { [Date.now()]: { at: Date.now(), by: 'Gelen İşler', a: 'Kazıma hekiminden geldi' } } } } : {})
       };
       writes.push(rtdb.ref(`${dbRoot}/jobs/${jobId}`).set(job));
     } else {
@@ -4627,6 +4644,8 @@ function submitOrderFormFromSubmission(id) {
         designSource: designSrc,
         implantBrand: f.s.implantBrand || '',
         sourceDoctorSubmissionId: id, // Hekim Portalı'ndaki gerçek zamanlı durum takibi için
+        remakeOf: f.s.remakeOf || null,
+        remakeReason: f.s.remakeReason || null,
         orderGroupId: multiLine ? groupId : null,
         orderGroupIndex: multiLine ? idx : null,
         orderGroupTotal: multiLine ? lines.length : null,
@@ -4762,6 +4781,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.0", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Kazıma hekiminin siparişi personel ekranından gönderilince güvenlik kuralına takılıp kaydedilmiyordu, düzeltildi.", "Yeniden yapım talebi işe aktarılırken 'yeniden yapım' işareti artık korunur.", "Kazımaya geri alınan iş sıradan başlar; eski 'kazındı / bitti' bilgisi temizlenir.", "Personelin formda düzelttiği adet kazımada geçerlidir; tek kalemli siparişte diş seçimi değişince adet de değişir.", "Teslim edilen iş yöneticinin Teslim Onayı listesinde kalmaz."]},
   {"v": "2.27.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.26.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Kazıma hekiminden gelen iş onay beklemeden doğrudan Kazıma panelinin sırasına düşer; Devam Eden İşler'de Üretimde görünür", "Kazıma hekimi Yönetim Sistemi > Hekimler'den işaretlenir. Dosya göndermeyen taleplerde (örn. yeniden yapım) normal akış sürer"]},
   {"v": "2.25.0", "d": "18.12.2026", "t": "İndirilecek klasörü seçme", "items": ["Zip, yedek gibi dosyalar artık doğrudan İndirilenler'e inmiyor; indirirken klasör seçme penceresi açılıyor (son seçilen klasör hatırlanıyor)", "Birden fazla dosya birlikte iniyorsa tek klasör seçilip hepsi oraya kaydediliyor", "Pencere hemen açılamazsa altta 📁 Klasör seç ve kaydet düğmesi çıkıyor. Pencerede Bir daha sorma bağlantısıyla kapatılabilir.", "iPhone/Safari ve Firefox klasör seçmeyi desteklemediği için orada dosyalar eskisi gibi normal iniyor"]},

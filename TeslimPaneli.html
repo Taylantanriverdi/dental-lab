@@ -2447,7 +2447,7 @@ function paperHtml(j) {
     <div class="of-row of-row-2 qf-r">
       <div class="of-cell qf-stack">
         <div><div class="of-lbl">RENK</div><div class="qf-val">${escHtml(color || '—')}</div></div>
-        <div><div class="of-lbl">ÜYE SAYISI</div><div class="qf-val">${sorted.length || '—'}</div></div>
+        <div><div class="of-lbl">ÜYE SAYISI</div><div class="qf-val">${group.some(x => x.qtyByAdmin) ? group.reduce((n, x) => n + (Number(x.qty) || 0), 0) : (sorted.length || '—')}</div></div>
         <div><div class="of-lbl">TESLİM TARİHİ</div><div class="qf-val">${j.dateout ? fmtDate(j.dateout) : '—'}</div></div>
       </div>
       <div class="of-cell"><div class="of-lbl">MATERYAL</div><div class="mat-list">
@@ -2484,6 +2484,8 @@ function renderJob() {
   if (!canDeliver && j.status === 'Makyajda') note = `<div class="ts-note">İş <b>makyajda</b>. Bittiyse önce "İş tamamlandı" deyin; sonra teslim edebilirsiniz.</div>`;
   else if (!canDeliver) note = `<div class="ts-note">Bu iş henüz <b>tamamlanmadı</b> (durum: ${escHtml(j.status || 'Bekliyor')}). Teslim edilemez.</div>`;
   else if (j.status === 'Tamamlama Onayı') note = `<div class="ts-note">İş tamamlandı olarak bildirildi; yönetici onayı bekliyor. Teslim edebilirsiniz.</div>`;
+  const notReady = tsSiblings(j).filter(x => !x.deliveredAt && !['Tamamlandı', 'Tamamlama Onayı'].includes(x.status));
+  if (notReady.length) note += `<div class="ts-note">⚠️ Bu siparişin <b>${notReady.length} kalemi</b> henüz hazır değil: ${notReady.map(x => escHtml(x.type || '—') + ' (' + escHtml(x.status || 'Bekliyor') + ')').join(', ')}</div>`;
   b.innerHTML = note + `<div class="ts-paper">${paperHtml(j)}</div>` + filesHtml(j);
   if (j.deliveredAt) f.innerHTML = `<button class="ts-do" disabled>✅ Teslim edildi — ${fmtLocalDay(j.deliveredAt)}</button>`;
   else if (j.deliveryRequest) f.innerHTML = `<button class="ts-do wait" disabled>⏳ Yönetici onayı bekleniyor</button><button type="button" style="margin-top:8px;width:100%;border:1.5px solid #cfd8d6;background:#f4f7f6;border-radius:12px;padding:11px;font:inherit;font-weight:700;cursor:pointer" onclick="tsWithdraw()">↩ Bildirimi geri çek</button>`;
@@ -2492,15 +2494,20 @@ function renderJob() {
   else { let nm = ''; try { nm = localStorage.getItem('teslim_by') || ''; } catch (e) {}
     f.innerHTML = `<div class="ts-by"><label for="ts-by">Teslim eden</label><input id="ts-by" value="${escHtml(nm)}" placeholder="Adınız (isteğe bağlı)" maxlength="40"></div><button class="ts-do" id="ts-do" onclick="tsDeliver()">🚚 Teslim edildi</button>`; }
 }
+// Aynı siparişin öbür kalemleri (kâğıtta birlikte yazar, birlikte teslim edilir)
+function tsSiblings(j) { return j.orderGroupId ? allJobsList.filter(x => x.orderGroupId === j.orderGroupId && Number(x.id) !== Number(j.id)) : []; }
 async function tsDeliver() {
   const j = findJob(_tsJobId); if (!j || (j.status !== 'Tamamlandı' && j.status !== 'Tamamlama Onayı') || j.deliveredAt || j.deliveryRequest) return;
   const by = (document.getElementById('ts-by').value || '').trim().slice(0, 40) || 'Teslimat';
   try { localStorage.setItem('teslim_by', by === 'Teslimat' ? '' : by); } catch (e) {}
   const btn = document.getElementById('ts-do'); if (btn) btn.disabled = true;
   try {
-    await rtdb.ref(`${dbRoot}/jobs/${j.id}/deliveryRequest`).set({ at: new Date().toISOString(), by });
+    const req = { at: new Date().toISOString(), by }, upd = { [`${j.id}/deliveryRequest`]: req };
+    const more = tsSiblings(j).filter(x => (x.status === 'Tamamlandı' || x.status === 'Tamamlama Onayı') && !x.deliveredAt && !x.deliveryRequest);
+    more.forEach(x => { upd[`${x.id}/deliveryRequest`] = req; });
+    await rtdb.ref(`${dbRoot}/jobs`).update(upd);
     try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
-    toast('🚚 Teslim bildirildi — yönetici onayı bekleniyor', 'success');
+    toast(`🚚 ${more.length ? (more.length + 1) + ' kalem' : 'Teslim'} bildirildi — yönetici onayı bekleniyor`, 'success');
   } catch (e) { toast('Kaydedilemedi: ' + (e && e.message), 'error'); if (btn) btn.disabled = false; }
 }
 async function tsComplete() {
@@ -2520,6 +2527,63 @@ async function tsWithdraw() {
 }
 window.addEventListener('hashchange', openFromHash);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!document.getElementById('tq-ov').hidden) tsScanClose(); else tsJobClose(); } });
+
+</script>
+<script>
+const APP_INFO = {
+ "versions": [
+  {"v": "1.1.0", "d": "21.12.2026", "t": "Çok kalemli teslim", "items": ["Aynı siparişin hazır kalemleri tek okutmada birlikte teslim edilir; hazır olmayan kalem varsa uyarır.", "Uygulama yeni sürümü kendisi alır."]},
+  {"v": "1.0.0", "d": "18.12.2026", "t": "İlk sürüm", "items": ["QR ile teslim."]}
+ ]
+};
+</script>
+<script>
+// ── Otomatik güncelleme ─────────────────────────────────────────────
+// Telefonda ana ekrana eklenmiş uygulamalar (özellikle iPhone) sayfayı
+// yeniden yüklemediği için eski sürümde kalabiliyordu. Uygulama açılınca,
+// öne getirilince ve 15 dakikada bir sitedeki sürüme bakar; yenisi varsa
+// kendini yeniler. Açık bir form / pencere varsa veri kaybolmasın diye
+// beklemeye alır ve küçük bir "🔄 Yeni sürüm — yenile" düğmesi gösterir.
+(function () {
+  if (typeof APP_INFO === 'undefined' || !APP_INFO.versions || !APP_INFO.versions[0]) return;
+  const cur = String(APP_INFO.versions[0].v);
+  const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  let busy = false, last = 0, pending = null, pill = null;
+  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search' && a.value); };
+  const busyUi = () => !!document.querySelector('#ts-job.open, #tq-ov:not([hidden]), .modal-overlay.open, .modal.open, .v3d, .mill-modal.open, #detail-modal.open, .scanner-overlay.open, #scanner-modal.open') || typing();
+  function go() {
+    const u = new URL(location.href);
+    u.searchParams.set('v', pending);
+    location.replace(u.toString());
+  }
+  function showPill() {
+    if (pill) return;
+    pill = document.createElement('button');
+    pill.type = 'button';
+    pill.textContent = `🔄 Yeni sürüm (v${pending}) — yenile`;
+    pill.style.cssText = 'position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;border:0;border-radius:999px;padding:11px 18px;background:#0E6B6B;color:#fff;font:600 14px/1 inherit;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';
+    pill.onclick = go;
+    document.body.appendChild(pill);
+  }
+  function apply() { if (!pending) return; if (document.visibilityState === 'visible' && busyUi()) { showPill(); setTimeout(apply, 30000); return; } go(); }
+  async function check(force) {
+    if (busy || pending || (!force && Date.now() - last < 5 * 60000)) return;
+    busy = true; last = Date.now();
+    try {
+      const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) {
+        const m = (await r.text()).match(/"versions"\s*:\s*\[\s*\{\s*"v"\s*:\s*"([\d.]+)"/);
+        if (m && newer(m[1], cur)) { pending = m[1]; apply(); }
+      }
+    } catch (e) { /* çevrimdışı: sonra tekrar denenir */ }
+    busy = false;
+  }
+  window.dgCheckUpdate = check;
+  setTimeout(() => check(true), 4000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', () => check());
+  setInterval(() => check(true), 15 * 60000);
+})();
 
 </script>
 <script>

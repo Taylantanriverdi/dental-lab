@@ -4771,22 +4771,22 @@ let _asistanOff = false;
 async function askAsistanServer() {
   if (_asistanOff) return null;
   try {
-    const msgs = _aiHelperHistory.slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+    const msgs = _aiHelperHistory.filter((m, i) => i > 0 && !/^⚠️/.test(m.text)).slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
     // Firebase Functions SDK yerine doğrudan çağrı (bazı uygulama pencerelerinde SDK bildirim kaydı hatası veriyor)
     const user = fbApp.auth().currentUser; if (!user) return null;
     const tok = await user.getIdToken();
     const url = 'https://europe-west1-' + fbApp.options.projectId + '.cloudfunctions.net/asistan';
-    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ data: { ws: _workspace, messages: msgs } }) });
+    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ data: { ws: _workspace, messages: msgs } }), signal: (AbortSignal.timeout ? AbortSignal.timeout(100000) : undefined) });
     const j = await resp.json().catch(() => ({}));
     if (!resp.ok || j.error) { const er = new Error((j.error && j.error.message) || ('HTTP ' + resp.status)); er.code = String((j.error && j.error.status) || resp.status).toLowerCase().replace(/_/g, '-'); throw er; }
     return (j.result && j.result.reply) || null;
   } catch (e) {
     console.warn('asistan:', e && e.code, e && e.message);
     const c = String((e && e.code) || '');
-    if (c.includes('not-found') || c.includes('unavailable') || c.includes('internal') && /secret|key/i.test(e.message || '')) _asistanOff = true;
+    if (c.includes('not-found')) _asistanOff = true;   // sunucu kurulu değil; geçici bağlantı hatasında kapanmaz
     if (_asistanOff) return null;
     if (c.includes('resource-exhausted')) return 'Bu ayın asistan kullanım sınırına ulaşıldı.';
-    return '⚠️ Asistan şu an cevap veremedi (' + (c.replace('functions/','') || 'hata') + '). Birkaç saniye sonra tekrar deneyin; sürerse sayfayı Ctrl+F5 ile yenileyin.';
+    return '⚠️ Asistan şu an cevap veremedi (' + (c.replace('functions/','') || (e && e.name === 'TimeoutError' ? 'zaman aşımı' : 'bağlantı hatası')) + '). Birkaç saniye sonra tekrar deneyin; sürerse sayfayı Ctrl+F5 ile yenileyin.';
   }
 }
 async function askAiHelperWithAI(question) {
@@ -5102,7 +5102,7 @@ function renderMailFilterList() {
     // Eşleşen hekim var mı?
     const matchDr = drArr().find(d => d.email && d.email.toLowerCase() === email);
     const drBadge = matchDr
-      ? `<span style="font-size:10px;padding:2px 8px;border-radius:20px;background:#ecfdf5;color:var(--success);border:1px solid #a7f3d0;margin-left:8px">👨‍⚕️ ${matchDr.name}</span>`
+      ? `<span style="font-size:10px;padding:2px 8px;border-radius:20px;background:#ecfdf5;color:var(--success);border:1px solid #a7f3d0;margin-left:8px">👨‍⚕️ ${escHtml(matchDr.name||'')}</span>`
       : `<span style="font-size:10px;padding:2px 8px;border-radius:20px;background:#fff7ed;color:var(--warning);border:1px solid #fed7aa;margin-left:8px">Hekim eşleşmedi</span>`;
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;background:#fff">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -5315,16 +5315,16 @@ function jobProgressHtml(j) {
   else s1 = ['now', 'Sırada'];
   // 2) Kazıma
   let s2;
-  if (idx >= 3 || m.state === 'done') s2 = ['done', 'Kazındı' + (m.doneAt ? ' ' + day(m.doneAt) : '') + (m.doneBy ? ' · ' + m.doneBy : '')];
+  if (idx >= 3) s2 = ['done', 'Kazındı' + (m.doneAt ? ' ' + day(m.doneAt) : '') + (m.doneBy ? ' · ' + m.doneBy : '')];
   else if (st === 'Üretimde') {
-    if (m.issues && m.lastIssue) s2 = ['bad', 'Sorun: ' + String(m.lastIssue.reason || '').slice(0, 40)];
+    if (m.issues && m.lastIssue && m.state !== 'machine') s2 = ['bad', 'Sorun: ' + String(m.lastIssue.reason || '').slice(0, 40)];
     else if (m.state === 'machine') s2 = ['now', 'Makinede' + (m.machine ? ' · ' + m.machine : '') + (m.startedAt ? ' ' + t(m.startedAt) : '')];
     else if (m.state === 'sinter') s2 = ['now', 'Sinterde'];
     else s2 = ['now', 'Sırada'];
   } else s2 = ['', 'Bekliyor'];
   // 3) Makyaj
   let s3;
-  if (idx >= 4 || f.state === 'done') s3 = ['done', 'Bitti' + (f.doneBy ? ' · ' + f.doneBy : '')];
+  if (idx >= 4) s3 = ['done', 'Bitti' + (f.doneBy ? ' · ' + f.doneBy : '')];
   else if (st === 'Makyajda') s3 = f.state === 'work' ? ['now', 'Makyajda' + (f.startedBy ? ' · ' + f.startedBy : '')] : f.state === 'back' ? ['warn', 'Geri gönderildi'] : ['now', 'Sırada'];
   else s3 = ['', 'Bekliyor'];
   // 4) Bitiş (son kontrol ve teslim)
@@ -5558,10 +5558,25 @@ function showCorrectionHistory(jobId) {
 // Durumu değiştirir ve "Tamamlandı" ile ilgili alanları tutarlı tutar:
 // Tamamlandı'ya GİRİŞTE taze completedAt; Tamamlandı'dan ÇIKIŞTA
 // completedAt / completionApproved* / deliveredAt temizlenir.
+// Aşama değişince kazıma / makyaj kayıtları da tutarlı kalsın:
+// kazımaya geri dönen iş yeniden "sırada" başlar; makinedeyken ileri alınan işin kazıması bitmiş sayılır.
+function syncStageOnStatus(j, prev, s) {
+  const order = ['Bekliyor', 'Tasarımda', 'Üretimde', 'Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
+  const a = order.indexOf(prev || 'Bekliyor'), b = order.indexOf(s);
+  if (b <= 2 && j.mill && (a > 2 || b < 2)) {
+    j.mill.state = 'queue';
+    ['doneAt', 'doneBy', 'startedAt', 'startedBy', 'sinterAt', 'sinterBy'].forEach(k => { delete j.mill[k]; });
+  } else if (a === 2 && b > 2 && j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter')) {
+    j.mill.state = 'done'; j.mill.doneAt = Date.now(); j.mill.doneBy = 'Yönetici';
+  }
+  if (b <= 3 && a > b && j.finish) { delete j.finish.state; delete j.finish.doneAt; delete j.finish.doneBy; }
+  if (b >= 0 && b < 4) { delete j.deliveryRequest; delete j.submittedForApprovalAt; }
+}
 function setJobStatusClean(j, s) {
   if (!j) return;
   const prev = j.status;
   j.status = s;
+  if (prev !== s) { j.statusUpdatedAt = new Date().toISOString(); j.statusUpdatedBy = 'Yönetici'; syncStageOnStatus(j, prev, s); }
   // Tasarımı kontrol bekleyen bir iş elle üretime alınırsa tasarım onaylanmış sayılır
   if (j.designStatus === 'submitted' && ['Üretimde','Makyajda','Tamamlama Onayı','Tamamlandı'].includes(s)) {
     j.designStatus = 'approved';
@@ -5660,7 +5675,7 @@ function designReviewButtons(j, small) {
 // Tasarım onay alanları (status yalnızca Bekliyor/Tasarımda ise Üretimde'ye geçer)
 function _designApprovalFields(j) {
   const upd = { designStatus: 'approved', designApprovedAt: new Date().toISOString(), designApprovedBy: 'Yönetici' };
-  if (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda') upd.status = 'Üretimde';
+  if (!j.status || j.status === 'Bekliyor' || j.status === 'Tasarımda') { upd.status = 'Üretimde'; upd.statusUpdatedAt = upd.designApprovedAt; upd.statusUpdatedBy = 'Yönetici'; }
   return upd;
 }
 
@@ -5717,6 +5732,7 @@ function applyTechAssignment(j, tech, files, skipConfirm) {
   if (!skipConfirm && tech && changed && j.designSource !== 'doctor' && !(Array.isArray(scans) && scans.length)) {
     if (!confirm('Bu işte tarama dosyası yok. Yine de teknisyene atansın mı?')) return false;
   }
+  const _st0 = j.status;
   j.techId = newTechId;
   j.techName = tech ? tech.name : null;
   if (tech) {
@@ -5727,6 +5743,7 @@ function applyTechAssignment(j, tech, files, skipConfirm) {
   } else if (changed && j.status === 'Tasarımda' && j.designStatus !== 'approved') {
     j.status = 'Bekliyor';
   }
+  if (j.status !== _st0) { j.statusUpdatedAt = new Date().toISOString(); j.statusUpdatedBy = 'Yönetici'; }
   if (changed) {
     j.acceptedByTech = false;
     delete j.acceptedAt; delete j.acceptedByTechName;
@@ -5747,11 +5764,11 @@ function toggleDelivered(id) {
   const j = DB.jobs[id]; if (!j) return;
   if (j.deliveredAt) {
     if (!confirm(`Teslim kaydı (${fmtIsoDay(j.deliveredAt)}) geri alınsın mı?`)) return;
-    jobFieldUpdate(id, { deliveredAt: null, deliveredBy: null });
+    jobFieldUpdate(id, { deliveredAt: null, deliveredBy: null, deliveryRequest: null });
     toast('↩ Teslim kaydı geri alındı', 'info');
   } else {
     if (j.status !== 'Tamamlandı') { toast('Sadece tamamlanan işler teslim edilebilir', 'error'); return; }
-    jobFieldUpdate(id, { deliveredAt: new Date().toISOString(), deliveredBy: 'Yönetici' });
+    jobFieldUpdate(id, { deliveredAt: new Date().toISOString(), deliveredBy: 'Yönetici', deliveryRequest: null });
     toast('🚚 Teslim edildi olarak işaretlendi', 'success');
   }
   _rerenderAfterWorkflow();
@@ -5875,15 +5892,21 @@ function cleanupEmptyJobs() {
   }, 1500);
 }
 
+// Aynı hekim talebinden gelen başka kalem (iş ya da onay bekleyen) duruyor mu? Duruyorsa talep silinmez.
+function submissionInUse(sid) {
+  return Object.values(DB.jobs || {}).some(x => x && !x.deleted && String(x.sourceDoctorSubmissionId || '') === String(sid)) ||
+    Object.values(DB.pendingJobs || {}).some(x => x && String(x.sourceDoctorSubmissionId || '') === String(sid));
+}
 function delJob(id) {
   const j = DB.jobs[id];
   if (!j) { toast('Bu kayıt zaten bulunamadı — sayfa muhtemelen güncel değil, yenileniyor…', 'error'); renderJobs(); return; }
   if (!confirm('Bu iş silinecek. Silinenler bölümünden geri yükleyebilirsiniz.')) return;
   j.deleted = true;
+  j.deletedAt = Date.now();
   saveDB();
   renderJobs();
   renderDash();
-  if (j.sourceDoctorSubmissionId && !isOfflineWorkspace()) {
+  if (j.sourceDoctorSubmissionId && !isOfflineWorkspace() && !submissionInUse(j.sourceDoctorSubmissionId)) {
     rtdb.ref(dbPath('doctorSubmissions/' + j.sourceDoctorSubmissionId)).remove().catch(() => {});
   }
   if (detailDrId != null && activeDetailTab === 'jobs') renderDetailJobs();
@@ -5926,6 +5949,10 @@ function revertJobToPending(id) {
     orderGroupIndex: j.orderGroupIndex ?? null,
     orderGroupTotal: j.orderGroupTotal || null,
     orderForm: j.orderForm || null,
+    implantBrand: j.implantBrand || '',
+    implantParts: j.implantParts || null,
+    qtyByAdmin: j.qtyByAdmin || null,
+    origApprovedFrom: j.approvedFrom || null,   // arşivdeki sipariş formunun numarası
     submittedBy: j.sourceType === 'tech_order_form' ? 'tech' : 'manual',
     submittedAt: new Date().toISOString(),
     status: 'Onay Bekliyor',
@@ -5967,7 +5994,7 @@ function openJobEditModal(id) {
   }
   // Hekim dropdown'u doldur
   const drSel = document.getElementById('edit-doctor');
-  drSel.innerHTML = '<option value="">Hekim Seç...</option>' + drArr().map(d=>`<option value="${d.id}" ${j.drId===d.id?'selected':''}>${d.name}</option>`).join('');
+  drSel.innerHTML = '<option value="">Hekim Seç...</option>' + drArr().map(d=>`<option value="${d.id}" ${j.drId===d.id?'selected':''}>${escHtml(d.name||'')}</option>`).join('');
   document.getElementById('edit-patient').value = j.patient||'';
   document.getElementById('edit-type').value    = j.type||'';
   loadEditPrices(); // Seçili hekimin fiyat listesini datalist'e yükle
@@ -5976,7 +6003,7 @@ function openJobEditModal(id) {
   document.getElementById('edit-qty').value     = qtyOf(j);
   document.getElementById('edit-dateout').value = j.dateout||'';
   const techSel = document.getElementById('edit-tech');
-  techSel.innerHTML = '<option value="">Atanmamış</option>' + techArr().map(t=>`<option value="${t.id}" ${j.techId===t.id?'selected':''}>${t.name} (${t.spec})</option>`).join('');
+  techSel.innerHTML = '<option value="">Atanmamış</option>' + techArr().map(t=>`<option value="${t.id}" ${j.techId===t.id?'selected':''}>${escHtml(t.name||'')} (${escHtml(t.spec||'')})</option>`).join('');
   buildColorPicker('edit-color-picker', j.toothColor||'');
   _editJobFiles = (Array.isArray(j.files) ? j.files.map(f => ({...f, uploading:false, error:false})) : []).concat(BgUp.entriesFor('jobs', id, 'scan'));
   renderEditFilesList();
@@ -6689,7 +6716,8 @@ function saveJobEdit() {
   j.currency   = newVals.currency;
   const _prevQty = qtyOf(j);
   j.qty        = newVals.qty;
-  if (newVals.qty !== _prevQty || newVals.qty > 1) j.qtyByAdmin = true;   // yönetici adedi düzelttiyse kazımada da bu adet geçerli
+  const _arcQ = DB.orderForms && (DB.orderForms[j.approvedFrom || j.id] || DB.orderForms[j.id]);
+  if (newVals.qty !== _prevQty || (_arcQ && Number(_arcQ.qty) > 0 && Number(_arcQ.qty) !== newVals.qty)) j.qtyByAdmin = true;   // yönetici adedi düzelttiyse kazımada da bu adet geçerli
   j.dateout    = newVals.dateout;
   j.toothColor = newVals.toothColor;
   j.files = _newEditFiles;
@@ -6703,6 +6731,7 @@ function saveJobEdit() {
     j.techName = tech ? tech.name : null;
   }
 
+  syncOrderFormArchive(j);
   saveDB(); closeJobEditModal(true);
   // Doğru sayfayı yenile
   if (isCorrection) {
@@ -7005,7 +7034,7 @@ function renderDrPrices(dr) {
       const down = idx === list.length-1 ? 'disabled style="opacity:.3;cursor:not-allowed"' : '';
       h += `<tr>
         <td style="text-align:center;font-weight:600;color:var(--text-soft)">${idx+1}</td>
-        <td>${p.name}</td>
+        <td>${escHtml(p.name||'')}</td>
         <td class="mono">${fmtMoney(p.price, p.currency)}</td>
         <td style="text-align:right;white-space:nowrap">
           <button class="btn btn-sm btn-outline btn-icon" title="Yukarı taşı" onclick="movePrice(${p.id||0},-1)" ${up}>▲</button>
@@ -7247,7 +7276,7 @@ function openMailJobModal(mail, dr, parsedInfo) {
   document.getElementById('mj-mail-preview').innerText = (mail.preview || mail.body || '').slice(0, 200);
   document.getElementById('ai-mail-analysis-box').classList.add('hidden');
   const ts = document.getElementById('mj-tech');
-  ts.innerHTML = '<option value="">Atanmamış</option>' + techArr().map(t=>`<option value="${t.id}">${escHtml(t.name)} (${t.spec})</option>`).join('');
+  ts.innerHTML = '<option value="">Atanmamış</option>' + techArr().map(t=>`<option value="${t.id}">${escHtml(t.name)} (${escHtml(t.spec||'')})</option>`).join('');
   // Diş rengi — mailden tespit edildiyse otomatik seç
   buildColorPicker('mj-color-picker', parsedInfo.toothColor || '');
   openModal('mail-job-modal');
@@ -7674,7 +7703,7 @@ function renderArchive() {
     const isDebt = ['TRY','USD','EUR'].some(c => bObj[c] > 0);
 
     balH += `<tr onclick="openDetail(${dr.id})" style="cursor:pointer">
-      <td><strong style="color:var(--primary)">${dr.name}</strong></td>
+      <td><strong style="color:var(--primary)">${escHtml(dr.name||'')}</strong></td>
       <td class="mono" style="line-height:1.4">${formatMultiStr(tObj)}</td>
       <td class="mono text-success" style="line-height:1.4">${formatMultiStr(pObj)}</td>
       <td class="mono" style="font-weight:700;line-height:1.4;color:${isDebt?'var(--danger)':'var(--success)'}">${formatMultiStr(bObj)}</td>
@@ -8287,10 +8316,10 @@ function openPaymentModal(prefillDrId) {
   openModal('payment-modal');
   document.getElementById('payment-modal-title').textContent = '💳 Ödeme Tahsilatı';
   document.getElementById('pay-save-btn').innerHTML = '💾 Kaydet';
-  document.getElementById('pay-dr-id').innerHTML = drArr().map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+  document.getElementById('pay-dr-id').innerHTML = drArr().map(d => `<option value="${d.id}">${escHtml(d.name||'')}</option>`).join('');
   // Tahsilatı yapan teknisyen listesi
   document.getElementById('pay-collector').innerHTML = '<option value="">— Seçilmedi —</option>' +
-    techArr().map(t => `<option value="${t.id}">${t.name}${t.spec?' ('+t.spec+')':''}</option>`).join('');
+    techArr().map(t => `<option value="${t.id}">${escHtml(t.name||'')}${t.spec?' ('+escHtml(t.spec)+')':''}</option>`).join('');
   document.getElementById('pay-amount').value = '';
   document.getElementById('pay-date').value   = today();
   document.getElementById('pay-note').value   = '';
@@ -8420,8 +8449,8 @@ function toggleQuickForm() {
   const open = f.style.display==='block';
   f.style.display = open ? 'none' : 'block';
   if (!open) {
-    document.getElementById('q-doctor').innerHTML = '<option value="">Hekim Seç...</option>' + drArr().map(d => `<option value="${d.id}">${d.name}</option>`).join('');
-    document.getElementById('q-tech').innerHTML = '<option value="">Teknisyen Seç...</option>' + techArr().map(t => `<option value="${t.id}">${t.name} (${t.spec})</option>`).join('');
+    document.getElementById('q-doctor').innerHTML = '<option value="">Hekim Seç...</option>' + drArr().map(d => `<option value="${d.id}">${escHtml(d.name||'')}</option>`).join('');
+    document.getElementById('q-tech').innerHTML = '<option value="">Teknisyen Seç...</option>' + techArr().map(t => `<option value="${t.id}">${escHtml(t.name||'')} (${escHtml(t.spec||'')})</option>`).join('');
     document.getElementById('q-dateout').value = today();
     document.getElementById('q-price').value = '';
     document.getElementById('q-qty').value = 1;
@@ -8434,7 +8463,7 @@ function loadQuickPrices() {
   if (dr) normalizeDrPrices(dr);
   const prices = drPricesList(dr);
   document.getElementById('q-type').innerHTML = '<option value="">İş Seç...</option>' +
-    prices.map(p => `<option value="${p.name}" data-p="${p.price}" data-c="${p.currency||'TRY'}">${p.name}</option>`).join('');
+    prices.map(p => `<option value="${escHtml(p.name||'')}" data-p="${p.price}" data-c="${p.currency||'TRY'}">${escHtml(p.name||'')}</option>`).join('');
   document.getElementById('q-price').value = '';
 }
 function autoQuickPrice() {
@@ -9376,7 +9405,7 @@ function renderDispatch() {
       <div class="tech-lane-hdr">
         <div style="display:flex;align-items:center;gap:10px">
           <div style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">${ini}</div>
-          <div><div style="font-size:13px;font-weight:700">${t.name}</div><div style="font-size:10px;opacity:.75">${t.spec}</div></div>
+          <div><div style="font-size:13px;font-weight:700">${escHtml(t.name||'')}</div><div style="font-size:10px;opacity:.75">${escHtml(t.spec||'')}</div></div>
         </div>
         <div style="text-align:right;font-size:10px;opacity:.85">
           <div>${myJobs.length} aktif · ${myDone} tamam</div>
@@ -9481,8 +9510,8 @@ function openAssignModal(jobId) {
     return `<div onclick="selectTechAssign(${t.id})" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:2px solid ${sel?'var(--primary)':'var(--border)'};border-radius:10px;cursor:pointer;background:${sel?'var(--primary-light)':'#fff'};transition:all .15s">
       <div style="width:36px;height:36px;border-radius:50%;background:${sel?'var(--primary)':'#e2e8f0'};display:flex;align-items:center;justify-content:center;color:${sel?'#fff':'var(--text-soft)'};font-weight:700;font-size:13px;flex-shrink:0">${ini}</div>
       <div style="flex:1">
-        <div style="font-weight:700;font-size:13px">${t.name}</div>
-        <div style="font-size:11px;color:var(--text-soft)">${t.spec} · ${load} aktif${over ? ` · <span style="color:var(--danger)">${over} geciken</span>` : ''}</div>
+        <div style="font-weight:700;font-size:13px">${escHtml(t.name||'')}</div>
+        <div style="font-size:11px;color:var(--text-soft)">${escHtml(t.spec||'')} · ${load} aktif${over ? ` · <span style="color:var(--danger)">${over} geciken</span>` : ''}</div>
       </div>
       ${sel ? '<span style="color:var(--primary);font-size:18px">✓</span>' : ''}
     </div>`;
@@ -9502,8 +9531,8 @@ function selectTechAssign(techId) {
     return `<div onclick="selectTechAssign(${t.id})" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:2px solid ${sel?'var(--primary)':'var(--border)'};border-radius:10px;cursor:pointer;background:${sel?'var(--primary-light)':'#fff'};transition:all .15s">
       <div style="width:36px;height:36px;border-radius:50%;background:${sel?'var(--primary)':'#e2e8f0'};display:flex;align-items:center;justify-content:center;color:${sel?'#fff':'var(--text-soft)'};font-weight:700;font-size:13px;flex-shrink:0">${ini}</div>
       <div style="flex:1">
-        <div style="font-weight:700;font-size:13px">${t.name}</div>
-        <div style="font-size:11px;color:var(--text-soft)">${t.spec} · ${load} aktif${over ? ` · <span style="color:var(--danger)">${over} geciken</span>` : ''}</div>
+        <div style="font-weight:700;font-size:13px">${escHtml(t.name||'')}</div>
+        <div style="font-size:11px;color:var(--text-soft)">${escHtml(t.spec||'')} · ${load} aktif${over ? ` · <span style="color:var(--danger)">${over} geciken</span>` : ''}</div>
       </div>
       ${sel ? '<span style="color:var(--primary);font-size:18px">✓</span>' : ''}
     </div>`;
@@ -10674,7 +10703,7 @@ let activeTechViewId = null;
 function openTechLogin() {
   const sel = document.getElementById('tech-login-sel');
   sel.innerHTML = '<option value="">— Seçin —</option>' +
-    techArr().map(t => `<option value="${t.id}">${t.name} (${t.spec})</option>`).join('');
+    techArr().map(t => `<option value="${t.id}">${escHtml(t.name||'')} (${escHtml(t.spec||'')})</option>`).join('');
   openModal('tech-login-modal');
 }
 
@@ -12546,6 +12575,14 @@ function openPendingEditModal(id) {
   openModal('job-edit-modal');
 }
 
+// İş düzenlenince arşivdeki sipariş formu da güncellenir; "Tekrar yazdır" eski bilgiyi basmasın
+function syncOrderFormArchive(j) {
+  const o = DB.orderForms && (DB.orderForms[j.approvedFrom || j.id] || DB.orderForms[j.id]);
+  if (j.orderForm) Object.assign(j.orderForm, { jobType: j.type || '', doctorName: j.drName || '', color: j.toothColor || '' });
+  if (!o) return;
+  Object.assign(o, { drId: j.drId, drName: j.drName, patient: j.patient, color: j.toothColor || '', qty: j.qty, dateout: j.dateout || '',
+    jobType: j.type || '', finalType: j.type || '', price: j.price || 0, currency: j.currency || 'TRY' });
+}
 function savePendingEdit() {
   const p = DB.pendingJobs[_editingPendingId];
   if (!p) { closeJobEditModal(); return; }
@@ -12566,7 +12603,9 @@ function savePendingEdit() {
   p.type    = document.getElementById('edit-type').value.trim();
   p.price   = parseFloat(document.getElementById('edit-price').value) || 0;
   p.currency= document.getElementById('edit-currency').value || 'TRY';
-  p.qty     = parseInt(document.getElementById('edit-qty').value) || 1;
+  const _pq = parseInt(document.getElementById('edit-qty').value) || 1;
+  if (_pq !== qtyOf(p)) p.qtyByAdmin = true;   // yönetici adedi düzeltti → kazımada da geçerli
+  p.qty     = _pq;
   p.dateout = document.getElementById('edit-dateout').value || '';
   p.toothColor = getSelectedColor('edit-color-picker') || '';
 
@@ -12584,6 +12623,7 @@ function savePendingEdit() {
   // Düzenleme zamanını kaydet
   p.editedAt = new Date().toISOString();
   p.editedBy = 'admin';
+  syncOrderFormArchive(p);
   p.files = _editJobFiles.filter(f => f.url).map(f => ({ name: f.name, url: f.url, size: f.size }));
 
   saveDB();
@@ -12619,7 +12659,10 @@ function approvePendingJob(id, skipConfirm) {
   // Teknisyen işi kendi sipariş formuyla girdiyse zaten kabul etmiş sayılır
   const selfSubmitted = !!techId && p.submittedBy === 'tech' && (p.submittedByTechId == null || p.submittedByTechId === techId);
 
-  const jobId = Date.now();
+  // Geri alınıp yeniden onaylanan iş eski numarasını korur (basılı QR kartı ve sohbet kopmasın);
+  // diğerlerinde numara benzersiz olana kadar ilerletilir (aynı anda onaylanan kalemler birbirini ezmesin).
+  let jobId = p.revertedFrom && !(DB.jobs || {})[p.revertedFrom] ? Number(p.revertedFrom) : Date.now();
+  while (DB.jobs[jobId]) jobId++;
   // p.drName eksikse (bazı eski/hatalı kayıtlarda olabiliyor), hekim
   // kaydından adı çözmeyi dene — o da yoksa en azından "undefined" yazısı
   // yerine anlaşılır bir yer tutucu göster.
@@ -12646,7 +12689,12 @@ function approvePendingJob(id, skipConfirm) {
     ...(p.designStatus ? { designStatus: p.designStatus } : {}),
     ...(p.designSubmittedAt ? { designSubmittedAt: p.designSubmittedAt } : {}),
     deleted: false,
-    approvedFrom: p.id,
+    approvedFrom: (jobId === Number(p.revertedFrom) && p.origApprovedFrom) || p.id,
+    statusUpdatedAt: new Date().toISOString(),
+    remakeOf: p.remakeOf || null,
+    remakeReason: p.remakeReason || null,
+    ...(p.qtyByAdmin ? { qtyByAdmin: true } : {}),
+    ...(p.implantParts ? { implantParts: p.implantParts } : {}),
     approvedAt: new Date().toISOString(),
     note: p.note || '',
     files: p.files || [],
@@ -12695,7 +12743,7 @@ function adminDeletePending(id) {
   // o talebi de sil — aksi halde Gelen İş Paneli'nde artık var olmayan
   // bu iş hâlâ "İşleme Alınanlar"da görünmeye devam ederdi. Admin paneli
   // ile Gelen İş Paneli her zaman PARALEL ilerlemeli.
-  if (p && p.sourceDoctorSubmissionId && !isOfflineWorkspace()) {
+  if (p && p.sourceDoctorSubmissionId && !isOfflineWorkspace() && !submissionInUse(p.sourceDoctorSubmissionId)) {
     rtdb.ref(dbPath('doctorSubmissions/' + p.sourceDoctorSubmissionId)).remove().catch(() => {});
   }
   toast('Kayıt silindi', 'info');
@@ -12724,7 +12772,7 @@ function openExpenseModal(id = null) {
   const title = document.getElementById('exp-modal-title');
   // Teknisyen listesini doldur (her açılışta güncel olsun)
   document.getElementById('exp-spender').innerHTML = '<option value="">— Seçilmedi —</option>' +
-    techArr().map(t => `<option value="${t.id}">${t.name}${t.spec?' ('+t.spec+')':''}</option>`).join('');
+    techArr().map(t => `<option value="${t.id}">${escHtml(t.name||'')}${t.spec?' ('+escHtml(t.spec)+')':''}</option>`).join('');
   if (id) {
     const e = expenseArr().find(x => x.id === id);
     if (!e) return;
@@ -13656,7 +13704,7 @@ function getJobIncomeDate(j) {
   // yansıtmasını sağlar. completedAt kaydı olmayan çok eski işlerde
   // (bu alan sonradan eklendiği için) teslim tarihine, o da yoksa
   // kaydın oluşturulma anına (id) geri düşülür.
-  if (j.completedAt) return j.completedAt.slice(0,10);
+  if (j.completedAt) { const c = String(j.completedAt); if (c.length <= 10) return c; const d = new Date(c); return isNaN(d.getTime()) ? c.slice(0,10) : localDateOf(d); }
   if (j.dateout) return j.dateout;
   if (j.id) { const d = new Date(j.id); return localDateOf(d); }
   return '';
@@ -14712,6 +14760,8 @@ function setInvoiceAllTime() {
 }
 
 // Seçili dönemde hekimin işlerini ve ödemelerini topla
+// Ekstrede işin tarihi: teslim tarihi; boşsa tamamlandığı gün (tarihsiz iş ekstreden düşmesin)
+function _acctDate(j) { return j.dateout || getJobIncomeDate(j); }
 function _invoiceCalc() {
   const drId = _invoiceState.drId;
   const dr = drArr().find(d => d.id === drId);
@@ -14760,7 +14810,7 @@ function _invoiceCalc() {
   // Dönem işleri (teslim tarihine göre)
   const periodJobs = jobArr().filter(j =>
     !j.deleted && j.status === 'Tamamlandı' && j.drId === drId && !j.isCarryForward &&
-    j.dateout && j.dateout >= startISO && j.dateout <= endISO
+    _acctDate(j) >= startISO && _acctDate(j) <= endISO
   );
   // Dönem ödemeleri
   const periodPays = payArr().filter(p =>
@@ -14936,7 +14986,7 @@ function _exportDoctorPDFForPeriod(data) {
     const sym = {TRY:'₺', USD:'$', EUR:'€'}[c];
     const beforeBilled = jobArr().filter(j =>
       !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-      (j.currency||'TRY')===c && !j.isCarryForward && j.dateout && j.dateout < data.startISO
+      (j.currency||'TRY')===c && !j.isCarryForward && _acctDate(j) < data.startISO
     ).reduce((s,j) => s + (Number(j.price)||0)*qtyOf(j), 0);
     const beforePaid = payArr().filter(p =>
       p.drId===drId && (p.currency||'TRY')===c && p.date && p.date < data.startISO
@@ -14962,7 +15012,7 @@ function _exportDoctorPDFForPeriod(data) {
 
     const beforeBilled = jobArr().filter(j =>
       !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-      (j.currency||'TRY')===c && !j.isCarryForward && j.dateout && j.dateout < data.startISO
+      (j.currency||'TRY')===c && !j.isCarryForward && _acctDate(j) < data.startISO
     ).reduce((s,j) => s + (Number(j.price)||0)*qtyOf(j), 0);
     const beforePaid = payArr().filter(p =>
       p.drId===drId && (p.currency||'TRY')===c && p.date && p.date < data.startISO
@@ -14971,7 +15021,7 @@ function _exportDoctorPDFForPeriod(data) {
 
     const periodJobs = jobArr().filter(j =>
       !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-      (j.currency||'TRY')===c && j.dateout && j.dateout >= data.startISO && j.dateout <= data.endISO
+      (j.currency||'TRY')===c && !j.isCarryForward && _acctDate(j) >= data.startISO && _acctDate(j) <= data.endISO
     );
     const periodPays = payArr().filter(p =>
       p.drId===drId && (p.currency||'TRY')===c && p.date && p.date >= data.startISO && p.date <= data.endISO
@@ -14979,7 +15029,7 @@ function _exportDoctorPDFForPeriod(data) {
 
     const movements = [];
     periodJobs.forEach(j => movements.push({
-      date: j.dateout, kind: 'job',
+      date: _acctDate(j), kind: 'job',
       desc: `${j.patient||'-'} — ${j.type}${j.qty>1?' (x'+j.qty+')':''}`,
       debit: (Number(j.price)||0) * qtyOf(j),
       credit: 0
@@ -15064,7 +15114,7 @@ function _exportDoctorPDFForPeriod(data) {
       const sym = {TRY:'₺', USD:'$', EUR:'€'}[c];
       const beforeBilled = jobArr().filter(j =>
         !j.deleted && j.status==='Tamamlandı' && j.drId===drId &&
-        (j.currency||'TRY')===c && !j.isCarryForward && j.dateout && j.dateout < data.startISO
+        (j.currency||'TRY')===c && !j.isCarryForward && _acctDate(j) < data.startISO
       ).reduce((s,j) => s + (Number(j.price)||0)*qtyOf(j), 0);
       const beforePaid = payArr().filter(p =>
         p.drId===drId && (p.currency||'TRY')===c && p.date && p.date < data.startISO
@@ -15855,6 +15905,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.40.0", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Hekim ekstresinde devreden bakiye hesap hareketlerinde ikinci kez sayılıyordu, düzeltildi. Teslim tarihi boş olan tamamlanmış işler de artık ekstreye girer.", "Çok kalemli siparişler aynı anda onaylanınca bir kalemin kaybolması önlendi.", "Yeniden yapım ve implant bilgileri onayda ya da Onay Bekleyen'e geri almada artık kaybolmaz; geri alınıp yeniden onaylanan iş aynı numarayı korur (QR kartı ve sohbet kopmaz).", "Makyajdan ya da son kontrolden kazımaya dönen iş 'Kazındı / Bitti' görünmeye devam ediyordu, artık sıradan başlar.", "Sorun bildirilen iş yeniden makineye alınınca 'Makinede' görünür.", "Çok kalemli siparişte bir kalemi silmek hekimin talebini silmez.", "Tamamlama reddedilince bekleyen teslim bildirimi de kalkar; teslim edilen iş Teslim Onayı'nda kalmaz.", "İş düzenlenince Tekrar yazdır ile basılan sipariş formu da güncel bilgiyi basar; onaydan önce düzeltilen adet kazımada geçerlidir.", "Asistan: geçici bağlantı hatasında kendini kapatmaz, nedenini yazar."]},
   {"v": "2.39.7", "d": "21.12.2026", "t": "Yönetici adet düzeltmesi kazımada geçerli", "items": ["İş Düzenle'de adedi (üye sayısını) düzeltirseniz Kazıma Paneli artık hekimin girdiği diş sayısı yerine sizin düzelttiğiniz adedi gösterir."]},
   {"v": "2.39.6", "d": "21.12.2026", "t": "Fiyat gizleme tercihi kalıcı", "items": ["Fiyat ve ciro açık/kapalı seçiminiz hesabınıza kaydedilir; uygulamayı kapatıp açsanız ya da başka cihaz/pencere kullansanız da son bıraktığınız gibi kalır."]},
   {"v": "2.39.5", "d": "21.12.2026", "t": "Devam Eden İşler: hekim süzgeci", "items": ["Devam Eden İşler sayfasında hekim seçip yalnız onun işlerini görebilirsiniz (Tamamlanan İşler ile aynı)."]},
@@ -17253,10 +17304,9 @@ function jobStageInfo(j) {
   if (st === 'Tamamlama Onayı') return ['warn', '📨 Onay Bekleyen\'den onaylayın'];
   if (j.techId && j.techDeclinedAt && (st === 'Bekliyor' || st === 'Tasarımda')) return ['bad', '⛔ Teknisyen reddetti' + (j.techDeclineReason ? ': ' + j.techDeclineReason : '')];
   if (st === 'Üretimde') {
-    if (m.issues && m.lastIssue) return ['bad', '⚠️ Kazıma sorunu: ' + String(m.lastIssue.reason || '')];
+    if (m.issues && m.lastIssue && m.state !== 'machine') return ['bad', '⚠️ Kazıma sorunu: ' + String(m.lastIssue.reason || '')];
     if (m.state === 'machine') return ['now', '⚙️ Makinede' + (m.machine ? ' · ' + m.machine : '') + (m.startedAt ? ' ' + t(m.startedAt) : '')];
     if (m.state === 'sinter') return ['now', '🔥 Sinterde' + (m.sinterAt ? ' ' + t(m.sinterAt) : '')];
-    if (m.state === 'done') return ['now', '✓ Kazındı' + (m.doneBy ? ' · ' + m.doneBy : '')];
     return ['now', '⚙️ Kazıma sırasında'];
   }
   if (st === 'Makyajda') {

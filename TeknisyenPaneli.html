@@ -3062,6 +3062,12 @@ function techSetStatus(jobId, status) {
   if (!['Tasarımda','Üretimde','Makyajda','Tamamlama Onayı'].includes(status)) return;
   const updates = { status, statusUpdatedAt: new Date().toISOString() };
   if (status === 'Tamamlama Onayı') updates.submittedForApprovalAt = new Date().toISOString();
+  // Kazımacı makinedeki işi durum/QR ile makyaja geçirirse kazıma kaydı da kapanır
+  const _j = isMillTech() ? findAnyJob(jobId) : null;
+  if (_j && _j.status === 'Üretimde' && status === 'Makyajda') {
+    const now = Date.now(), by = _millWho();
+    Object.assign(updates, { 'mill/state': 'done', 'mill/doneAt': now, 'mill/doneBy': by, [`mill/log/${_millLogKey()}`]: { at: now, by, a: 'Kazıma bitti → Makyaj' } });
+  }
   rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(updates)
     .then(() => toast(status === 'Tamamlama Onayı' ? '✅ İş son kontrole (yönetici onayına) gönderildi' : '🔄 Durum güncellendi', 'success'))
     .catch(e => toast('Hata: ' + e.message, 'error'));
@@ -4479,7 +4485,7 @@ function startMillData() {
   _millDayKey = today();
   _millDoneRef = rtdb.ref(dbRoot + '/jobs').orderByChild('mill/doneAt').startAt(_millDayStart());
   _millDoneRef.on('value', snap => {
-    millDoneToday = Object.values(snap.val() || {}).filter(j => j && j.mill && j.mill.state === 'done' && j.mill.doneAt >= _millDayStart())
+    millDoneToday = Object.values(snap.val() || {}).filter(j => j && j.mill && j.mill.state === 'done' && j.status !== 'Üretimde' && !j.deleted && j.mill.doneAt >= _millDayStart())
       .sort((a, b) => b.mill.doneAt - a.mill.doneAt);
     renderMill();
   }, err => console.error('Bugün bitenler okunamadı:', err));
@@ -5039,7 +5045,7 @@ function startFinishData() {
   _finDayKey = today();
   _finDoneRef = rtdb.ref(dbRoot + '/jobs').orderByChild('finish/doneAt').startAt(_millDayStart());
   _finDoneRef.on('value', snap => {
-    finDoneToday = Object.values(snap.val() || {}).filter(j => j && j.finish && j.finish.state === 'done' && j.finish.doneAt >= _millDayStart()).sort((a, b) => b.finish.doneAt - a.finish.doneAt);
+    finDoneToday = Object.values(snap.val() || {}).filter(j => j && j.finish && j.finish.state === 'done' && j.status !== 'Makyajda' && j.status !== 'Üretimde' && !j.deleted && j.finish.doneAt >= _millDayStart()).sort((a, b) => b.finish.doneAt - a.finish.doneAt);
     renderFinish();
   }, err => console.error('Bugün biten makyajlar okunamadı:', err));
   clearInterval(window._finTick);
@@ -6045,6 +6051,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.30.1", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Kazımaya ya da makyaja geri dönen iş aynı anda 'Bugün biten'de de sayılmıyor.", "Kazımacı işi QR ile makyaja geçirince kazıma kaydı da kapanır ve Bugün biten'de görünür."]},
   {"v": "2.30.0", "d": "21.12.2026", "t": "Kazıma iş akışı yenilendi", "items": ["Makinede sekmesi artık makine ve diske göre gruplu: her grubun başlığında iş sayısı, üye sayısı ve kaç saattir makinede olduğu yazar; aynı diskteki işleri tek tuşla Hepsi bitti diyebilirsiniz.", "Her satırda ikinci satır: makinedeyse hangi makine ve süre (10 saati geçerse kırmızı uyarı), sıradaysa ne kadardır bekliyor.", "Hasta adının yanında dikkat simgeleri: tasarım yok, iş notu var, implant parçası var, daha önce sorun bildirilmiş.", "Makineye al penceresinde son kullanılan makine ve disk adları düğme olarak çıkar; makinede kaç iş olduğu görünür.", "Bugün biten sekmesinde toplam iş/üye ve makine başına üye özeti.", "Sekme düğmelerinin üzerine gelince toplam üye sayısı yazar.", "İki kişi aynı anda aynı işi makineye alırsa ikinci işlem uyarıyla atlanır."]},
   {"v": "2.29.0", "d": "21.12.2026", "t": "Kazıma: yönetici adedi geçerli", "items": ["Yönetici işin adedini düzeltmişse üye sayısı olarak o adet gösterilir (hekimin yanlış girdiği diş sayısı yok sayılır)."]},
   {"v": "2.28.0", "d": "18.12.2026", "t": "İndirince makineye al", "items": ["Kazıma sırasındaki işin tasarımı indirilince iş otomatik makineye alınır (son kullanılan makine adıyla); makine hiç yazılmadıysa her zamanki pencere açılır.", "Üstteki \"⬇ İndirince makineye al\" kutusuyla kapatılıp açılabilir (varsayılan açık)."]},

@@ -121,6 +121,7 @@ exports.baglantiIndir = onCall({ region: REGION, timeoutSeconds: 540, memory: '1
 });
 
 // ── Yönetim asistanı (DeepSeek) — yalnız yönetici; anahtar Secret Manager'da ──
+let _asCache = { ws: '', at: 0, data: null };
 exports.asistan = onCall({ region: REGION, timeoutSeconds: 120, memory: '512MiB', secrets: [DEEPSEEK_KEY] }, async req => {
   const auth = req.auth;
   if (!auth || auth.token.firebase.sign_in_provider !== 'password') throw new HttpsError('unauthenticated', 'Giriş gerekli');
@@ -131,7 +132,14 @@ exports.asistan = onCall({ region: REGION, timeoutSeconds: 120, memory: '512MiB'
   const mk = new Date().toISOString().slice(0, 7), usageRef = db.ref(`db/${ws}/aiUsage/${mk}`);
   const used = (await usageRef.get()).val() || {};
   if ((used.tokens || 0) > AS.MONTH_TOKEN_CAP) throw new HttpsError('resource-exhausted', 'Bu ayın asistan kullanım sınırına ulaşıldı');
-  const data = (await db.ref(`db/${ws}`).get()).val() || {};
+  // Yalnız gereken bölümler okunur ve 45 sn bellekte tutulur (arka arkaya sorular hem hızlı hem az trafik)
+  let data = _asCache.ws === ws && Date.now() - _asCache.at < 45000 ? _asCache.data : null;
+  if (!data) {
+    const keys = ['jobs', 'pendingJobs', 'doctorSubmissions', 'payments', 'doctors'];
+    const vals = await Promise.all(keys.map(k => db.ref(`db/${ws}/${k}`).get().then(s => s.val() || {})));
+    data = Object.fromEntries(keys.map((k, n) => [k, vals[n]]));
+    _asCache = { ws, at: Date.now(), data };
+  }
   try {
     const r = await AS.ask({ messages, data, apiKey: DEEPSEEK_KEY.value(), fetchFn: (u, o) => fetch(u, o), now: Date.now() });
     await usageRef.transaction(c => ({ tokens: ((c && c.tokens) || 0) + r.tokens, calls: ((c && c.calls) || 0) + 1 }));
