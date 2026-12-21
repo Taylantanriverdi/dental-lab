@@ -4761,10 +4761,15 @@ let _asistanOff = false;
 async function askAsistanServer() {
   if (_asistanOff) return null;
   try {
-    const fn = fbApp.functions('europe-west1').httpsCallable('asistan', { timeout: 90000 });
     const msgs = _aiHelperHistory.slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
-    const r = await fn({ ws: _workspace, messages: msgs });
-    return (r.data && r.data.reply) || null;
+    // Firebase Functions SDK yerine doğrudan çağrı (bazı uygulama pencerelerinde SDK bildirim kaydı hatası veriyor)
+    const user = fbApp.auth().currentUser; if (!user) return null;
+    const tok = await user.getIdToken();
+    const url = 'https://europe-west1-' + fbApp.options.projectId + '.cloudfunctions.net/asistan';
+    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ data: { ws: _workspace, messages: msgs } }) });
+    const j = await resp.json().catch(() => ({}));
+    if (!resp.ok || j.error) { const er = new Error((j.error && j.error.message) || ('HTTP ' + resp.status)); er.code = String((j.error && j.error.status) || resp.status).toLowerCase().replace(/_/g, '-'); throw er; }
+    return (j.result && j.result.reply) || null;
   } catch (e) {
     console.warn('asistan:', e && e.code, e && e.message);
     const c = String((e && e.code) || '');
@@ -15838,6 +15843,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.2", "d": "21.12.2026", "t": "Asistan bağlantı düzeltmesi", "items": ["Masaüstü uygulama penceresinde asistanın bildirim kaydı hatası vermesi giderildi (sunucuya doğrudan bağlanıyor)."]},
   {"v": "2.39.1", "d": "21.12.2026", "t": "Asistan: hata mesajı ve karşılama", "items": ["Asistan cevap veremezse artık nedenini yazar.", "Karşılama metni yönetim asistanına göre güncellendi."]},
   {"v": "2.39.0", "d": "21.12.2026", "t": "Yönetim Asistanı (yapay zeka sohbet)", "items": ["Sağ alttaki robot düğmesinden doğal Türkçe ile sorun: bugünkü teslimler, geciken işler, hekim bakiyesi, makine durumu gibi soruları canlı verilerle cevaplar.", "Gizlilik: hasta adları asistana gönderilmez; yalnız iş numarası ve hekim adı kullanılır. Yalnız yönetici kullanır.", "Aylık kullanım sınırı vardır; aşılırsa asistan kendini durdurur."]},
   {"v": "2.38.0", "d": "21.12.2026", "t": "Tamamlanan İşler: sıralama + hekim süzgeci", "items": ["Tamamlanan İşler'de en son onaylanan iş en üstte görünür.", "Üstte hekim seçme listesi: tek bir hekimin tamamlanan işleri süzülür (PDF raporu da aynı süzgeci kullanır)."]},
