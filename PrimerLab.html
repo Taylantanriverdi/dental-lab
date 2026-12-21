@@ -1499,6 +1499,7 @@ body{background:var(--bg)}
         <div class="page-title"><h2>Devam Eden İşler</h2></div>
         <div class="filter-row" style="margin:0">
           <input type="text" class="inp" placeholder="🔍 Ara..." id="jobs-search" oninput="renderJobs()" style="width:200px">
+          <select class="inp" id="jobs-doctor" onchange="renderJobs()" style="width:200px" title="Hekime göre süz"><option value="">👨‍⚕️ Tüm hekimler</option></select>
           <select class="inp" id="jobs-status-filter" onchange="renderJobs()">
             <option value="">Tüm Durumlar</option>
             <option value="__design">🎨 Tasarım Geldi (kontrol)</option>
@@ -5401,10 +5402,14 @@ function renderJobs(resetFilter) {
     const sq = document.getElementById('jobs-search');
     if (sf) sf.value = '';
     if (sq) sq.value = '';
+    const sd = document.getElementById('jobs-doctor'); if (sd) sd.value = '';
   }
   const q  = (document.getElementById('jobs-search')?.value||'').toLowerCase();
   const sf = document.getElementById('jobs-status-filter')?.value||'';
   let list = jobArr().filter(j => j.status !== 'Tamamlandı' && !j.deleted).sort((a,b) => b.id-a.id);
+  doneFillDoctorSelect(list, 'jobs-doctor');
+  const jdr = document.getElementById('jobs-doctor')?.value || '';
+  if (jdr) list = list.filter(j => doneDoctorKey(j) === jdr);
   if (q)  list = list.filter(j => (j.drName||'').toLowerCase().includes(q)||(j.patient||'').toLowerCase().includes(q));
   if (sf === '__design') list = list.filter(isDesignSubmitted);
   else if (sf === '__declined') list = list.filter(j => j.techId && j.techDeclinedAt);
@@ -5461,8 +5466,8 @@ function renderJobs(resetFilter) {
 // Tamamlanan İşler: en son onaylanan en üstte + hekim süzgeci
 function doneSortKey(j) { return String(j.completionApprovedAt || j.completedAt || j.statusUpdatedAt || ''); }
 function doneDoctorKey(j) { return j.drId != null && j.drId !== '' ? 'id:' + j.drId : 'n:' + String(j.drName || '').trim().toLocaleLowerCase('tr-TR'); }
-function doneFillDoctorSelect(all) {
-  const sel = document.getElementById('done-doctor'); if (!sel) return;
+function doneFillDoctorSelect(all, selId) {
+  const sel = document.getElementById(selId || 'done-doctor'); if (!sel) return;
   const m = new Map();
   all.forEach(j => { const k = doneDoctorKey(j); if (!m.has(k)) m.set(k, String(j.drName || '—').trim() || '—'); });
   const items = [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
@@ -15838,6 +15843,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.5", "d": "21.12.2026", "t": "Devam Eden İşler: hekim süzgeci", "items": ["Devam Eden İşler sayfasında hekim seçip yalnız onun işlerini görebilirsiniz (Tamamlanan İşler ile aynı)."]},
   {"v": "2.39.4", "d": "21.12.2026", "t": "Genel Bakış: son gelen iş en üstte", "items": ["İşlerin durumu listesi artık son gelen işi en üstte gösterir (geciken işler yine kırmızı şeritle işaretli)."]},
   {"v": "2.39.3", "d": "21.12.2026", "t": "Asistan: hasta adları ve son iş", "items": ["Asistan artık hasta adlarını görür; hasta adıyla iş arayabilir.", "Bir hekimin son işi gibi sorular en yeni kayda göre cevaplanır.", "Kalın yazılar düzgün görünür."]},
   {"v": "2.39.2", "d": "21.12.2026", "t": "Asistan bağlantı düzeltmesi", "items": ["Masaüstü uygulama penceresinde asistanın bildirim kaydı hatası vermesi giderildi (sunucuya doğrudan bağlanıyor)."]},
