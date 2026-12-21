@@ -4414,7 +4414,7 @@ function isMillTech() { return !!(currentTech && currentTech.mill); }
 function millStateOf(j) { const s = j && j.mill && j.mill.state; return s === 'machine' || s === 'sinter' ? 'machine' : 'queue'; }
 const _millSel = new Set();   // listede işaretlenen işler (toplu işlem)
 // Kaç üye kazınacak: diş listesindeki diş sayısı ile Adet'in büyüğü (ikisi de yoksa 1)
-function millUnits(j) { const t = Array.isArray(j.teeth) && j.teeth.length ? j.teeth : (j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth : []); const n = t.filter(x => Number(x) > 0).length; const q = Number(j.qty) > 0 ? Math.floor(Number(j.qty)) : 0; return Math.max(n, q, 1); }
+function millUnits(j) { const t = Array.isArray(j.teeth) && j.teeth.length ? j.teeth : (j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth : []); const n = t.filter(x => Number(x) > 0).length; const q = Number(j.qty) > 0 ? Math.floor(Number(j.qty)) : 0; if (j.qtyByAdmin && q > 0) return q; return Math.max(n, q, 1); }
 function millUnitsSum(list) { return (list || []).reduce((a, j) => a + millUnits(j), 0); }
 function millUnitsHtml(j) { const n = millUnits(j); return `<span class="mill-units" title="Kazınacak üye sayısı">${n} üye</span>`; }
 function _jobTeeth(j) { const t = Array.isArray(j.teeth) && j.teeth.length ? j.teeth : (j.orderForm && Array.isArray(j.orderForm.teeth) ? j.orderForm.teeth : []); return t.join(', '); }
@@ -5986,6 +5986,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.29.0", "d": "21.12.2026", "t": "Kazıma: yönetici adedi geçerli", "items": ["Yönetici işin adedini düzeltmişse üye sayısı olarak o adet gösterilir (hekimin yanlış girdiği diş sayısı yok sayılır)."]},
   {"v": "2.28.0", "d": "18.12.2026", "t": "İndirince makineye al", "items": ["Kazıma sırasındaki işin tasarımı indirilince iş otomatik makineye alınır (son kullanılan makine adıyla); makine hiç yazılmadıysa her zamanki pencere açılır.", "Üstteki \"⬇ İndirince makineye al\" kutusuyla kapatılıp açılabilir (varsayılan açık)."]},
   {"v": "2.27.0", "d": "18.12.2026", "t": "QR yalnız iç teknisyen", "items": ["Dış teknisyenler QR Okut düğmesini ve QR ile iş açmayı görmez; yalnız iç teknisyenler kullanır."]},
   {"v": "2.26.0", "d": "18.12.2026", "t": "Kazımada makine düzeltme", "items": ["Makinedeki işin ayrıntısında \"✏️ Değiştir\": yanlış yazılan makine adı ya da disk bilgisi iş makinede kalarak düzeltilir; kayıt geçmişine işlenir."]},

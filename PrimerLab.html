@@ -6687,7 +6687,9 @@ function saveJobEdit() {
   j.type       = newVals.type;
   j.price      = newVals.price;
   j.currency   = newVals.currency;
+  const _prevQty = qtyOf(j);
   j.qty        = newVals.qty;
+  if (newVals.qty !== _prevQty || newVals.qty > 1) j.qtyByAdmin = true;   // yönetici adedi düzelttiyse kazımada da bu adet geçerli
   j.dateout    = newVals.dateout;
   j.toothColor = newVals.toothColor;
   j.files = _newEditFiles;
@@ -15853,6 +15855,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.7", "d": "21.12.2026", "t": "Yönetici adet düzeltmesi kazımada geçerli", "items": ["İş Düzenle'de adedi (üye sayısını) düzeltirseniz Kazıma Paneli artık hekimin girdiği diş sayısı yerine sizin düzelttiğiniz adedi gösterir."]},
   {"v": "2.39.6", "d": "21.12.2026", "t": "Fiyat gizleme tercihi kalıcı", "items": ["Fiyat ve ciro açık/kapalı seçiminiz hesabınıza kaydedilir; uygulamayı kapatıp açsanız ya da başka cihaz/pencere kullansanız da son bıraktığınız gibi kalır."]},
   {"v": "2.39.5", "d": "21.12.2026", "t": "Devam Eden İşler: hekim süzgeci", "items": ["Devam Eden İşler sayfasında hekim seçip yalnız onun işlerini görebilirsiniz (Tamamlanan İşler ile aynı)."]},
   {"v": "2.39.4", "d": "21.12.2026", "t": "Genel Bakış: son gelen iş en üstte", "items": ["İşlerin durumu listesi artık son gelen işi en üstte gösterir (geciken işler yine kırmızı şeritle işaretli)."]},
