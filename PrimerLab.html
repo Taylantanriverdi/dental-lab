@@ -1486,7 +1486,7 @@ body{background:var(--bg)}
       </div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-          <div class="card-title" style="margin:0">📋 İşlerin durumu <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">yalnız izleme · teslim tarihine göre, en acil en üstte</span></div>
+          <div class="card-title" style="margin:0">📋 İşlerin durumu <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">yalnız izleme · son gelen iş en üstte</span></div>
           <input type="text" class="inp" placeholder="🔍 Hasta / Hekim / İş Ara..." id="dash-search" oninput="renderDash()" style="width:240px">
         </div>
         <div class="stage-tabs" id="dash-stage-tabs"></div>
@@ -5368,12 +5368,7 @@ function renderDashBoard(all) {
   }
   const isDone = _dashStage === 'done';
   let list = isDone ? doneList : open.filter(stages.find(s => s[0] === _dashStage)[2]);
-  if (!isDone) list = list.slice().sort((a, b) => {
-    const x = dd(a), y = dd(b);
-    if (x === null && y === null) return b.id - a.id;
-    if (x === null) return 1; if (y === null) return -1;
-    return x - y || b.id - a.id;
-  });
+  if (!isDone) list = list.slice().sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));   // son gelen iş en üstte
   if (!list.length) {
     tblEl.innerHTML = emptyState(isDone ? '📦' : '🎉', q ? 'Kayıt bulunamadı' : (isDone ? 'Tamamlanan iş yok' : 'Bu aşamada iş yok'),
       q ? 'Arama kriterlerinizi değiştirin.' : '');
@@ -15843,6 +15838,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.39.4", "d": "21.12.2026", "t": "Genel Bakış: son gelen iş en üstte", "items": ["İşlerin durumu listesi artık son gelen işi en üstte gösterir (geciken işler yine kırmızı şeritle işaretli)."]},
   {"v": "2.39.3", "d": "21.12.2026", "t": "Asistan: hasta adları ve son iş", "items": ["Asistan artık hasta adlarını görür; hasta adıyla iş arayabilir.", "Bir hekimin son işi gibi sorular en yeni kayda göre cevaplanır.", "Kalın yazılar düzgün görünür."]},
   {"v": "2.39.2", "d": "21.12.2026", "t": "Asistan bağlantı düzeltmesi", "items": ["Masaüstü uygulama penceresinde asistanın bildirim kaydı hatası vermesi giderildi (sunucuya doğrudan bağlanıyor)."]},
   {"v": "2.39.1", "d": "21.12.2026", "t": "Asistan: hata mesajı ve karşılama", "items": ["Asistan cevap veremezse artık nedenini yazar.", "Karşılama metni yönetim asistanına göre güncellendi."]},
