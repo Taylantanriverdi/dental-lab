@@ -1,0 +1,63 @@
+<style>
+.ts-main{max-width:640px;margin:0 auto;padding:16px}
+.ts-big{width:100%;border:0;border-radius:18px;background:#0E6B6B;color:#fff;font:inherit;font-size:20px;font-weight:800;padding:26px 16px;cursor:pointer;box-shadow:0 8px 24px rgba(14,107,107,.28)}
+.ts-man{display:flex;gap:8px;margin:14px 0 18px}
+.ts-man input{flex:1;min-width:0;border-radius:12px;border:1.5px solid var(--border);padding:13px 14px;font:inherit;font-size:16px}
+.ts-man button{border:0;border-radius:12px;background:#172A2E;color:#fff;font:inherit;font-weight:700;padding:0 18px;cursor:pointer}
+.ts-h{font-size:13px;font-weight:800;color:#5b6b6e;margin:18px 0 8px}
+.ts-it{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.ts-it .g{flex:1;min-width:0}.ts-it small{display:block;color:#5b6b6e;font-size:12px}
+.ts-chip{font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.ts-chip.w{background:#FBF3E2;color:#92400e}.ts-chip.d{background:#E1EFEC;color:#0E6B6B}
+.tq-ov{position:fixed;inset:0;z-index:5000;background:#0c1719;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.tq-ov[hidden]{display:none}
+.tq-top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px}
+.tq-top b{font-size:16px}.tq-top small{display:block;font-size:12px;color:#a9bcbf}
+.tq-x{background:rgba(255,255,255,.12);border:0;color:#fff;width:40px;height:40px;border-radius:12px;font-size:16px;cursor:pointer}
+.tq-stage{position:relative;flex:1;min-height:200px;overflow:hidden;background:#000}
+.tq-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tq-frame{position:absolute;left:50%;top:50%;width:min(64vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:3px solid rgba(255,255,255,.85)}
+.tq-hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:13px;color:#e7eeee;text-shadow:0 1px 3px #000;padding:0 16px}
+.tq-man{display:flex;gap:8px;align-items:center;padding:10px 16px}
+.tq-man input{flex:1;min-width:0;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;padding:10px 12px;font:inherit;font-size:16px}
+.tq-man button{border:0;border-radius:10px;background:#0E6B6B;color:#fff;font:inherit;font-weight:700;padding:10px 14px;cursor:pointer}
+.ts-job{position:fixed;inset:0;z-index:5100;background:#EEF1EF;display:none;flex-direction:column}
+.ts-job.open{display:flex}
+.ts-jtop{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#172A2E;color:#fff}
+.ts-jtop b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-jtop button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
+.ts-jbody{flex:1;overflow:auto;padding:12px 12px 20px;max-width:760px;width:100%;margin:0 auto}
+.ts-paper{background:#fff;border-radius:12px;padding:6px;margin-bottom:12px;box-shadow:0 2px 10px rgba(23,42,46,.08)}
+.ts-files{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px}
+.ts-files h4{margin:0 0 8px;font-size:14px}
+.ts-f{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #e6ecea;font-size:13px}
+.ts-f .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ts-f button,.ts-f a{border:1.5px solid #0E6B6B;background:#fff;color:#0E6B6B;border-radius:9px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;text-decoration:none;cursor:pointer}
+.ts-foot{padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dbe3e1}
+.ts-do{width:100%;border:0;border-radius:14px;background:#2E7D5B;color:#fff;font:inherit;font-size:18px;font-weight:800;padding:17px;cursor:pointer}
+.ts-do:disabled{background:#9db3ab}
+.ts-do.wait{background:#C8963E}
+.ts-by{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:12.5px;color:#5b6b6e}
+.ts-by input{flex:1;border:1.5px solid var(--border);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px}
+.ts-note{background:#FBF3E2;border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:10px}
+</style>
+<div class="header">
+  <div class="h-left"><div class="h-logo">🚚</div><div><div class="h-title">QR Teslim</div><div class="h-sub">DIGICAD Dental Laboratuvar · Teslimat</div></div></div>
+  <div class="h-right"><button class="h-logout" onclick="staffLogout()">Çıkış Yap</button></div>
+</div>
+<div class="ts-main">
+  <button type="button" class="ts-big" onclick="tsScanOpen()">📷 QR Okut</button>
+  <form class="ts-man" onsubmit="event.preventDefault();tsManual()"><input id="ts-num" inputmode="numeric" autocomplete="off" placeholder="Kamera yoksa iş no yazın"><button type="submit">Aç</button></form>
+  <div class="ts-h">⏳ Onay bekleyen teslimler</div><div id="ts-wait"></div>
+  <div class="ts-h">✅ Son onaylanan teslimler</div><div id="ts-done"></div>
+</div>
+<div class="tq-ov" id="tq-ov" role="dialog" aria-modal="true" hidden>
+  <div class="tq-top"><div><b>QR okut</b><small>Kartın QR kodunu okutun</small></div><button type="button" class="tq-x" onclick="tsScanClose()" aria-label="Kapat">✕</button></div>
+  <div class="tq-stage"><video id="tq-video" playsinline muted autoplay></video><div class="tq-frame" aria-hidden="true"></div><div class="tq-hint" id="tq-hint">Kamera açılıyor…</div></div>
+  <form class="tq-man" onsubmit="event.preventDefault();tsScanManual()"><label for="tq-num" style="font-size:12px;color:#a9bcbf;flex-shrink:0">Kamera yoksa</label><input id="tq-num" inputmode="numeric" autocomplete="off" placeholder="İş no"><button type="submit">Aç</button></form>
+</div>
+<div class="ts-job" id="ts-job" role="dialog" aria-modal="true">
+  <div class="ts-jtop"><b id="ts-jt">İş</b><button type="button" onclick="tsJobClose()">Kapat</button></div>
+  <div class="ts-jbody" id="ts-jb"></div>
+  <div class="ts-foot" id="ts-jf"></div>
+</div>

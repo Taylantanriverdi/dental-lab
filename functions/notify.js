@@ -80,9 +80,11 @@ function deliver(ws, msg, deps) { return msg ? deliverTo(`db/${ws}/pushTokens/${
 
 // ── Laboratuvar (yönetici + personel) ve teknisyen bildirimleri ─────────
 const BASE = 'https://taylantanriverdi.github.io/dental-lab/';
-const APP = { admin: BASE + 'PrimerLab.html', staff: BASE + 'GelenIslerPaneli.html', tech: BASE + 'TeknisyenPaneli.html', mill: BASE + 'TeknisyenPaneli.html?mod=kazima', finish: BASE + 'TeknisyenPaneli.html?mod=makyaj' };
+const APP = { admin: BASE + 'PrimerLab.html', mobil: BASE + 'YoneticiMobil.html', staff: BASE + 'GelenIslerPaneli.html', tech: BASE + 'TeknisyenPaneli.html', mill: BASE + 'TeknisyenPaneli.html?mod=kazima', finish: BASE + 'TeknisyenPaneli.html?mod=makyaj' };
 const ICON = { lab: 'icons/personel-192.png', tech: 'icons/teknisyen-192.png', mill: 'icons/kazima-192.png' };
-function labUrl(hash) { return v => (v && v.role === 'admin' ? APP.admin : APP.staff + (hash || '')); }
+// Yönetici telefonundaki bildirim mobil uygulamayı, bilgisayardaki Yönetim Sistemi'ni açar
+const isPhone = v => /Mobi|Android|iPhone|iPod/i.test(String((v && v.ua) || ''));
+function labUrl(hash) { return v => (v && v.role === 'admin' ? (isPhone(v) ? APP.mobil + (hash || '') : APP.admin) : APP.staff + (hash || '')); }
 function fmtTR(d) { return /^\d{4}-\d{2}-\d{2}/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : ''; }
 const who = j => [j.patient, j.type || j.jobType].filter(Boolean).join(' — ') || 'İş';
 

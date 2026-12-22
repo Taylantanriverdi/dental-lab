@@ -1,0 +1,58 @@
+import re,json   # Kaynak: PrimerLab.html + mobil.* → YoneticiMobil.html (yolları çalıştığınız yere göre düzeltin)
+R='/home/claude/dental-lab/'
+S=open(R+'PrimerLab.html',encoding='utf-8').read(); L=S.split('\n')
+def fn(name):
+    for i,l in enumerate(L):
+        if re.match(r'(async )?function '+re.escape(name)+r'\b',l):
+            if l.rstrip().endswith('}') and l.count('{')==l.count('}'): return l
+            j=i
+            while L[j]!='}': j+=1
+            return '\n'.join(L[i:j+1])
+    raise Exception('yok: '+name)
+def line(pat,n=1):
+    for i,l in enumerate(L):
+        if re.match(pat,l): return '\n'.join(L[i:i+n])
+    raise Exception('yok: '+pat)
+def block(a,b):
+    i=next(k for k,l in enumerate(L) if re.match(a,l)); j=next(k for k in range(i,len(L)) if re.match(b,L[k])); return '\n'.join(L[i:j+1])
+cfg=block(r'const firebaseConfig',r'\};')
+esc=line(r'const escHtml',1) if any(re.match(r'const escHtml',l) for l in L) else fn('escHtml')
+if esc.count('(')!=esc.count(')') or not esc.rstrip().endswith(';') and esc.startswith('const'): esc=block(r'const escHtml',r'.*;\s*$')
+core=['localDateOf','today','qtyOf','getJobIncomeDate','jobStageInfo','syncStageOnStatus','setJobStatusClean','_designApprovalFields','applyTechAssignment','approvePendingJob','approveCancelRequest','rejectCancelRequest','submissionInUse','syncOrderFormArchive','resolveThreadInfo','v3dJobFiles','askAsistanServer']
+arrs='\n'.join([line(r'const toArr'),line(r'const drArr',3),line(r'const jobArr'),line(r'const payArr'),line(r'const techArr'),line(r'const pendingArr')])
+v=block(r'const Viewer3D = \(\(\) => \{',r'\}\)\(\);')
+v=v.replace('Döndür: sol tuş · Kaydır: sağ / orta tuş · Yakınlaştır: tekerlek / iki parmak','Tek parmak döndürür, iki parmak yakınlaştırır'); assert 'Tek parmak döndürür' in v
+push=block(r'function LAB_PUSH_TARGET',r"try \{ rtdb\.ref\('public/fcmVapidKey'\).*_lpVapid")
+stf=block(r'function installStorageFallback',r'const fbStorage'); usp=line(r'function userStoragePath')
+u=S.index('// ── Otomatik güncelleme'); UPD=S[u:S.index('</script>',u)].replace("'.modal-overlay.open,","'.sheet, .modal-overlay.open,"); assert "'.sheet," in UPD
+v3css=S[S.index('/* 🦷 3D'):] ; v3css=v3css[:v3css.index('</style>')]
+APP='''const APP_INFO = {
+ "versions": [
+  {"v": "1.0.0", "d": "22.12.2026", "t": "İlk sürüm", "items": ["Telefona özel yönetici uygulaması: özet, işler, onaylar, hekim hesapları, tahsilat, mesajlar ve asistan.", "Yönetim Sistemi ile aynı canlı veriyi ve aynı kuralları kullanır."]}
+ ]
+};'''
+head='''<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIGICAD Yönetici</title>
+<meta name="theme-color" content="#172A2E">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DIGICAD Yönetici">
+<link rel="manifest" href="yonetici.webmanifest">
+<link rel="icon" href="icons/yonetim-32.png" sizes="32x32"><link rel="apple-touch-icon" href="icons/yonetim-180.png">
+'''+'\n'.join(f'<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-{m}-compat.js"></script>' for m in ('app','database','storage','auth','messaging'))+'''
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+'''
+P='/home/claude/patch/'
+base=cfg+"\nconst fbApp = firebase.initializeApp(firebaseConfig, 'yoneticimobil');\nconst rtdb = fbApp.database();\nconst _workspace = 'digicad', dbRoot = 'db/digicad';\nfunction dbPath(s) { return dbRoot + (s ? '/' + s : ''); }\n"+stf+'\n'+usp+"\nconst fbAuth = fbApp.auth();\nlet _swRegistration = null, _asistanOff = false;\n"
+core_js='\n'.join(fn(c) for c in core)
+out=head+'<style>\n'+v3css+'\n'+open(P+'mobil.css').read()+'\n</style>\n</head>\n<body>\n'+open(P+'mobil.html').read()+'\n<script>\n'+APP+'\n'+base+esc+'\n// ── Yönetim Sistemi ile ORTAK kurallar (PrimerLab.html ile aynı) ──\n'+arrs+'\n'+core_js+'\n'+v+'\n</script>\n<script>\n'+open(P+'mobil_app.js').read()+'\n'+push+'\n</script>\n<script>\n'+UPD+'\n</script>\n<script>\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(r => { _swRegistration = r; }).catch(() => {});\n</script>\n</body>\n</html>\n'
+open(R+'YoneticiMobil.html','w',encoding='utf-8').write(out); print('ok',len(out))
+m=json.load(open(R+'teslim.webmanifest')); m.update(name='DIGICAD Yönetici',short_name='DIGICAD Yönetici',description='Telefondan laboratuvar yönetimi: işler, onaylar, hesaplar.',id='./YoneticiMobil.html',start_url='./YoneticiMobil.html',scope='./YoneticiMobil.html')
+for i in m['icons']: i['src']=i['src'].replace('teslim-','yonetim-')
+json.dump(m,open(R+'yonetici.webmanifest','w'),ensure_ascii=False,indent=2)

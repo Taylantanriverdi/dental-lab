@@ -1,0 +1,32 @@
+<div id="login" class="login" hidden>
+  <div class="lg-top"><div class="lg-logo">🦷</div><h1>DIGICAD Yönetici</h1><p>Yönetim Sistemi hesabınızla girin</p></div>
+  <form id="lg-form" class="lg-card" autocomplete="on">
+    <label class="f">E-posta<input id="lg-email" type="email" name="username" autocomplete="username" inputmode="email" autocapitalize="none" required></label>
+    <label class="f">Şifre<input id="lg-pass" type="password" name="password" autocomplete="current-password" required></label>
+    <label class="ck"><input type="checkbox" id="lg-keep" checked> Bu telefonda oturum açık kalsın</label>
+    <button class="b p w" id="lg-btn" type="submit">Giriş yap</button>
+    <button class="b t w" type="button" onclick="forgotPw()">Şifremi unuttum</button>
+    <div id="lg-msg" class="lg-msg" role="alert"></div>
+  </form>
+</div>
+<div id="app" hidden>
+  <header class="top">
+    <div class="tt"><b id="top-title">Özet</b><small id="top-sub"></small></div>
+    <button class="ib" onclick="openMessages()" aria-label="Mesajlar">💬<i id="bd-msg" class="bd" hidden></i></button>
+    <button class="ib" onclick="openAsistan()" aria-label="Asistan">🤖</button>
+    <button class="ib" onclick="openMenu()" aria-label="Menü">⋯</button>
+  </header>
+  <div class="vita" aria-hidden="true"></div>
+  <div id="offline" class="off" hidden>Bağlantı yok. Bağlantı gelince yenilenir.</div>
+  <main id="view" tabindex="-1"></main>
+  <nav class="nav">
+    <button data-tab="ozet" onclick="go('ozet')"><span>🏠</span>Özet</button>
+    <button data-tab="isler" onclick="go('isler')"><span>📋</span>İşler</button>
+    <button class="plus" onclick="openOrder()" aria-label="Yeni iş"><span>＋</span>Yeni iş</button>
+    <button data-tab="onay" onclick="go('onay')"><span>🔔</span>Onaylar<i id="bd-onay" class="bd" hidden></i></button>
+    <button data-tab="hekim" onclick="go('hekim')"><span>👨‍⚕️</span>Hekimler</button>
+  </nav>
+</div>
+<div id="sheets"></div>
+<div id="ask" class="ask" hidden></div>
+<div id="toast" role="status"></div>
