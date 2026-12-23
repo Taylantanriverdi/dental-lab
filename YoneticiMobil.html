@@ -218,6 +218,7 @@ textarea{min-height:84px;resize:vertical}
 <script>
 const APP_INFO = {
  "versions": [
+  {"v": "1.0.1", "d": "23.12.2026", "t": "İş türü listesi", "items": ["Yeni iş ve düzenlemede İş türü kutusuna dokununca bütün türler listelenir."]},
   {"v": "1.0.0", "d": "22.12.2026", "t": "İlk sürüm", "items": ["Telefona özel yönetici uygulaması: özet, işler, onaylar, hekim hesapları, tahsilat, mesajlar ve asistan.", "Yönetim Sistemi ile aynı canlı veriyi ve aynı kuralları kullanır."]}
  ]
 };
@@ -2020,7 +2021,7 @@ const curOpts = v => Object.keys(CUR).map(c => `<option ${c === (v || 'TRY') ? '
 const inNum = v => String(Number(v) || 0).replace('.', ',');
 function openEdit(id, col) {
   const j = DB[col][id]; if (!j) return;
-  sheet('Düzenle', j.patient || '', `<label class="f">Hekim<select id="e-dr">${DB.doctors[j.drId] ? '' : '<option value="">Hekim seçin</option>'}${drOpts(j.drId)}</select></label><label class="f">Hasta adı<input id="e-pt" value="${escHtml(j.patient || '')}"></label><label class="f">İş türü<input id="e-ty" value="${escHtml(j.type || '')}"></label>
+  sheet('Düzenle', j.patient || '', `<label class="f">Hekim<select id="e-dr">${DB.doctors[j.drId] ? '' : '<option value="">Hekim seçin</option>'}${drOpts(j.drId)}</select></label><label class="f">Hasta adı<input id="e-pt" value="${escHtml(j.patient || '')}"></label><label class="f">İş türü<input id="e-ty" list="e-types" value="${escHtml(j.type || '')}"><datalist id="e-types">${list((DB.doctors[j.drId] || {}).prices).filter(p => p.name).map(p => `<option value="${escHtml(p.name)}" data-p="${Number(p.price) > 0 ? escHtml(m$(p.price, p.currency)) : ''}">`).join('')}</datalist></label>
     <div class="g2"><label class="f">Adet (üye)<input id="e-qt" inputmode="numeric" value="${qtyOf(j)}"></label><label class="f">Renk<input id="e-co" value="${escHtml(j.toothColor || '')}"></label></div>
     <div class="g2"><label class="f">Birim fiyat<input id="e-pr" inputmode="decimal" value="${inNum(j.price)}"></label><label class="f">Para birimi<select id="e-cu">${curOpts(j.currency)}</select></label></div>
     <label class="f">Teslim tarihi<input id="e-du" type="date" value="${escHtml(j.dateout || '')}"></label>${col === 'pendingJobs' ? `<label class="f">Teknisyen<select id="e-te">${techOpts(j.techId)}</select></label>` : ''}
@@ -2293,6 +2294,67 @@ try { rtdb.ref('public/fcmVapidKey').on('value', s => { const v = s.val(); _lpVa
 </script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(r => { _swRegistration = r; }).catch(() => {});
+</script>
+<style>
+/* Açılır liste (iş türü, makine, disk): tıklayınca hepsi, yazınca süzülmüş hali */
+input[list]::-webkit-calendar-picker-indicator{display:none!important}
+input[list],input[data-combo]{padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23172A2E' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important}
+#dg-combo{position:fixed;z-index:2147483000;background:#fff;border:1.5px solid #0E6B6B;border-radius:10px;box-shadow:0 10px 30px rgba(23,42,46,.22);overflow-y:auto;overscroll-behavior:contain;padding:4px;display:none}
+#dg-combo div{display:flex;gap:12px;padding:10px 11px;border-radius:7px;cursor:pointer;font:600 14px/1.3 'Onest',system-ui,sans-serif;color:#172A2E;overflow-wrap:anywhere}
+#dg-combo div span{flex:1;min-width:0}#dg-combo div small{flex:none;font-weight:600;font-size:12.5px;color:#54666A}
+#dg-combo div.on{background:#E1EFEC}#dg-combo div.cur::after{content:'✓';color:#0E6B6B;font-weight:800}
+</style>
+<script>
+(function () {
+  let inp = null, box = null, items = [], ix = -1;
+  const fold = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const isCombo = e => e && e.tagName === 'INPUT' && (e.hasAttribute('list') || e.dataset.combo) && !e.disabled && !e.readOnly;
+  function close() { if (box) box.style.display = 'none'; if (inp) inp.setAttribute('aria-expanded', 'false'); ix = -1; }
+  const isOpen = () => !!box && box.style.display === 'block';
+  function place() {
+    if (!isOpen() || !inp) return;
+    const r = inp.getBoundingClientRect(), below = innerHeight - r.bottom - 10, above = r.top - 10, up = below < 180 && above > below;
+    box.style.left = r.left + 'px'; box.style.width = r.width + 'px'; box.style.maxHeight = Math.min(300, up ? above : below) + 'px';
+    box.style.top = up ? 'auto' : r.bottom + 4 + 'px'; box.style.bottom = up ? innerHeight - r.top + 4 + 'px' : 'auto';
+  }
+  function open(all) {
+    // Tarayıcının kendi listesi yazılana göre süzdüğü için devre dışı bırakılır
+    if (inp.hasAttribute('list')) { inp.dataset.combo = inp.getAttribute('list'); inp.removeAttribute('list'); inp.setAttribute('role', 'combobox'); inp.autocomplete = 'off'; }
+    const dl = document.getElementById(inp.dataset.combo), q = fold(inp.value), seen = new Set();
+    items = [...(dl ? dl.options : [])].map(o => ({ v: o.value, p: o.dataset.p || '' })).filter(o => o.v && !seen.has(o.v) && seen.add(o.v) && (all || fold(o.v).includes(q)));
+    if (!items.length) return close();
+    if (!box) {
+      box = document.createElement('div'); box.id = 'dg-combo'; box.setAttribute('role', 'listbox'); document.body.appendChild(box);
+      box.addEventListener('mousedown', e => e.preventDefault());
+      box.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) pick(+d.dataset.i); });
+    }
+    ix = all ? items.findIndex(o => fold(o.v) === q) : -1;
+    box.innerHTML = ''; items.forEach((o, i) => {
+      const d = document.createElement('div'); d.dataset.i = i; d.setAttribute('role', 'option'); d.appendChild(document.createElement('span')).textContent = o.v;
+      if (o.p) { d.appendChild(document.createElement('small')).textContent = o.p; }
+      d.className = (i === ix ? 'on ' : '') + (fold(o.v) === q ? 'cur' : ''); box.appendChild(d);
+    });
+    box.style.display = 'block'; inp.setAttribute('aria-expanded', 'true'); place(); box.scrollTop = ix > 0 ? box.children[ix].offsetTop - 60 : 0;
+  }
+  function pick(i) {
+    const o = items[i], e = inp; if (!o) return; e.value = o.v; close();
+    skip = true; e.dispatchEvent(new Event('input', { bubbles: true })); skip = false; e.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  let skip = false;
+  document.addEventListener('click', e => { if (isCombo(e.target)) { inp = e.target; isOpen() ? 0 : open(true); } else if (isOpen() && !box.contains(e.target)) close(); }, true);
+  document.addEventListener('input', e => { if (!skip && isCombo(e.target)) { inp = e.target; open(!inp.value.trim()); } }, true);
+  document.addEventListener('focusout', e => { if (e.target === inp) close(); });
+  document.addEventListener('keydown', e => {
+    if (!isCombo(e.target)) return; inp = e.target;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!isOpen()) return open(true);
+      ix = (ix + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      [...box.children].forEach((d, i) => d.classList.toggle('on', i === ix)); box.children[ix].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && isOpen() && ix >= 0) { e.preventDefault(); e.stopPropagation(); pick(ix); }
+    else if (e.key === 'Escape' && isOpen()) { e.preventDefault(); e.stopPropagation(); close(); }
+  }, true);
+  window.addEventListener('scroll', e => { if (e.target !== box) place(); }, true); window.addEventListener('resize', place);
+})();
 </script>
 </body>
 </html>

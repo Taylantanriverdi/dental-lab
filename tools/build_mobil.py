@@ -1,4 +1,4 @@
-import re,json   # Kaynak: PrimerLab.html + mobil.* → YoneticiMobil.html (yolları çalıştığınız yere göre düzeltin)
+import re,json
 R='/home/claude/dental-lab/'
 S=open(R+'PrimerLab.html',encoding='utf-8').read(); L=S.split('\n')
 def fn(name):
@@ -28,6 +28,7 @@ u=S.index('// ── Otomatik güncelleme'); UPD=S[u:S.index('</script>',u)].rep
 v3css=S[S.index('/* 🦷 3D'):] ; v3css=v3css[:v3css.index('</style>')]
 APP='''const APP_INFO = {
  "versions": [
+  {"v": "1.0.1", "d": "23.12.2026", "t": "İş türü listesi", "items": ["Yeni iş ve düzenlemede İş türü kutusuna dokununca bütün türler listelenir."]},
   {"v": "1.0.0", "d": "22.12.2026", "t": "İlk sürüm", "items": ["Telefona özel yönetici uygulaması: özet, işler, onaylar, hekim hesapları, tahsilat, mesajlar ve asistan.", "Yönetim Sistemi ile aynı canlı veriyi ve aynı kuralları kullanır."]}
  ]
 };'''
@@ -51,7 +52,7 @@ head='''<!DOCTYPE html>
 P='/home/claude/patch/'
 base=cfg+"\nconst fbApp = firebase.initializeApp(firebaseConfig, 'yoneticimobil');\nconst rtdb = fbApp.database();\nconst _workspace = 'digicad', dbRoot = 'db/digicad';\nfunction dbPath(s) { return dbRoot + (s ? '/' + s : ''); }\n"+stf+'\n'+usp+"\nconst fbAuth = fbApp.auth();\nlet _swRegistration = null, _asistanOff = false;\n"
 core_js='\n'.join(fn(c) for c in core)
-out=head+'<style>\n'+v3css+'\n'+open(P+'mobil.css').read()+'\n</style>\n</head>\n<body>\n'+open(P+'mobil.html').read()+'\n<script>\n'+APP+'\n'+base+esc+'\n// ── Yönetim Sistemi ile ORTAK kurallar (PrimerLab.html ile aynı) ──\n'+arrs+'\n'+core_js+'\n'+v+'\n</script>\n<script>\n'+open(P+'mobil_app.js').read()+'\n'+push+'\n</script>\n<script>\n'+UPD+'\n</script>\n<script>\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(r => { _swRegistration = r; }).catch(() => {});\n</script>\n</body>\n</html>\n'
+out=head+'<style>\n'+v3css+'\n'+open(P+'mobil.css').read()+'\n</style>\n</head>\n<body>\n'+open(P+'mobil.html').read()+'\n<script>\n'+APP+'\n'+base+esc+'\n// ── Yönetim Sistemi ile ORTAK kurallar (PrimerLab.html ile aynı) ──\n'+arrs+'\n'+core_js+'\n'+v+'\n</script>\n<script>\n'+open(P+'mobil_app.js').read()+'\n'+push+'\n</script>\n<script>\n'+UPD+'\n</script>\n<script>\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(r => { _swRegistration = r; }).catch(() => {});\n</script>\n'+open(R+'tools/combo.html').read()+'</body>\n</html>\n'
 open(R+'YoneticiMobil.html','w',encoding='utf-8').write(out); print('ok',len(out))
 m=json.load(open(R+'teslim.webmanifest')); m.update(name='DIGICAD Yönetici',short_name='DIGICAD Yönetici',description='Telefondan laboratuvar yönetimi: işler, onaylar, hesaplar.',id='./YoneticiMobil.html',start_url='./YoneticiMobil.html',scope='./YoneticiMobil.html')
 for i in m['icons']: i['src']=i['src'].replace('teslim-','yonetim-')
