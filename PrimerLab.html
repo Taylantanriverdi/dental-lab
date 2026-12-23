@@ -932,6 +932,9 @@ td:has(> .v3d-quick) > .v3d-quick{margin-left:6px!important}
      diş eti pembesi vurgu ve başlık altında VITA renk skalası şeridi. -->
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style id="digicad-theme">
+/* Giriş ekranı dışındaki gizli alanlar: noktalı görünür ama tarayıcı bunları "şifre formu" sanıp her kutuda kayıtlı şifre önermez */
+.gizli{-webkit-text-security:disc;text-security:disc}
+.gizli::placeholder{-webkit-text-security:none}
 :root{
   --bg:#EEF1EF; --surface:#FFFFFF; --sidebar:#172A2E; --border:#D5DEDB;
   --text:#1C2B2D; --text-soft:#5E6F70; --primary:#0E6B6B; --primary-light:#E1EFEC;
@@ -1326,8 +1329,8 @@ body{background:var(--bg)}
         ⚠️ <strong>Tamamlanmış iş düzeltiliyor.</strong> Adet, fiyat veya para birimi değişiklikleri hekim hesabını ve raporları etkiler. Yapılan değişiklikler tarihçeye kaydedilecektir.
       </div>
       <div class="form-group"><label>Hekim</label><select id="edit-doctor" class="inp inp-w100" onchange="loadEditPrices()"><option value="">Hekim Seç...</option></select></div>
-      <div class="form-group"><label>Hasta Adı</label><input type="text" id="edit-patient" class="inp inp-w100"></div>
-      <div class="form-group"><label>İş Türü</label><input type="text" id="edit-type" class="inp inp-w100" list="edit-type-list" oninput="onEditTypeChange()" onchange="onEditTypeChange()"><datalist id="edit-type-list"></datalist></div>
+      <div class="form-group"><label>Hasta Adı</label><input type="text" id="edit-patient" autocomplete="off" class="inp inp-w100"></div>
+      <div class="form-group"><label>İş Türü</label><input type="text" id="edit-type" autocomplete="off" class="inp inp-w100" list="edit-type-list" oninput="onEditTypeChange()" onchange="onEditTypeChange()"><datalist id="edit-type-list"></datalist></div>
       <div class="form-group"><label>Fiyat</label>
         <div style="display:flex;gap:5px">
           <input type="number" id="edit-price" class="inp inp-w100" step="0.01">
@@ -2242,7 +2245,7 @@ body{background:var(--bg)}
           <div class="form-group" style="margin:0">
             <label>OpenAI API Anahtarı</label>
             <div style="display:flex;gap:8px">
-              <input type="password" id="ai-mail-apikey" class="inp inp-w100" placeholder="sk-proj-..." style="flex:1">
+              <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="ai-mail-apikey" class="inp gizli inp-w100" placeholder="sk-proj-..." style="flex:1">
               <button class="btn btn-outline btn-sm" onclick="saveAiMailApiKey()">💾 Kaydet</button>
             </div>
             <div id="ai-mail-key-status" style="font-size:11px;color:var(--text-soft);margin-top:6px"></div>
@@ -2411,9 +2414,9 @@ body{background:var(--bg)}
           <div class="card-title">🔒 Program Giriş Şifresi</div>
           <p style="font-size:11px;color:var(--text-soft);margin-bottom:12px">Program her açıldığında bu 4 haneli şifre istenecek.</p>
           <div style="display:flex;flex-direction:column;gap:12px">
-            <div class="form-group" style="margin:0"><label>Mevcut Şifre</label><input type="password" id="pass-old" class="inp inp-w100" maxlength="4" placeholder="••••"></div>
-            <div class="form-group" style="margin:0"><label>Yeni Şifre (4 Haneli)</label><input type="password" id="pass-new" class="inp inp-w100" maxlength="4" placeholder="••••"></div>
-            <div class="form-group" style="margin:0"><label>Yeni Şifre (Tekrar)</label><input type="password" id="pass-confirm" class="inp inp-w100" maxlength="4" placeholder="••••"></div>
+            <div class="form-group" style="margin:0"><label>Mevcut Şifre</label><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="pass-old" class="inp gizli inp-w100" maxlength="4" placeholder="••••"></div>
+            <div class="form-group" style="margin:0"><label>Yeni Şifre (4 Haneli)</label><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="pass-new" class="inp gizli inp-w100" maxlength="4" placeholder="••••"></div>
+            <div class="form-group" style="margin:0"><label>Yeni Şifre (Tekrar)</label><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="pass-confirm" class="inp gizli inp-w100" maxlength="4" placeholder="••••"></div>
             <button class="btn btn-primary" onclick="changePass()">🔑 Şifreyi Değiştir</button>
           </div>
         </div>
@@ -2730,7 +2733,7 @@ body{background:var(--bg)}
             4. Uygulama seçin → <strong>Oluştur</strong> → 16 haneli şifreyi kopyalayın
           </div>
           <div class="form-group"><label>Gmail Adresi</label><input type="email" id="acc-email" class="inp inp-w100" placeholder="ornek@gmail.com"></div>
-          <div class="form-group"><label>Uygulama Şifresi (App Password)</label><input type="password" id="acc-pass" class="inp inp-w100" placeholder="xxxx xxxx xxxx xxxx"></div>
+          <div class="form-group"><label>Uygulama Şifresi (App Password)</label><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="acc-pass" class="inp gizli inp-w100" placeholder="xxxx xxxx xxxx xxxx"></div>
           <div class="form-group"><label>Takma Ad (İsteğe Bağlı)</label><input type="text" id="acc-label" class="inp inp-w100" placeholder="İş Maili, Klinik vb."></div>
           <div class="form-group">
             <label>Çekilecek Mail Sayısı</label>
@@ -10441,8 +10444,8 @@ function renderSecurityCard() {
       <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px">
         <div><label class="f-label">Yönetici e-postası</label><input class="inp inp-w100" type="email" id="sec-admin-email" placeholder="ornek@gmail.com" autocomplete="off"></div>
         <div><label class="f-label">Personel paneli şifresi (en az 6)</label><input class="inp inp-w100" type="text" id="sec-staff-pass" placeholder="Gelen İşler Paneli için" autocomplete="off"></div>
-        <div><label class="f-label">Yönetici şifresi (en az 8)</label><input class="inp inp-w100" type="password" id="sec-admin-pass" autocomplete="new-password"></div>
-        <div><label class="f-label">Yönetici şifresi (tekrar)</label><input class="inp inp-w100" type="password" id="sec-admin-pass2" autocomplete="new-password"></div>
+        <div><label class="f-label">Yönetici şifresi (en az 8)</label><input class="inp gizli inp-w100" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="sec-admin-pass"></div>
+        <div><label class="f-label">Yönetici şifresi (tekrar)</label><input class="inp gizli inp-w100" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="sec-admin-pass2"></div>
       </div>
       <div style="margin:12px 0 4px;font-size:12.5px;line-height:1.5;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px">
         <b>Herkese yeni şifre verilecek.</b> Eski şifreler veritabanında herkese açık durduğu için ele geçirilmiş olabilir; bu yüzden kurulumda her hekim ve teknisyene yeni bir şifre üretilir (kullanıcı adları aynı kalır). Kurulum sonunda liste gösterilir, yazdırıp kişilere iletirsiniz. Şifreleri sonradan Hekimler / Teknisyenler sayfasından görebilir ve değiştirebilirsiniz.
@@ -10486,7 +10489,7 @@ function renderSecurityCard() {
         <div style="display:flex;gap:6px"><input class="inp" type="text" id="sec-staff-new" placeholder="yeni şifre (en az 6)" style="flex:1"><button class="btn btn-outline btn-sm" onclick="changeStaffPassword()">Kaydet</button></div>
         ${(SECRETS.staff && SECRETS.staff.staff) ? '<button class="btn btn-outline btn-sm" style="margin-top:6px" onclick="repairStaffAccount()">🛠 Personel hesabını onar</button>' : ''}</div>
       <div><label class="f-label">Yönetici şifremi değiştir</label>
-        <div style="display:flex;gap:6px"><input class="inp" type="password" id="sec-admin-new" placeholder="yeni şifre (en az 8)" style="flex:1"><button class="btn btn-outline btn-sm" onclick="changeAdminPassword()">Kaydet</button></div></div>
+        <div style="display:flex;gap:6px"><input class="inp gizli" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore id="sec-admin-new" placeholder="yeni şifre (en az 8)" style="flex:1"><button class="btn btn-outline btn-sm" onclick="changeAdminPassword()">Kaydet</button></div></div>
     </div>
     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-outline btn-sm" onclick="resyncAllLogins()">🔄 Hesapları Eşitle</button>
@@ -15905,6 +15908,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.40.1", "d": "23.12.2026", "t": "Gereksiz şifre önerisi kaldırıldı", "items": ["İş Düzenle gibi ekranlarda kutulara tıklayınca tarayıcının kayıtlı e-posta ve şifreleri önermesi engellendi. Şifre önerisi yalnız giriş ekranında çıkar."]},
   {"v": "2.40.0", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Hekim ekstresinde devreden bakiye hesap hareketlerinde ikinci kez sayılıyordu, düzeltildi. Teslim tarihi boş olan tamamlanmış işler de artık ekstreye girer.", "Çok kalemli siparişler aynı anda onaylanınca bir kalemin kaybolması önlendi.", "Yeniden yapım ve implant bilgileri onayda ya da Onay Bekleyen'e geri almada artık kaybolmaz; geri alınıp yeniden onaylanan iş aynı numarayı korur (QR kartı ve sohbet kopmaz).", "Makyajdan ya da son kontrolden kazımaya dönen iş 'Kazındı / Bitti' görünmeye devam ediyordu, artık sıradan başlar.", "Sorun bildirilen iş yeniden makineye alınınca 'Makinede' görünür.", "Çok kalemli siparişte bir kalemi silmek hekimin talebini silmez.", "Tamamlama reddedilince bekleyen teslim bildirimi de kalkar; teslim edilen iş Teslim Onayı'nda kalmaz.", "İş düzenlenince Tekrar yazdır ile basılan sipariş formu da güncel bilgiyi basar; onaydan önce düzeltilen adet kazımada geçerlidir.", "Asistan: geçici bağlantı hatasında kendini kapatmaz, nedenini yazar."]},
   {"v": "2.39.7", "d": "21.12.2026", "t": "Yönetici adet düzeltmesi kazımada geçerli", "items": ["İş Düzenle'de adedi (üye sayısını) düzeltirseniz Kazıma Paneli artık hekimin girdiği diş sayısı yerine sizin düzelttiğiniz adedi gösterir."]},
   {"v": "2.39.6", "d": "21.12.2026", "t": "Fiyat gizleme tercihi kalıcı", "items": ["Fiyat ve ciro açık/kapalı seçiminiz hesabınıza kaydedilir; uygulamayı kapatıp açsanız ya da başka cihaz/pencere kullansanız da son bıraktığınız gibi kalır."]},

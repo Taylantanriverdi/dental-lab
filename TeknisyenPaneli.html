@@ -1622,9 +1622,9 @@ function requirePasswordChange(user, kind, id) {
     wrap.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;padding:22px">
       <h3 style="font-size:16px;margin-bottom:8px">Yeni şifre belirleyin</h3>
       <p style="font-size:13px;color:#5E6F70;margin-bottom:14px">Güvenliğiniz için sistem yenilendi. Devam etmeden önce en az 6 karakterlik yeni bir şifre belirleyin.</p>
-      <input type="password" id="pwc-cur" placeholder="Mevcut şifre" style="${inp};${_lastLoginPw ? 'display:none' : ''}">
-      <input type="password" id="pwc-new" placeholder="Yeni şifre" style="${inp}">
-      <input type="password" id="pwc-new2" placeholder="Yeni şifre (tekrar)" style="${inp}">
+      <input type="password" id="pwc-cur" autocomplete="current-password" placeholder="Mevcut şifre" style="${inp};${_lastLoginPw ? 'display:none' : ''}">
+      <input type="password" id="pwc-new" autocomplete="new-password" placeholder="Yeni şifre" style="${inp}">
+      <input type="password" id="pwc-new2" autocomplete="new-password" placeholder="Yeni şifre (tekrar)" style="${inp}">
       <div id="pwc-err" style="color:#B83A32;font-size:12px;font-weight:600;min-height:16px;margin-bottom:8px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button class="btn btn-outline" id="pwc-cancel">Çıkış</button>
