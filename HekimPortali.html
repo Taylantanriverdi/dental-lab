@@ -181,7 +181,28 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
 .success-screen p{font-size:13px;color:var(--text-soft);margin-bottom:20px;line-height:1.6}
 
 /* HISTORY */
-.hist-list{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:9px}
+.hist-list{max-height:460px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#C5D0CC transparent}
+.hh-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#EEF1EF;border-radius:11px;padding:4px;margin-bottom:6px}
+.hh-tab{position:relative;border:0;background:transparent;border-radius:8px;padding:8px 2px;font:inherit;font-size:12.5px;font-weight:600;color:var(--text-soft);cursor:pointer;line-height:1.25;min-height:44px}
+.hh-tab b{display:block;font-size:16px;font-weight:700;color:inherit}
+.hh-tab.on{background:#fff;color:var(--primary);box-shadow:0 1px 3px rgba(23,42,46,.16)}
+.hh-tab:focus-visible,.hh-row:focus-visible,.hh-all:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.hh-tab .hh-dot{position:absolute;top:7px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.hh-sub{font-size:12px;font-weight:700;color:var(--text-soft);padding:12px 2px 2px}
+.hh-row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #E6EBE9;background:transparent;font:inherit;color:inherit;padding:11px 4px;cursor:pointer}
+.hh-row:last-child{border-bottom:0}
+.hh-row:hover{background:#F4F7F6}
+.hh-l{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.hh-l>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hh-l>:last-child{flex:none}
+.hh-name{font-size:14px;font-weight:700}
+.hh-date,.hh-type{font-size:12px;color:var(--text-soft)}
+.hh-l+.hh-l{margin-top:3px}
+.hh-st{font-size:12px;font-weight:700;color:var(--primary)}
+.hh-st.wait{color:#8A5A12}.hh-st.ok{color:var(--success)}.hh-st.bad{color:var(--danger)}.hh-st.mute{color:var(--text-soft)}
+.hh-empty{padding:22px 8px;text-align:center;font-size:13px;color:var(--text-soft)}
+.hh-all{width:100%;margin-top:8px;border:0;background:transparent;color:var(--primary);font:inherit;font-size:13px;font-weight:700;padding:11px;border-radius:9px;cursor:pointer}
+.hh-all:hover{background:#EEF6F4}
 .hist-item{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;background:#F4F7F6;gap:10px}
 .hist-item .hi-main{flex:1;min-width:0}
 .hist-item .hi-patient{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -883,7 +904,9 @@ body{background:var(--bg)}
         <!-- GÖNDERİLEN İŞLERİM -->
         <div class="card" id="hp-history-card" style="display:none">
           <div class="card-title">Gönderdiğim İşler</div>
+          <div class="hh-tabs" id="hp-history-tabs"></div>
           <div class="hist-list" id="hp-history-list"></div>
+          <button type="button" class="hh-all" id="hp-history-all" onclick="openHistAll()">Tümünü gör</button>
         </div>
       </div>
 
@@ -2025,7 +2048,7 @@ function teardownSession() {
   document.getElementById('job-chat-modal').classList.add('hidden');
   _activeJobChatId = null;
   // Önceki hekimin hasta adlarını içeren her şeyi temizle
-  ['chat-notif-stack','hist-list-container','myjobs-list-container','hp-history-list','hist-detail-body','chat-messages','success-summary','bal-cards','bal-list']
+  ['chat-notif-stack','hist-list-container','myjobs-list-container','hp-history-list','hp-history-tabs','hist-detail-body','chat-messages','success-summary','bal-cards','bal-list']
     .forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
   _lastSubmittedRecord = null;
   currentDoctor = null;
@@ -2725,16 +2748,17 @@ function startMyJobsStatusListener() {
   // jobs/pendingJobs/doctorSubmissions altında ".indexOn": ["drId"] eklenmeli.
   const drId = currentDoctor.id;
   _myJobsRef = rtdb.ref(dbRoot + '/jobs').orderByChild('drId').equalTo(drId);
-  _myJobsRef.on('value', snap => { _allJobsCache = snap.val() || {}; refreshVisibleHistoryStatuses(); syncChatThreadListeners(); handlePortalDeepLink(); },
-    err => console.error('İşler okunamadı:', err));
+  _myJobsRef.on('value', snap => { _allJobsCache = snap.val() || {}; _jobsLoaded = true; refreshVisibleHistoryStatuses(); syncChatThreadListeners(); handlePortalDeepLink(); },
+    err => { console.error('İşler okunamadı:', err); _jobsLoaded = true; refreshVisibleHistoryStatuses(); });
   _myPendingRef2 = rtdb.ref(dbRoot + '/pendingJobs').orderByChild('drId').equalTo(drId);
-  _myPendingRef2.on('value', snap => { _allPendingCache = snap.val() || {}; refreshVisibleHistoryStatuses(); },
-    err => console.error('Onay bekleyen işler okunamadı:', err));
+  _myPendingRef2.on('value', snap => { _allPendingCache = snap.val() || {}; _pendsLoaded = true; refreshVisibleHistoryStatuses(); },
+    err => { console.error('Onay bekleyen işler okunamadı:', err); _pendsLoaded = true; refreshVisibleHistoryStatuses(); });
 }
 function stopMyJobsStatusListener() {
   if (_myJobsRef) { _myJobsRef.off(); _myJobsRef = null; }
   if (_myPendingRef2) { _myPendingRef2.off(); _myPendingRef2 = null; }
   _allJobsCache = {}; _allPendingCache = {};
+  _jobsLoaded = _pendsLoaded = false; _histGroup = null;
 }
 function refreshVisibleHistoryStatuses() {
   if (!document.getElementById('balance-screen').classList.contains('hidden')) renderBalance();
@@ -3557,33 +3581,77 @@ function buildStageStepper(s) {
 // beslenir (eskiden bu tarayıcının localStorage geçmişiyle SINIRLIYDI;
 // hekim başka bir cihazdan giriş yaptığında o talepler burada hiç
 // görünmüyordu — artık tam "Gönderdiğim İşler" ekranıyla birebir tutarlı).
+// Üç gruba ayrılır: Bekleyen (laboratuvar onayı / reddedilen), Devam eden,
+// Biten (hazır ya da teslim edildi). Her grupta en son iş en üsttedir.
+const HH_MAX = 15;
+let _histGroup = null;     // hekimin seçtiği sekme (null = otomatik)
+let _histGroupShown = 'ongoing';
+let _jobsLoaded = false, _pendsLoaded = false;
+function setHistGroup(g) {
+  _histGroup = g;
+  if (currentDoctor) loadDoctorHistory(currentDoctor.id);
+  const l = document.getElementById('hp-history-list'); if (l) l.scrollTop = 0;
+}
+function openHistAll() { const g = _histGroupShown; showMyJobsScreen(); setMyJobsTab(g); }
+function histRowInfo(it) {
+  const real = it.status === 'Aktarıldı' ? computeRealStatus(it) : null;
+  const unread = !!(real && real.jobs && real.jobs.some(j => isThreadUnread('job_' + j.id)));
+  const rep = real && real.jobs && real.jobs.length ? real.jobs.slice().sort((a, b) => DOCTOR_STAGE[doctorStageOfJob(a)].order - DOCTOR_STAGE[doctorStageOfJob(b)].order)[0] : null;
+  const o = { it, unread, rep, at: String(it.createdAt || '') };
+  if (!real) {
+    // Aktarılmış ama laboratuvarda artık kaydı olmayan eski talepler bekliyor sayılmaz
+    if (it.status === 'Aktarıldı') return Object.assign(o, { g: 'done', sub: 'other', cls: 'mute', label: 'İşleme alındı' });
+    return Object.assign(o, { g: 'pending', cls: 'wait', label: it.status === 'İncelendi' ? 'İncelendi, onay bekliyor' : 'Onay bekliyor' });
+  }
+  if (real.stage === 'rejected') return Object.assign(o, { g: 'pending', cls: 'bad', label: 'Reddedildi' });
+  if (real.stage === 'approval') return Object.assign(o, { g: 'pending', cls: 'wait', label: 'Onay bekliyor' });
+  if (real.stage === 'delivered') {
+    const last = real.jobs.map(j => String(j.deliveredAt || '')).sort().pop();
+    return Object.assign(o, { g: 'done', sub: 'delivered', cls: 'mute', at: last || o.at, label: 'Teslim edildi' });
+  }
+  if (real.stage === 'done') return Object.assign(o, { g: 'done', sub: 'ready', cls: 'ok', label: 'Teslim bekliyor' });
+  return Object.assign(o, { g: 'ongoing', cls: '', label: real.label });
+}
 function loadDoctorHistory(drId) {
   const card = document.getElementById('hp-history-card');
   const list = document.getElementById('hp-history-list');
-  const items = myAllSubmissions.slice(0, 10);
-  if (!items.length) { card.style.display = 'none'; return; }
-
+  // İş kayıtları inmeden gruplamak işleri bir an yanlış sekmede gösterirdi
+  if (!myAllSubmissions.length || !_jobsLoaded || !_pendsLoaded) { card.style.display = 'none'; return; }
   card.style.display = 'block';
-  list.innerHTML = items.map(it => {
-    const real = it.status === 'Aktarıldı' ? computeRealStatus(it) : null;
-    const repJob = real && real.jobs && real.jobs.length ? real.jobs.slice().sort((a, b) => DOCTOR_STAGE[doctorStageOfJob(a)].order - DOCTOR_STAGE[doctorStageOfJob(b)].order)[0] : null;
-    const unreadMsg = real && real.jobs && real.jobs.some(j => isThreadUnread('job_' + j.id));
-    const badgeClass = real ? real.cls : (it.status === 'Aktarıldı' ? 'done' : (it.status === 'İncelendi' ? 'seen' : 'new'));
-    const badgeText = real ? real.label : (it.status === 'Aktarıldı' ? 'İşleme Alındı' : (it.status === 'İncelendi' ? 'İncelendi' : 'Beklemede'));
-    const dt = it.createdAt ? new Date(it.createdAt).toLocaleString('tr-TR', {dateStyle:'short', timeStyle:'short'}) : '';
-    const jobTypeList = Array.isArray(it.jobTypes) && it.jobTypes.length ? it.jobTypes : (it.jobType ? [{type:it.jobType, qty:1}] : []);
-    const jobTypeStr = jobTypeList.map(jt => jt.qty > 1 ? `${jt.type} ×${jt.qty}` : jt.type).join(', ');
-    return `<div class="hist-item" onclick="openHistDetail(${it.id})" style="cursor:pointer">
-      <div class="hi-main">
-        <div class="hi-patient">${escHtml(it.patient||'')}</div>
-        ${jobTypeStr ? `<div class="hi-date" style="color:var(--primary);font-weight:600">${escHtml(jobTypeStr)}</div>` : ''}
-        <div class="hi-date">${dt}</div>
-        ${unreadMsg ? '<span class="hi-unread">● Yeni mesaj</span>' : ''}
-        ${repJob ? trackMiniHtml(repJob) : ''}
-      </div>
-      <span class="hist-badge ${badgeClass}">${escHtml(badgeText)}</span>
-    </div>`;
-  }).join('');
+
+  const G = { pending: [], ongoing: [], done: [] };
+  myAllSubmissions.forEach(it => { const x = histRowInfo(it); G[x.g].push(x); });
+  Object.values(G).forEach(l => l.sort((a, b) => b.at.localeCompare(a.at)));
+  const cur = _histGroup || (G.ongoing.length ? 'ongoing' : (G.pending.length ? 'pending' : 'done'));
+  _histGroupShown = cur;
+
+  document.getElementById('hp-history-tabs').innerHTML = [['pending', 'Bekleyen'], ['ongoing', 'Devam eden'], ['done', 'Biten']].map(([k, t]) =>
+    `<button type="button" class="hh-tab ${k === cur ? 'on' : ''}" aria-pressed="${k === cur}" onclick="setHistGroup('${k}')"><b>${G[k].length}</b>${t}${G[k].some(x => x.unread) ? '<span class="hh-dot" title="Yeni mesaj var"></span>' : ''}</button>`).join('');
+
+  const row = x => {
+    const it = x.it;
+    const types = Array.isArray(it.jobTypes) && it.jobTypes.length ? it.jobTypes : (it.jobType ? [{ type: it.jobType, qty: 1 }] : []);
+    const typeStr = types.map(t => t.qty > 1 ? `${t.type} ×${t.qty}` : t.type).join(', ');
+    const d = x.at ? new Date(x.at) : null;
+    const dt = d && !isNaN(d) ? d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '';
+    return `<button type="button" class="hh-row" onclick="openHistDetail(${Number(it.id)})">
+      <span class="hh-l"><span class="hh-name">${escHtml(it.patient || '—')}</span><span class="hh-date">${dt}</span></span>
+      <span class="hh-l"><span class="hh-type" title="${escHtml(typeStr)}">${escHtml(typeStr || '—')}</span><span class="hh-st ${x.cls}">${escHtml(x.label)}</span></span>
+      ${x.unread ? '<span class="hi-unread">● Yeni mesaj</span>' : ''}
+      ${cur === 'ongoing' && x.rep ? trackMiniHtml(x.rep) : ''}
+    </button>`;
+  };
+  let rows = G[cur], html = '';
+  if (cur === 'done') {
+    // Önce laboratuvarda hazır bekleyenler, sonra teslim edilenler
+    let left = HH_MAX;
+    [['ready', 'Hazır, teslim bekliyor'], ['delivered', 'Teslim edildi'], ['other', 'Diğer']].forEach(([k, t]) => {
+      const l = rows.filter(x => x.sub === k), show = l.slice(0, left);
+      left -= show.length;
+      if (show.length) html += `<div class="hh-sub">${t} (${l.length})</div>` + show.map(row).join('');
+    });
+  } else html = rows.slice(0, HH_MAX).map(row).join('');
+  list.innerHTML = html || `<div class="hh-empty">${{ pending: 'Onay bekleyen işiniz yok.', ongoing: 'Devam eden işiniz yok.', done: 'Biten işiniz yok.' }[cur]}</div>`;
 }
 
 // ═══════════════════════════════════════════════════════
@@ -4320,6 +4388,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.19.0", "d": "23.12.2026", "t": "Gönderdiğim İşler üç gruba ayrıldı", "items": ["Yeni sipariş ekranındaki Gönderdiğim İşler listesi Bekleyen, Devam eden ve Biten sekmelerine ayrıldı; her sekmede iş sayısı yazar ve en son iş en üsttedir.", "Biten sekmesinde önce teslim bekleyenler, sonra teslim edilenler görünür.", "Tümünü gör düğmesi aynı grubu İşlerim ekranında açar."]},
   {"v": "2.18.0", "d": "23.12.2026", "t": "Dosyalar yalnız laboratuvarda", "items": ["Gönderilen tarama ve tasarım dosyaları laboratuvarda saklanır; portalda yalnız gönderilen dosya sayısı görünür."]},
   {"v": "2.17.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
   {"v": "2.16.0", "d": "18.12.2026", "t": "Kazıma hekimi (yalnız kazıma hizmeti)", "items": ["Kazıma hekimi olarak işaretli hesaplarda tasarım kaynağı seçimi gizlenir; yalnızca hazır tasarım dosyası yüklenir ve iş doğrudan kazımaya alınır"]},
