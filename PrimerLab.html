@@ -220,13 +220,15 @@ select.inp{cursor:pointer}
 .dash-tbl .who{font-weight:700}.dash-tbl .who small{display:block;font-weight:500;color:var(--text-soft);font-size:11.5px}
 @media(max-width:768px){.prog{min-width:0;grid-template-columns:1fr 1fr;width:100%}}
 .job-tbl td{vertical-align:middle}
+.job-tbl .c-qty{text-align:center;width:1%;white-space:nowrap}
+.job-tbl td.c-qty{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
 .job-tbl td.c-act{width:1%;white-space:nowrap}
 /* v2.26 — iş listeleri (Devam Eden / Tamamlanan) 1920 ekranda yana taşmadan
    sığsın: hücre boşlukları ve düğmeler biraz daha sıkı; yalnız yatay satır
    çizgileri belirgin (v2.27.1: dikey sütun çizgileri yok), çift satırlar hafif gölgeli */
 @media(min-width:769px){
   .job-tbl{border:1px solid #C9D4D1}
-  .job-tbl th,.job-tbl td{padding:9px 8px;border-left:0;border-right:0}
+  .job-tbl th,.job-tbl td{padding:9px 6px;border-left:0;border-right:0}
   .job-tbl thead th{background:#EAF0EE;color:#4B5D5B;border-bottom:2px solid #B9C7C3}
   .job-tbl td{font-size:12.5px;border-bottom:1px solid #D6DFDC}
   .job-tbl tr:last-child td{border-bottom:0}
@@ -5439,7 +5441,7 @@ function renderJobs(resetFilter) {
     pre = `<div style="font-size:13px;font-weight:700;color:#a21caf;margin-bottom:10px">🎨 Tasarım Geldi — teknisyenin yüklediği tasarımı inceleyin, onaylayın ya da revizyon isteyin</div>`;
   }
   if (!list.length) { document.getElementById('main-job-list').innerHTML = pre + emptyState('🎉', sf === '__design' ? 'Kontrol bekleyen tasarım yok' : 'Devam eden iş yok'); return; }
-  let h = pre + `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Durum · Aşama</th><th>İşlemler</th></tr></thead><tbody>`;
+  let h = pre + `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th class="c-qty">Üye</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Durum · Aşama</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
     const overdue = j.dateout && j.dateout < today();
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
@@ -5455,6 +5457,7 @@ function renderJobs(resetFilter) {
       <td><strong>${escHtml(j.drName||'—')}</strong>${mailBadge}</td>
       <td>${escHtml(j.patient||'-')}</td>
       <td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${colorChip}${implant}${docDesign}</td>
+      <td class="c-qty" title="${qtyOf(j)} üye">${qtyOf(j)}</td>
       <td style="white-space:nowrap">${techCell}</td>
       <td class="mono">${mny(fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency))}</td>
       <td style="white-space:nowrap;${overdue?'color:var(--danger);font-weight:700':''}">${fmtDate(j.dateout)}${overdue?' ⚠️':''}</td>
@@ -5506,7 +5509,7 @@ function renderDoneJobs() {
   list.forEach(j => dSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j));
   
   let h = `<div style="margin-bottom:12px"><span class="chip">Toplam: ${mny(formatMultiInline(dSums))} · ${list.length} kayıt</span></div>`;
-  h += `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Hekime Teslim</th><th>İşlemler</th></tr></thead><tbody>`;
+  h += `<table class="job-tbl"><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th class="c-qty">Üye</th><th>Teknisyen</th><th>Tutar</th><th>Teslim</th><th>Dosyalar</th><th>Hekime Teslim</th><th>İşlemler</th></tr></thead><tbody>`;
   list.forEach(j => {
     const tech = j.techId ? techArr().find(t=>t.id===j.techId) : null;
     const corrected = Array.isArray(j.corrections) && j.corrections.length > 0;
@@ -5517,6 +5520,7 @@ function renderDoneJobs() {
     h += `<tr>
       <td><strong>${escHtml(j.drName||'—')}</strong>${correctedBadge}</td>
       <td>${escHtml(j.patient||'-')}</td><td>${j.type ? escHtml(j.type) : '<span style="color:#9ca3af">—</span>'}${implant}</td>
+      <td class="c-qty" title="${qtyOf(j)} üye">${qtyOf(j)}</td>
       <td>${tech ? `<span class="badge-spec">🔧 ${escHtml(tech.name)}</span>` : '<span style="color:var(--text-soft);font-size:11px">—</span>'}</td>
       <td class="mono">${mny(fmtMoney((Number(j.price)||0)*qtyOf(j), j.currency))}</td>
       <td style="white-space:nowrap">${fmtDate(j.dateout)}</td>
@@ -14382,8 +14386,12 @@ function exportJobsPDF() {
     (j.drName||'').toLowerCase().includes(q) ||
     (j.patient||'').toLowerCase().includes(q) ||
     (j.type||'').toLowerCase().includes(q));
-  if (status) list = list.filter(j => j.status === status);
-  list.sort((a,b) => (a.dateout||'9999').localeCompare(b.dateout||'9999'));
+  const jdr = document.getElementById('jobs-doctor')?.value || '';
+  if (jdr) list = list.filter(j => doneDoctorKey(j) === jdr);
+  if (status === '__design') list = list.filter(isDesignSubmitted);
+  else if (status === '__declined') list = list.filter(j => j.techId && j.techDeclinedAt);
+  else if (status) list = list.filter(j => j.status === status);
+  list.sort((a,b) => b.id - a.id);
 
   const sums = {TRY:0, USD:0, EUR:0};
   list.forEach(j => sums[j.currency||'TRY'] += (Number(j.price)||0) * qtyOf(j));
@@ -14423,7 +14431,8 @@ function exportJobsPDF() {
 
   const filterInfo = [
     q ? `Arama: "${q}"` : '',
-    status ? `Durum: ${status}` : ''
+    jdr ? `Hekim: ${document.getElementById('jobs-doctor').selectedOptions[0].text}` : '',
+    status ? `Durum: ${document.getElementById('jobs-status-filter').selectedOptions[0].text}` : ''
   ].filter(x=>x).join(' · ') || 'Tüm aktif işler';
 
   openPdfWindow('Devam Eden İşler Raporu', body, filterInfo);
@@ -15908,6 +15917,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.40.3", "d": "23.12.2026", "t": "Listede üye sayısı", "items": ["Devam Eden İşler ve Tamamlanan İşler listelerinde İş ile Teknisyen arasına Üye sütunu eklendi.", "Devam Eden İşler PDF raporu artık seçili hekime göre süzülür ve ekrandaki sırayla çıkar."]},
   {"v": "2.40.2", "d": "23.12.2026", "t": "İş türü listesi doğrudan açılır", "items": ["İş Düzenle'de İş Türü kutusuna tıklayınca hekimin fiyat listesindeki bütün türler fiyatlarıyla açılır; önce silmeniz gerekmez. Yazmaya başlarsanız liste süzülür."]},
   {"v": "2.40.1", "d": "23.12.2026", "t": "Gereksiz şifre önerisi kaldırıldı", "items": ["İş Düzenle gibi ekranlarda kutulara tıklayınca tarayıcının kayıtlı e-posta ve şifreleri önermesi engellendi. Şifre önerisi yalnız giriş ekranında çıkar."]},
   {"v": "2.40.0", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Hekim ekstresinde devreden bakiye hesap hareketlerinde ikinci kez sayılıyordu, düzeltildi. Teslim tarihi boş olan tamamlanmış işler de artık ekstreye girer.", "Çok kalemli siparişler aynı anda onaylanınca bir kalemin kaybolması önlendi.", "Yeniden yapım ve implant bilgileri onayda ya da Onay Bekleyen'e geri almada artık kaybolmaz; geri alınıp yeniden onaylanan iş aynı numarayı korur (QR kartı ve sohbet kopmaz).", "Makyajdan ya da son kontrolden kazımaya dönen iş 'Kazındı / Bitti' görünmeye devam ediyordu, artık sıradan başlar.", "Sorun bildirilen iş yeniden makineye alınınca 'Makinede' görünür.", "Çok kalemli siparişte bir kalemi silmek hekimin talebini silmez.", "Tamamlama reddedilince bekleyen teslim bildirimi de kalkar; teslim edilen iş Teslim Onayı'nda kalmaz.", "İş düzenlenince Tekrar yazdır ile basılan sipariş formu da güncel bilgiyi basar; onaydan önce düzeltilen adet kazımada geçerlidir.", "Asistan: geçici bağlantı hatasında kendini kapatmaz, nedenini yazar."]},
