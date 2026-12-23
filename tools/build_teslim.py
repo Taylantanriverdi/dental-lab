@@ -34,6 +34,7 @@ _g='\n'.join(L); _u=_g.index('// ── Otomatik güncelleme'); UPDATER=_g[_u:_g
 assert '#ts-job.open' in UPDATER
 APPINFO='''const APP_INFO = {
  "versions": [
+  {"v": "2.0.0", "d": "23.12.2026", "t": "Okut, teslim et, sıradakine geç", "items": ["Biten iş QR okutulduğu an teslim edildi olarak kaydedilir; ayrıca düğmeye basmak ve yönetici onayı gerekmez.", "Kamera kapanmaz; kartlar arka arkaya okutulur. Sonuç büyük renkli şeritte, sesle ve titreşimle bildirilir.", "Okutulanlar listede görünür; yanlış okutulan iş Geri al ile düzeltilir.", "Makyajdaki iş okutulunca bitip bitmediği sorulur ve yönetici onayına gider.", "Karanlıkta ışık düğmesi; ekran okuturken kapanmaz."]},
   {"v": "1.1.0", "d": "21.12.2026", "t": "Çok kalemli teslim", "items": ["Aynı siparişin hazır kalemleri tek okutmada birlikte teslim edilir; hazır olmayan kalem varsa uyarır.", "Uygulama yeni sürümü kendisi alır."]},
   {"v": "1.0.0", "d": "18.12.2026", "t": "İlk sürüm", "items": ["QR ile teslim."]}
  ]
