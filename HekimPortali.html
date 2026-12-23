@@ -2769,6 +2769,11 @@ function refreshVisibleHistoryStatuses() {
     renderMyJobsList();
   }
   if (currentDoctor) loadDoctorHistory(currentDoctor.id);
+  // Açık ayrıntı penceresi de laboratuvardaki değişikliği hemen göstersin (düzenleme sürerken dokunulmaz)
+  if (_histDetailId && !_histDetailPendingFiles && !document.getElementById('hist-detail-modal').classList.contains('hidden')) {
+    const cur = myAllSubmissions.find(x => x.id === _histDetailId);
+    if (cur && !document.getElementById('hd-edit-patient')) renderHistDetailView(asLab(cur));
+  }
   if (_trackJobId && !document.getElementById('job-track-modal').classList.contains('hidden')) renderJobTrack();
 }
 
@@ -3597,7 +3602,7 @@ function histRowInfo(it) {
   const real = it.status === 'Aktarıldı' ? computeRealStatus(it) : null;
   const unread = !!(real && real.jobs && real.jobs.some(j => isThreadUnread('job_' + j.id)));
   const rep = real && real.jobs && real.jobs.length ? real.jobs.slice().sort((a, b) => DOCTOR_STAGE[doctorStageOfJob(a)].order - DOCTOR_STAGE[doctorStageOfJob(b)].order)[0] : null;
-  const o = { it, unread, rep, at: String(it.createdAt || '') };
+  const o = { it: asLab(it), unread, rep, at: String(it.createdAt || '') };
   if (!real) {
     // Aktarılmış ama laboratuvarda artık kaydı olmayan eski talepler bekliyor sayılmaz
     if (it.status === 'Aktarıldı') return Object.assign(o, { g: 'done', sub: 'other', cls: 'mute', label: 'İşleme alındı' });
@@ -4065,6 +4070,34 @@ function clearHistoryFilters() {
   renderHistoryList();
 }
 
+// Laboratuvar talebi kayda aldıysa iş türü, adet, hasta adı, renk, diş ve teslim
+// tarihi YÖNETİCİ PANELİNDEKİ kayıttan gösterilir (hekim "Belirsiz" göndermiş,
+// laboratuvar "Emax" yapmış olabilir). Kayıt yoksa hekimin gönderdiği görünür.
+function asLab(s) {
+  if (!s || s.status !== 'Aktarıldı') return s;
+  const l = getLinkedJobsForSubmission(s.id);
+  const act = l.pendings.filter(p => p.status !== 'Reddedildi');
+  const src = (l.jobs.length || act.length ? l.jobs.concat(act) : l.pendings).slice().sort((a, b) => Number(a.id) - Number(b.id));
+  if (!src.length) return s;
+  const out = Object.assign({}, s), qty = new Map();
+  src.forEach(j => { const t = String(j.type || '').trim(); if (t) qty.set(t, (qty.get(t) || 0) + (Number(j.qty) > 0 ? Number(j.qty) : 1)); });
+  if (qty.size) { out.jobTypes = [...qty].map(([type, q]) => ({ type, qty: q })); out.jobType = out.jobTypes[0].type; }
+  const j0 = src[0];
+  if (j0.patient) out.patient = j0.patient;
+  if (typeof j0.toothColor === 'string') out.color = j0.toothColor;
+  if (typeof j0.dateout === 'string') out.dateout = j0.dateout;
+  const teeth = [...new Set(src.flatMap(j => j.orderForm && j.orderForm.teeth ? Object.values(j.orderForm.teeth) : []).map(Number).filter(n => n > 0))].sort((a, b) => a - b);
+  if (teeth.length) {
+    const old = Object.values(s.teeth || {}).map(Number).sort((a, b) => a - b);
+    out.teeth = teeth;
+    if (teeth.join() !== old.join()) {
+      const q = n => Math.floor(n / 10), up = teeth.some(n => [1, 2, 5, 6].includes(q(n))), lo = teeth.some(n => [3, 4, 7, 8].includes(q(n)));
+      out.jaw = up && lo ? 'both' : (up ? 'upper' : 'lower');
+    }
+  }
+  return out;
+}
+
 function jawLabelFor(s) {
   if (s.jaw === 'upper') return 'Üst Çene';
   if (s.jaw === 'lower') return 'Alt Çene';
@@ -4092,7 +4125,7 @@ function renderHistoryList() {
   const dateFrom = document.getElementById('hist-date-from').value;
   const dateTo = document.getElementById('hist-date-to').value;
 
-  let list = myAllSubmissions.slice();
+  let list = myAllSubmissions.map(asLab);
   if (q) list = list.filter(s => (s.patient||'').toLocaleLowerCase('tr-TR').includes(q));
   if (statusFilter === 'Yeni') list = list.filter(s => !s.status || s.status === 'Yeni');
   else if (statusFilter) list = list.filter(s => getSimplifiedStage(s) === statusFilter);
@@ -4133,7 +4166,7 @@ function openHistDetail(id) {
   const s = myAllSubmissions.find(x => x.id === id);
   if (!s) { toast('Bu talebin ayrıntısı bulunamadı — laboratuvar kaydı kaldırmış olabilir.', 'info'); return; }
   _histDetailId = id;
-  renderHistDetailView(s);
+  renderHistDetailView(asLab(s));
   document.getElementById('hist-detail-modal').classList.remove('hidden');
 }
 
@@ -4271,7 +4304,7 @@ function removeHistDetailFile(index) {
   const current = _histDetailPendingFiles || (Array.isArray(s.files) ? s.files.slice() : []);
   current.splice(index, 1);
   _histDetailPendingFiles = current;
-  const merged = Object.assign({}, s, currentDetailInputs(), { files: _histDetailPendingFiles });
+  const merged = Object.assign({}, asLab(s), currentDetailInputs(), { files: _histDetailPendingFiles });
   renderHistDetailView(merged);
 }
 
@@ -4300,7 +4333,7 @@ async function onHistDetailFilesPicked(fileListObj) {
 
   const base = _histDetailPendingFiles || (Array.isArray(s.files) ? s.files.slice() : []);
   _histDetailPendingFiles = base.concat(uploaded);
-  const merged = Object.assign({}, s, currentDetailInputs(), { files: _histDetailPendingFiles });
+  const merged = Object.assign({}, asLab(s), currentDetailInputs(), { files: _histDetailPendingFiles });
   renderHistDetailView(merged);
 }
 
@@ -4388,6 +4421,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.19.1", "d": "23.12.2026", "t": "İş bilgileri laboratuvarla aynı", "items": ["Gönderdiğim İşler listesinde ve talep ayrıntısında iş türü, adet, hasta adı, renk, dişler ve teslim tarihi artık laboratuvardaki güncel kayıttan gösterilir."]},
   {"v": "2.19.0", "d": "23.12.2026", "t": "Gönderdiğim İşler üç gruba ayrıldı", "items": ["Yeni sipariş ekranındaki Gönderdiğim İşler listesi Bekleyen, Devam eden ve Biten sekmelerine ayrıldı; her sekmede iş sayısı yazar ve en son iş en üsttedir.", "Biten sekmesinde önce teslim bekleyenler, sonra teslim edilenler görünür.", "Tümünü gör düğmesi aynı grubu İşlerim ekranında açar."]},
   {"v": "2.18.0", "d": "23.12.2026", "t": "Dosyalar yalnız laboratuvarda", "items": ["Gönderilen tarama ve tasarım dosyaları laboratuvarda saklanır; portalda yalnız gönderilen dosya sayısı görünür."]},
   {"v": "2.17.0", "d": "18.12.2026", "t": "exocad tarzı 3D görüntüleyici", "items": ["3D görüntüleyici exocad görünümüne ve kullanımına çevrildi: mavi-gri degrade zemin, exocad renkleri (çene taramaları bej, tasarım fildişi, antagonist gri)", "Yumuşak (pürüzsüz) gölgeleme ve kameradan gelen ana ışık; keskin kenarlar korunur. Büyük taramalar önce hızlıca açılır, yumuşatma arkadan tamamlanır", "Fare tekerleği artık imlecin gösterdiği noktaya yakınlaştırır; orta tuş veya sağ tuşla kaydırma, sol tuşla döndürme", "Sol altta exocad gibi X / Y / Z eksen göstergesi eklendi"]},
