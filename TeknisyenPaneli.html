@@ -21,7 +21,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Sora',sans-serif;background:linear-gradient(180deg,#EEF1EF 0%,#E2E9E6 100%) fixed;color:var(--text);font-size:14.5px}
-.wrap{max-width:1180px;margin:0 auto;padding:20px 24px 50px}
+.wrap{max-width:1400px;margin:0 auto;padding:20px 24px 50px}
 
 /* HEADER */
 .header{background:linear-gradient(135deg,var(--sidebar),#1F3B40);color:#fff;padding:16px 24px;
@@ -553,12 +553,12 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 /* İşlerim — sütunlu, sınırları belli liste (2.16.0) */
 .tk-row.open .tk-more{display:flex}
 .tk-row.open .tk-more-btn{background:#172A2E;color:#fff;border-color:#172A2E}
-.tk-list{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 150px 176px 196px;border:1.5px solid #CFD8D5}
-.tk-list.dis{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 300px}
-.tk-list.done{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 136px 176px 146px}
+.tk-list{--tkc:minmax(0,1.1fr) minmax(0,1.6fr) 104px 150px 176px 196px;border:1.5px solid #CFD8D5}
+.tk-list.dis{--tkc:minmax(0,1.1fr) minmax(0,1.6fr) 104px 136px 176px 300px}
+.tk-list.done{--tkc:minmax(0,1.1fr) minmax(0,1.6fr) 104px 136px 176px 146px}
 /* Tasarımcı görünümü (2.17.0): 📤 Yükle · ⚙️ Kazımaya · 📝 · 💬 · ⋯ */
-.tk-list.ds{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 150px 176px 354px}
-.tk-list.done.ds{--tkc:minmax(140px,1.1fr) minmax(170px,1.9fr) 104px 140px 176px 196px}
+.tk-list.ds{--tkc:minmax(0,1.1fr) minmax(0,1.6fr) 104px 150px 176px 354px}
+.tk-list.done.ds{--tkc:minmax(0,1.1fr) minmax(0,1.6fr) 104px 140px 176px 196px}
 .tk-head,.tk-row{display:grid;grid-template-columns:var(--tkc);column-gap:12px;align-items:center}
 .tk-head{padding:8px 14px 8px 17px;background:#E7ECEA;border-bottom:1.5px solid #CFD8D5;font-size:11.5px;font-weight:800;color:#56686B;text-transform:uppercase;letter-spacing:.04em}
 .tk-head .c{text-align:center}
@@ -662,25 +662,28 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 .nd-i.bad{background:#FBECEA;border-color:#E9B6B1}.nd-i.info{background:#E9F3F1;border-color:#BFDCD6}
 .nd-h{font-size:12px;font-weight:800;color:#3d4f52;margin-bottom:3px}.nd-i.bad .nd-h{color:#8E2A23}
 .nd-t{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
-@media(max-width:1100px){
-  .tk-list{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 140px 160px 196px}
-  .tk-list.dis{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 120px 160px 284px}
+@media(max-width:1300px){
+  .tk-list{--tkc:minmax(0,1fr) minmax(0,1.4fr) 96px 140px 160px 196px}
+  .tk-list.dis{--tkc:minmax(0,1fr) minmax(0,1.4fr) 96px 120px 160px 284px}
   .tk-files{grid-template-columns:48px 48px 52px}
   .tk-acts{grid-template-columns:140px 42px 42px 38px}
-  .tk-list.ds{--tkc:minmax(120px,1fr) minmax(140px,1.5fr) 96px 124px 160px 334px}
+  .tk-list.ds{--tkc:minmax(0,1fr) minmax(0,1.4fr) 96px 124px 160px 334px}
   .tk-acts.ds{grid-template-columns:44px 140px 42px 42px 38px}
 }
-@media(max-width:860px){
+@media(max-width:1120px){
   .tk-head{display:none}
   .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pt due" "job job" "st st" "fi ac" "mo mo";padding:11px 12px}
-  .tk-row>.tk-pt{grid-area:pt}.tk-row>.tk-job{grid-area:job}.tk-row>.tk-c:nth-child(3){grid-area:due}.tk-row>.tk-st{grid-area:st}
+  .tk-row>.tk-pt{grid-area:pt}.tk-row>.tk-job{grid-area:job}.tk-row>.tk-c:nth-child(3),.tk-row>.tk-due{grid-area:due;justify-self:end}.tk-row>.tk-st{grid-area:st}
   .tk-row>.tk-files{grid-area:fi;justify-content:start}.tk-row>.tk-acts{grid-area:ac}.tk-row>.tk-more{grid-area:mo}
   .tk-job small{white-space:normal}
   .tk-st{flex-direction:row;align-items:center;gap:8px}.tk-st .tk-status{max-width:240px}
 }
-@media(max-width:480px){
+@media(max-width:680px){
   .tk-row,.tk-list.dis .tk-row,.tk-list.done .tk-row{grid-template-areas:"pt due" "job job" "st st" "fi fi" "ac ac" "mo mo"}
-  .tk-acts{justify-content:start}
+  .tk-row>.tk-acts{justify-content:stretch;grid-template-columns:minmax(0,1fr) 42px 42px 40px}
+  .tk-list:not(.done) .tk-row>.tk-acts.ds{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tk-list:not(.done) .tk-acts.ds>.tk-send{grid-column:1/-1;order:9;height:42px}
+  .tk-list.done .tk-row>.tk-acts{justify-content:start;grid-template-columns:repeat(4,44px)}
 }
 </style>
 
@@ -6051,6 +6054,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.30.2", "d": "23.12.2026", "t": "İş satırındaki düğmeler tam görünür", "items": ["İşlerim listesinde sağdaki düğmeler kesiliyordu; satır artık her ekran genişliğine sığar.", "Liste geniş ekranda daha geniş kullanılır, dar pencerede satırlar karta dönüşür."]},
   {"v": "2.30.1", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Kazımaya ya da makyaja geri dönen iş aynı anda 'Bugün biten'de de sayılmıyor.", "Kazımacı işi QR ile makyaja geçirince kazıma kaydı da kapanır ve Bugün biten'de görünür."]},
   {"v": "2.30.0", "d": "21.12.2026", "t": "Kazıma iş akışı yenilendi", "items": ["Makinede sekmesi artık makine ve diske göre gruplu: her grubun başlığında iş sayısı, üye sayısı ve kaç saattir makinede olduğu yazar; aynı diskteki işleri tek tuşla Hepsi bitti diyebilirsiniz.", "Her satırda ikinci satır: makinedeyse hangi makine ve süre (10 saati geçerse kırmızı uyarı), sıradaysa ne kadardır bekliyor.", "Hasta adının yanında dikkat simgeleri: tasarım yok, iş notu var, implant parçası var, daha önce sorun bildirilmiş.", "Makineye al penceresinde son kullanılan makine ve disk adları düğme olarak çıkar; makinede kaç iş olduğu görünür.", "Bugün biten sekmesinde toplam iş/üye ve makine başına üye özeti.", "Sekme düğmelerinin üzerine gelince toplam üye sayısı yazar.", "İki kişi aynı anda aynı işi makineye alırsa ikinci işlem uyarıyla atlanır."]},
   {"v": "2.29.0", "d": "21.12.2026", "t": "Kazıma: yönetici adedi geçerli", "items": ["Yönetici işin adedini düzeltmişse üye sayısı olarak o adet gösterilir (hekimin yanlış girdiği diş sayısı yok sayılır)."]},
