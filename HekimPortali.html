@@ -130,15 +130,6 @@ textarea.inp{resize:vertical;min-height:100px;line-height:1.6}
 
 /* FILE UPLOAD */
 /* 🎨 TASARIM KAYNAĞI SEÇİMİ */
-.design-source-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-width:520px){.design-source-grid{grid-template-columns:1fr}}
-.design-source-opt{border:2px solid var(--border);border-radius:13px;padding:14px 12px;cursor:pointer;
-  transition:all .15s;text-align:center;background:#fff}
-.design-source-opt:hover{border-color:var(--primary)}
-.design-source-opt.active{border-color:var(--primary);background:#eef6ff;box-shadow:0 0 0 3px rgba(14,107,107,.1)}
-.dso-icon{font-size:26px;margin-bottom:6px}
-.dso-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px}
-.dso-sub{font-size:11px;color:var(--text-soft);line-height:1.4}
 
 .drop-zone{border:2px dashed var(--border);border-radius:13px;padding:26px 16px;text-align:center;cursor:pointer;transition:all .15s;background:#F7FAF9}
 .drop-zone:hover,.drop-zone.dragover{border-color:var(--primary);background:var(--primary-light)}
@@ -816,22 +807,7 @@ body{background:var(--bg)}
         <div class="step-card" id="step-files">
           <div class="step-num">5</div>
           <div class="step-content">
-            <div class="step-title-row"><div class="step-title">Tasarım Kaynağı</div></div>
-            <p class="section-note">Tasarımı laboratuvarın mı yapmasını istersiniz, yoksa kendi hazırladığınız tasarımı mı göndereceksiniz?</p>
-            <div class="design-source-grid" id="hp-design-source">
-              <div class="design-source-opt active" data-value="lab" onclick="setDesignSource('lab')">
-                <div class="dso-icon">🦷</div>
-                <div class="dso-title">Tasarımı Siz Yapın</div>
-                <div class="dso-sub">Sadece tarama/ölçü dosyamı gönderiyorum, tasarımı laboratuvar hazırlasın</div>
-              </div>
-              <div class="design-source-opt" data-value="doctor" onclick="setDesignSource('doctor')">
-                <div class="dso-icon">🎨</div>
-                <div class="dso-title">Kendi Tasarımımı Gönderiyorum</div>
-                <div class="dso-sub">Tasarımı ben hazırladım, üretime hazır dosyayı gönderiyorum</div>
-              </div>
-            </div>
-
-            <div class="step-title-row" style="margin-top:18px"><div class="step-title" id="hp-file-step-title">Tarama Verisi / Dosya Yükleme</div></div>
+            <div class="step-title-row"><div class="step-title" id="hp-file-step-title">Tarama Verisi / Dosya Yükleme</div></div>
             <p class="section-note" id="hp-file-step-note">STL, PLY, DCM, ZIP, PDF veya fotoğraf yükleyebilirsiniz.</p>
             <div class="drop-zone" id="hp-dropzone" onclick="document.getElementById('hp-file-input').click()">
               <div class="dz-icon">☁️</div>
@@ -1284,12 +1260,9 @@ let selectedTeeth = new Set();
 // 🎨 Tasarım kaynağı — 'lab' (varsayılan, laboratuvar tasarlar) | 'doctor' (hekim kendi tasarımını gönderiyor)
 let designSource = 'lab';
 function setDesignSource(value) {
-  if (typeof currentDoctor !== 'undefined' && currentDoctor && currentDoctor.millOnly) value = 'doctor'; // 🏭 kazıma hekimi: tasarım her zaman kendinden
+  // Hekime sorulmaz: kazıma hekimi hep kendi tasarımını gönderir, diğer hekimlerde tasarımı laboratuvar yapar
+  value = (typeof currentDoctor !== 'undefined' && currentDoctor && currentDoctor.millOnly) ? 'doctor' : 'lab';
   designSource = value;
-  if (typeof saveDraft === 'function') saveDraft();
-  document.querySelectorAll('#hp-design-source .design-source-opt').forEach(el => {
-    el.classList.toggle('active', el.dataset.value === value);
-  });
   const titleEl = document.getElementById('hp-file-step-title');
   const noteEl  = document.getElementById('hp-file-step-note');
   const dzTextEl = document.getElementById('hp-dropzone-text');
@@ -1639,22 +1612,21 @@ async function loadSecureDoctor(user) {
 }
 
 // Hekim kaydı değiştiğinde (fiyat listesi, cari görünürlüğü) formu bozmadan güncelle
-// 🏭 Kazıma hekimi: tasarım kaynağı seçimi gizlenir, hep "kendi tasarımım" olur
+// 🏭 Kazıma hekimi hesabında dosya bölümünün başına bilgi notu konur
 function applyMillOnlyUI() {
   const on = !!(currentDoctor && currentDoctor.millOnly);
-  const grid = document.getElementById('hp-design-source');
-  if (grid) {
-    grid.style.display = on ? 'none' : '';
-    const note = grid.previousElementSibling;
-    if (note && note.classList.contains('section-note')) note.style.display = on ? 'none' : '';
-    let b = document.getElementById('hp-mill-only-note');
-    if (on && !b) { b = document.createElement('div'); b.id = 'hp-mill-only-note'; b.style.cssText = 'margin:6px 0 12px;padding:10px 14px;background:#E1EFEC;border:1px solid #99d5cb;border-radius:10px;font-size:12.5px;color:#0E6B6B;font-weight:600'; b.textContent = '🏭 Hesabınız kazıma hizmeti içindir: lütfen üretime hazır tasarım dosyanızı (STL vb.) yükleyin. İşiniz doğrudan kazımaya alınır.'; grid.parentNode.insertBefore(b, grid); }
-    if (!on && b) b.remove();
+  let b = document.getElementById('hp-mill-only-note');
+  if (on && !b) {
+    b = document.createElement('div'); b.id = 'hp-mill-only-note';
+    b.style.cssText = 'margin:6px 0 12px;padding:10px 14px;background:#E1EFEC;border:1px solid #99d5cb;border-radius:10px;font-size:12.5px;color:#0E6B6B;font-weight:600';
+    b.textContent = '🏭 Hesabınız kazıma hizmeti içindir: lütfen üretime hazır tasarım dosyanızı (STL vb.) yükleyin. İşiniz doğrudan kazımaya alınır.';
+    const dz = document.getElementById('hp-dropzone'); dz.parentNode.insertBefore(b, dz);
   }
-  if (on) setDesignSource('doctor');
+  if (!on && b) b.remove();
+  setDesignSource();
 }
 function applyDoctorUpdate(freshDr) {
-  if (!!freshDr.millOnly !== !!currentDoctor.millOnly) { currentDoctor.millOnly = !!freshDr.millOnly; applyMillOnlyUI(); if (!currentDoctor.millOnly) setDesignSource('lab'); }
+  if (!!freshDr.millOnly !== !!currentDoctor.millOnly) { currentDoctor.millOnly = !!freshDr.millOnly; applyMillOnlyUI(); }
   const oldSig = JSON.stringify(currentDoctor.prices || {});
   currentDoctor.prices = freshDr.prices || {};
   if (oldSig !== JSON.stringify(currentDoctor.prices)) renderJobTypeSelect(true);
@@ -2534,7 +2506,7 @@ function fillFormFromData(d) {
     selectedColor = isChip ? d.color : '';
     document.getElementById('hp-color-custom').value = d.colorCustom || (!isChip && d.color ? d.color : '');
     document.querySelectorAll('.color-chip').forEach(el => el.classList.toggle('selected', el.dataset.color === selectedColor));
-    setDesignSource(d.designSource === 'doctor' ? 'doctor' : 'lab');
+    setDesignSource();
     document.getElementById('hp-dateout').value = d.dateout && d.dateout >= localDateStr() ? d.dateout : '';
     document.getElementById('hp-notes').value = d.notes || '';
     document.getElementById('hp-implant-brand').value = d.implantBrand || '';
@@ -2711,7 +2683,7 @@ function resetFormForNewJob(skipShowForm) {
   uploadedFiles = [];
   _pendingUploads = 0;
   renderFileList();
-  setDesignSource('lab');
+  setDesignSource();
   _pendingSubmissionId = null;
   _validationAttempted = false;
   document.querySelectorAll('.step-card.missing').forEach(c => c.classList.remove('missing'));
@@ -4421,6 +4393,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.20.0", "d": "23.12.2026", "t": "Tasarım kaynağı otomatik", "items": ["Tasarım kaynağı artık sorulmaz: kazıma hekimi hesapları hazır tasarımını gönderir, diğer hesaplarda tasarımı laboratuvar yapar.", "Sipariş formunun 5. adımı yalnızca dosya yükleme oldu."]},
   {"v": "2.19.1", "d": "23.12.2026", "t": "İş bilgileri laboratuvarla aynı", "items": ["Gönderdiğim İşler listesinde ve talep ayrıntısında iş türü, adet, hasta adı, renk, dişler ve teslim tarihi artık laboratuvardaki güncel kayıttan gösterilir."]},
   {"v": "2.19.0", "d": "23.12.2026", "t": "Gönderdiğim İşler üç gruba ayrıldı", "items": ["Yeni sipariş ekranındaki Gönderdiğim İşler listesi Bekleyen, Devam eden ve Biten sekmelerine ayrıldı; her sekmede iş sayısı yazar ve en son iş en üsttedir.", "Biten sekmesinde önce teslim bekleyenler, sonra teslim edilenler görünür.", "Tümünü gör düğmesi aynı grubu İşlerim ekranında açar."]},
   {"v": "2.18.0", "d": "23.12.2026", "t": "Dosyalar yalnız laboratuvarda", "items": ["Gönderilen tarama ve tasarım dosyaları laboratuvarda saklanır; portalda yalnız gönderilen dosya sayısı görünür."]},
