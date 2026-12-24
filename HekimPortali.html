@@ -2920,8 +2920,7 @@ function doctorTrack(j) {
   let k;
   if (idx >= 3 || m.state === 'done') k = { s: 'done', sub: 'Kazıma tamamlandı', at: _trkMs(m.doneAt) };
   else if (st === 'Üretimde') {
-    if (m.state === 'machine') k = { s: 'now', sub: 'Makinede kazılıyor', lbl: 'Kazılıyor', at: _trkMs(m.startedAt) };
-    else if (m.state === 'sinter') k = { s: 'now', sub: 'Sinterde (fırında)', lbl: 'Sinterde', at: _trkMs(m.sinterAt) };
+    if (m.state === 'machine' || m.state === 'sinter') k = { s: 'now', sub: 'Kazındı, sinterde (fırında)', lbl: 'Sinterde', at: _trkMs(m.sinterAt || m.startedAt) };
     else k = { s: 'now', sub: 'Kazıma sırasında', lbl: 'Kazıma sırasında', at: _trkMs(j.designApprovedAt) };
   } else k = { s: 'pending', sub: 'Sırada değil' };
   steps.push({ k: 'mill', ic: '⚙️', t: 'Kazıma · Sinter', ...k });
@@ -4393,6 +4392,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.20.1", "d": "24.12.2026", "t": "Sinter aşaması", "items": ["Kazıması yapılan işiniz sinterden çıkana kadar Sinterde olarak görünür."]},
   {"v": "2.20.0", "d": "23.12.2026", "t": "Tasarım kaynağı otomatik", "items": ["Tasarım kaynağı artık sorulmaz: kazıma hekimi hesapları hazır tasarımını gönderir, diğer hesaplarda tasarımı laboratuvar yapar.", "Sipariş formunun 5. adımı yalnızca dosya yükleme oldu."]},
   {"v": "2.19.1", "d": "23.12.2026", "t": "İş bilgileri laboratuvarla aynı", "items": ["Gönderdiğim İşler listesinde ve talep ayrıntısında iş türü, adet, hasta adı, renk, dişler ve teslim tarihi artık laboratuvardaki güncel kayıttan gösterilir."]},
   {"v": "2.19.0", "d": "23.12.2026", "t": "Gönderdiğim İşler üç gruba ayrıldı", "items": ["Yeni sipariş ekranındaki Gönderdiğim İşler listesi Bekleyen, Devam eden ve Biten sekmelerine ayrıldı; her sekmede iş sayısı yazar ve en son iş en üsttedir.", "Biten sekmesinde önce teslim bekleyenler, sonra teslim edilenler görünür.", "Tümünü gör düğmesi aynı grubu İşlerim ekranında açar."]},

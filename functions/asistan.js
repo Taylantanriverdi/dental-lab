@@ -15,7 +15,7 @@ const TOOLS = [
   { n: 'is_ara', d: 'İşleri filtreleyip listeler (hasta adı dahil). Alanlar: hekim (ad parçası), hasta (ad parçası), sirala (yeni = en son kaydedilen önce, teslim = teslim tarihine göre), durum (Bekliyor/Tasarımda/Üretimde/Makyajda/Tamamlama Onayı/Tamamlandı), teknisyen, geciken (true), limit.',
     p: { hekim: 's', hasta: 's', sirala: 's', durum: 's', teknisyen: 's', geciken: 'b', limit: 'n' } },
   { n: 'hekim_bakiye', d: 'Hekimin cari bakiyesi: tamamlanan işlerin toplamı eksi ödemeler. hekim: ad parçası. Boşsa borcu olan ilk 15 hekim.', p: { hekim: 's' } },
-  { n: 'makine_kuyrugu', d: 'Kazıma/makine durumu: kazıma sırasında bekleyen ve şu an makinede olan işler.', p: {} },
+  { n: 'makine_kuyrugu', d: 'Kazıma durumu: kazıma sırasında bekleyen ve kazıması yapılıp sinterde olan (çıkınca makyaja gidecek) işler. Makinede ne var sorusu da buradan cevaplanır.', p: {} },
   { n: 'tamamlanan_sayisi', d: 'Son N günde tamamlanan iş sayısı ve hekime göre dağılımı.', p: { gun: 'n', hekim: 's' } },
 ];
 
@@ -25,7 +25,7 @@ function liveJobs(data) { return arr(data.jobs).filter(j => !j.deleted && !j.isC
 function kayit(j) { const t = Number(j.id); return t > 1e12 ? new Date(t + 3 * 3600e3).toISOString().slice(0, 10) : null; }
 const onMachine = j => !!j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter');
 function pick(j) {
-  return { no: j.id, hasta: j.patient || null, kayit_tarihi: kayit(j), hekim: j.drName, tur: j.type, adet: qtyOf(j), durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, kazima: j.status === 'Üretimde' ? (onMachine(j) ? 'makinede' : 'sırada') : null, teslim_edildi: j.deliveredAt ? String(j.deliveredAt).slice(0, 10) : null };
+  return { no: j.id, hasta: j.patient || null, kayit_tarihi: kayit(j), hekim: j.drName, tur: j.type, adet: qtyOf(j), durum: j.status, teslim_tarihi: j.dateout || null, teknisyen: j.techName || null, kazima: j.status === 'Üretimde' ? (onMachine(j) ? 'kazındı, sinterde' : 'sırada') : null, teslim_edildi: j.deliveredAt ? String(j.deliveredAt).slice(0, 10) : null };
 }
 function runTool(name, a, data, now) {
   a = a || {};
@@ -65,8 +65,8 @@ function runTool(name, a, data, now) {
   if (name === 'makine_kuyrugu') {
     const inMill = jobs.filter(j => j.status === 'Üretimde').sort((x, y) => String(x.dateout || '9').localeCompare(String(y.dateout || '9')));
     const q = inMill.filter(j => !onMachine(j));
-    const m = inMill.filter(onMachine).map(j => ({ ...pick(j), makine: j.mill.machine || null, disk: j.mill.disk || null, dakikadir: j.mill.startedAt ? Math.round((now - j.mill.startedAt) / 6e4) : null }));
-    return { kuyrukta: q.length, kuyruk_ornek: q.slice(0, 15).map(pick), makinede: m };
+    const m = inMill.filter(onMachine).map(j => ({ ...pick(j), makine: j.mill.machine || null, disk: j.mill.disk || null, kazindigi_gun: num(j.mill.sinterAt || j.mill.startedAt) ? istDate(num(j.mill.sinterAt || j.mill.startedAt)) : null }));
+    return { kuyrukta: q.length, kuyruk_ornek: q.slice(0, 15).map(pick), sinterde: m };
   }
   if (name === 'tamamlanan_sayisi') {
     const days = Math.min(num(a.gun) || 7, 90), since = new Date(now - days * 864e5).toISOString();

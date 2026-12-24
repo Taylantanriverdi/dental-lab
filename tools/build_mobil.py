@@ -29,6 +29,7 @@ assert UPD.count("bottom:calc(16px")==1; UPD=UPD.replace("bottom:calc(16px","bot
 v3css=S[S.index('/* 🦷 3D'):] ; v3css=v3css[:v3css.index('</style>')]
 APP='''const APP_INFO = {
  "versions": [
+  {"v": "1.1.1", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Özetteki Makinede bölümü Sinterde oldu; en uzun bekleyen üstte."]},
   {"v": "1.1.0", "d": "24.12.2026", "t": "Ekran düzeltmesi, aylık rapor, giderler", "items": ["Alt çubuk ve başlık artık hep yerinde durur; klavye açılınca yazılan yer ve Kaydet düğmesi görünür kalır.", "Aylık rapor: biten iş, tutar, gider, kalan, tahsilat; hekimlere ve iş türlerine göre. Gider ekleme, düzeltme, silme.", "Biten ama teslim edilmeyen işler ayrı listede; tek dokunuşla teslim edildi yapılır.", "Tahsilat düzeltilebilir ve silinebilir. Hekim talebi silinebilir.", "Mesajlarda fotoğraf ve dosya gönderilir; yazarken gelen mesaj hemen görünür.", "Kaydedilmemiş formdan çıkarken sorar. İnternet yokken boş ekran yerine uyarı çıkar."]},
   {"v": "1.0.1", "d": "23.12.2026", "t": "İş türü listesi", "items": ["Yeni iş ve düzenlemede İş türü kutusuna dokununca bütün türler listelenir."]},
   {"v": "1.0.0", "d": "22.12.2026", "t": "İlk sürüm", "items": ["Telefona özel yönetici uygulaması: özet, işler, onaylar, hekim hesapları, tahsilat, mesajlar ve asistan.", "Yönetim Sistemi ile aynı canlı veriyi ve aynı kuralları kullanır."]}

@@ -423,9 +423,10 @@ select.of-input{cursor:pointer;font-size:13px}
 .mill-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .mill-scan{flex:1 1 280px;min-width:0;padding:13px 15px;border-radius:12px;border:2px solid var(--primary,#0E6B6B);font:inherit;font-size:15px;background:#fff}
 .mill-scan:focus{outline:none;box-shadow:0 0 0 4px rgba(14,107,107,.15)}
-.mill-segs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;max-width:620px}
+.mill-segs{display:flex;flex-wrap:wrap;gap:6px;max-width:680px}.mill-segs .mill-seg{flex:1 0 auto;white-space:nowrap;min-width:140px}
 .mill-seg{display:flex;align-items:center;justify-content:center;border:1.5px solid var(--border);background:#fff;border-radius:11px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:var(--text)}
 .mill-seg b{display:inline-block;min-width:22px;padding:1px 7px;margin-left:4px;border-radius:20px;background:#EEF1EF;font-size:12px}
+.mill-seg b.rdy,.mill-seg.on b.rdy{background:#C4506A;color:#fff}
 .mill-seg.on{background:#172A2E;border-color:#172A2E;color:#fff}.mill-seg.on b{background:#0E6B6B;color:#fff}
 .mill-groupt{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer;user-select:none}
 .mill-groupt input{width:17px;height:17px;accent-color:#0E6B6B}
@@ -488,7 +489,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 @media(max-width:700px){.jl-row{grid-template-columns:auto minmax(0,1fr);row-gap:8px;padding:11px 12px}.jl-row.nocb{grid-template-columns:minmax(0,1fr)}
   .jl-act{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 52px 62px 44px 44px 44px;justify-content:stretch}.jl-act.fin{grid-template-columns:minmax(0,1fr) 62px 44px 110px}
   .jl-act .mill-primary{font-size:13px!important;white-space:normal;line-height:1.15;padding:0 6px}
-  .mill-segs{gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
+  .mill-segs{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.mill-segs .mill-seg{min-width:0;white-space:normal}.mill-seg{padding:8px 10px;font-size:12.5px}.mill-scan{font-size:14px}}
 
 /* Kazıma — sade satır (2.19.0): Hasta · Klinik · Renk · Üye · aynı 4 düğme; gerisi satıra tıklayınca */
 .mr-head,.jl-row.mr{display:grid;grid-template-columns:28px minmax(170px,1.5fr) minmax(130px,1.2fr) minmax(130px,1.2fr) 86px 84px 388px;align-items:center;column-gap:14px}
@@ -505,7 +506,7 @@ table.mill-done th{font-size:11px;color:var(--text-soft);text-transform:uppercas
 /* 2.19.1: geciken / bugün teslim için minik nokta; yer her satırda ayrılır, isimler hizalı kalır */
 .mr-c.kl{display:flex;flex-direction:column;justify-content:center;line-height:1.25}.kl-n{overflow:hidden;text-overflow:ellipsis}.kl-s{font-size:11.5px;color:#6b7b7e;overflow:hidden;text-overflow:ellipsis}.kl-s.long{color:#B83A32;font-weight:800}
 .mr-bdg{margin-left:6px;font-style:normal;font-size:13px;white-space:nowrap}.mr-bdg i{font-style:normal;margin-right:3px;cursor:help}
-.jl-h.mach{border-left-color:#0E6B6B;background:#E3F0EE}
+.jl-h.mach{border-left-color:#0E6B6B;background:#E3F0EE}.jl-h.mach.rdy{border-left-color:#C8963E;background:#FBF3E4}
 .mill-sum{padding:10px 14px;font-size:13px;color:#3d4f52;background:#F4F8F7;border-bottom:1px solid var(--border)}.mill-sum b{color:#172A2E}
 .mill-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}.mill-chip{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:4px 11px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:#172A2E}.mill-chip:hover{border-color:#0E6B6B;background:#F4F8F7}.mill-chip small{font-weight:600;color:#6b7b7e;margin-left:4px}
 .mr-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px;flex:none}
@@ -822,11 +823,11 @@ body{background:var(--bg)}
       <div class="mill-top">
         <input id="mill-scan" class="mill-scan" type="search" autocomplete="off" placeholder="📷 İş kartındaki QR'ı okutun ya da hasta / hekim / iş no arayın" aria-label="QR okut veya ara" onkeydown="millScanInput(event)" oninput="millSearchInput(this)">
         <label class="mill-groupt"><input type="checkbox" id="mill-group-cb" onchange="millToggleGroup(this)"> 💿 Disk grubuna göre</label>
-        <label class="mill-groupt" title="Sıradaki işin tasarımı indirilince iş otomatik makineye alınır (son kullanılan makine ile)"><input type="checkbox" id="mill-auto-cb" onchange="try{localStorage.setItem('mill_auto_start',this.checked?'1':'0')}catch(e){}"> ⬇ İndirince makineye al</label>
+        <label class="mill-groupt" title="Sıradaki işin tasarımı indirilince iş otomatik kazımaya alınır ve Sinterden makyaja listesine geçer (son kullanılan makine ile)"><input type="checkbox" id="mill-auto-cb" onchange="try{localStorage.setItem('mill_auto_start',this.checked?'1':'0')}catch(e){}"> ⬇ İndirince kazımaya al</label>
       </div>
       <div class="mill-segs" role="tablist" style="margin-bottom:12px">
         <button type="button" class="mill-seg" data-f="queue" onclick="millShow('queue')">Sırada <b id="mill-c-queue">0</b></button>
-        <button type="button" class="mill-seg" data-f="machine" onclick="millShow('machine')">Makinede <b id="mill-c-machine">0</b></button>
+        <button type="button" class="mill-seg" data-f="machine" onclick="millShow('machine')" title="Kazıması yapılan, sinterden çıkınca makyaja gidecek işler">Sinterden makyaja <b id="mill-c-machine">0</b></button>
         <button type="button" class="mill-seg" data-f="done" onclick="millShow('done')">Bugün biten <b id="mill-c-done">0</b></button>
         <button type="button" class="mill-seg" data-f="all" onclick="millShow('all')">Tümü</button>
       </div>
@@ -3065,11 +3066,11 @@ function techSetStatus(jobId, status) {
   if (!['Tasarımda','Üretimde','Makyajda','Tamamlama Onayı'].includes(status)) return;
   const updates = { status, statusUpdatedAt: new Date().toISOString() };
   if (status === 'Tamamlama Onayı') updates.submittedForApprovalAt = new Date().toISOString();
-  // Kazımacı makinedeki işi durum/QR ile makyaja geçirirse kazıma kaydı da kapanır
+  // Kazımacı sinterdeki işi durum/QR ile makyaja geçirirse kazıma kaydı da kapanır
   const _j = isMillTech() ? findAnyJob(jobId) : null;
   if (_j && _j.status === 'Üretimde' && status === 'Makyajda') {
     const now = Date.now(), by = _millWho();
-    Object.assign(updates, { 'mill/state': 'done', 'mill/doneAt': now, 'mill/doneBy': by, [`mill/log/${_millLogKey()}`]: { at: now, by, a: 'Kazıma bitti → Makyaj' } });
+    Object.assign(updates, { 'mill/state': 'done', 'mill/doneAt': now, 'mill/doneBy': by, [`mill/log/${_millLogKey()}`]: { at: now, by, a: 'Sinterden çıktı → Makyaj' } });
   }
   rtdb.ref(`${dbRoot}/jobs/${jobId}`).update(updates)
     .then(() => toast(status === 'Tamamlama Onayı' ? '✅ İş son kontrole (yönetici onayına) gönderildi' : '🔄 Durum güncellendi', 'success'))
@@ -4413,13 +4414,17 @@ function _millV3dBtn(j, sm) {
 //  ⚙️ KAZIMA (CAM) PANELİ — "Kazımacı" rolündeki teknisyen için.
 //  Kuyruk = durumu "Üretimde" olan TÜM işler (tasarımı onaylanmış).
 //  Her iş şu adımlardan geçer ve hiçbiri atlanamaz:
-//    Sırada → Makinede (makine + disk) → Bitti (Makyaja gider)
-//  (Sinter adımı 2.14.0'da kaldırıldı; eski kayıtlardaki "sinter" durumu "Makinede" sayılır.)
+//    Sırada → Kazındı, sinterde (makine + disk) → sinterden sorunsuz çıktı → Makyaja
+//  (mill.state 'sinter' yazılır; eski kayıtlardaki 'machine' de sinterde sayılır. Kod içinde ikisi 'machine' adıyla anılır.)
 //  Her adım iş kaydına (mill/…) ve geçmişe (mill/log) yazılır.
 // ═══════════════════════════════════════════════════════
-const MILL_STATES = { queue: 'Sırada', machine: 'Makinede', done: 'Bitti' };
-const MILL_ISSUES = ['Disk / blok kırıldı', 'Tasarım dosyası hatalı', 'Makine arızası', 'Disk / blok bitti', 'Kazıma kalitesi kötü', 'Diğer'];
-const MILL_LONG_HOURS = 10;            // makinede bu kadar saattir duran iş uyarı verir
+const MILL_STATES = { queue: 'Sırada', machine: 'Sinterde', done: 'Bitti' };
+const MILL_ISSUES = ['Sinterde çatladı / kırıldı', 'Sinterden ölçü / renk bozuk çıktı', 'Disk / blok kırıldı', 'Tasarım dosyası hatalı', 'Makine arızası', 'Disk / blok bitti', 'Kazıma kalitesi kötü', 'Diğer'];
+const MILL_LONG_DAYS = 2;              // sinterde bu kadar gündür duran iş uyarı verir (ertesi gün çıkması beklenir)
+// Kazındığı gün: 0 = bugün, 1 = dün …
+function _sinterAt(j) { const m = (j && j.mill) || {}; return m.sinterAt || m.startedAt || 0; }
+function _sinterDays(ms) { if (!ms) return 0; const d = new Date(ms); d.setHours(0, 0, 0, 0); return Math.max(0, Math.round((_millDayStart() - d.getTime()) / 864e5)); }
+function _sinterDay(ms) { if (!ms) return 'Tarihi yok'; const n = _sinterDays(ms); return n === 0 ? 'Bugün' : n === 1 ? 'Dün' : new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }); }
 let millJobs = [], millDoneToday = [];
 let _millRef = null, _millDoneRef = null, _millPrevIds = null, _millDayKey = '';
 let millFilter = 'queue', millGroupByDisk = false, millSearch = '';
@@ -4535,7 +4540,9 @@ function renderMill() {
   set('mill-c-queue', c.queue); set('mill-c-machine', c.machine); set('mill-c-done', millDoneToday.length);
   { const qs = millJobs.filter(j => millStateOf(j) === 'queue'), ms = millJobs.filter(j => millStateOf(j) === 'machine');
     const ti = (id, t) => { const e = document.getElementById(id); if (e && e.parentElement) e.parentElement.title = t; };
-    ti('mill-c-queue', `${qs.length} iş · ${millUnitsSum(qs)} üye sırada`); ti('mill-c-machine', `${ms.length} iş · ${millUnitsSum(ms)} üye makinede`); ti('mill-c-done', `${millDoneToday.length} iş · ${millUnitsSum(millDoneToday)} üye bugün bitti`); }
+    ti('mill-c-queue', `${qs.length} iş · ${millUnitsSum(qs)} üye sırada`); ti('mill-c-machine', `${ms.length} iş · ${millUnitsSum(ms)} üye sinterde`); ti('mill-c-done', `${millDoneToday.length} iş · ${millUnitsSum(millDoneToday)} üye bugün bitti`); }
+  { const e = document.getElementById('mill-c-machine'), n = millJobs.filter(j => millStateOf(j) === 'machine' && _sinterDays(_sinterAt(j)) > 0).length;   // önceki günden kalan = sinterden çıkmış olmalı
+    if (e) { e.classList.toggle('rdy', n > 0); if (n) e.parentElement.title += ` · ${n} iş önceki günden, makyaja gönderilmeyi bekliyor`; } }
   document.querySelectorAll('.mill-seg:not(.fin-seg)').forEach(b => { const on = b.dataset.f === millFilter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   // 2.18.1: listenin üstündeki uyarı şeritleri kaldırıldı; 2.19.0: ayrıntılar satıra tıklayınca
   setTimeout(_millJobRefresh, 0);
@@ -4543,21 +4550,19 @@ function renderMill() {
   const list = millVisible();
   const el = document.getElementById('mill-list');
   if (!list.length) {
-    el.innerHTML = `<div class="mill-empty">${millSearch.trim() ? 'Aramaya uyan iş yok.' : millFilter === 'done' ? 'Bugün henüz biten kazıma yok.' : millFilter === 'queue' ? '🎉 Kazıma sırası boş — tasarımı onaylanan işler burada belirir.' : 'Bu adımda iş yok.'}</div>`;
+    el.innerHTML = `<div class="mill-empty">${millSearch.trim() ? 'Aramaya uyan iş yok.' : millFilter === 'done' ? 'Bugün henüz makyaja gönderilen iş yok.' : millFilter === 'queue' ? '🎉 Kazıma sırası boş — tasarımı onaylanan işler burada belirir.' : millFilter === 'machine' ? 'Sinterde bekleyen iş yok. Kazımaya aldığınız işler burada görünür.' : 'Bu adımda iş yok.'}</div>`;
   } else if (millFilter === 'done') {
     el.innerHTML = millDoneTable(list);
   } else if (millFilter === 'machine') {
-    // Makinedekiler: makine + disk bazında gruplu; aynı diskteki işler birlikte biter
+    // Kazındığı gün + makine + disk; önceki günden kalanlar (sinterden çıkmış olması beklenenler) üstte
     const groups = {};
-    list.forEach(j => { const mi = j.mill || {}; const k = (mi.machine || 'Makine yazılmamış') + '\u0001' + (mi.disk || ''); (groups[k] = groups[k] || []).push(j); });
-    el.innerHTML = Object.keys(groups).sort((a, b) => Math.min(...groups[a].map(j => (j.mill || {}).startedAt || 9e15)) - Math.min(...groups[b].map(j => (j.mill || {}).startedAt || 9e15))).map(k => {
-      const g = groups[k], ids = g.map(j => j.id), [mach, disk] = k.split('\u0001');
-      const t0 = Math.min(...g.map(j => (j.mill || {}).startedAt || Date.now()));
-      const long = (Date.now() - t0) > MILL_LONG_HOURS * 3600e3;
+    list.forEach(j => { const mi = j.mill || {}, t = _sinterAt(j), k = [String(999 - Math.min(999, _sinterDays(t))).padStart(3, '0'), mi.machine || 'Makine yazılmamış', mi.disk || ''].join('\u0001'); (groups[k] = groups[k] || []).push(j); });
+    el.innerHTML = `<div class="mill-sum">Sinterden çıkan ve sorunu olmayan işi <b>makyaja gönderin</b>. Çatlak ya da ölçü sorunu varsa <b>Sorun</b> deyin, iş yeniden kazıma sırasına döner.</div>` + Object.keys(groups).sort().map(k => {
+      const g = groups[k], ids = g.map(j => j.id), [, mach, disk] = k.split('\u0001'), t0 = Math.min(...g.map(j => _sinterAt(j) || Date.now())), n = _sinterDays(t0);
       return `<section class="jl">
-        <div class="jl-h mach">${_millSelAllBox(ids, `<b>⚙️ ${escHtml(mach)}</b>${disk ? ` <span>💿 ${escHtml(disk)}</span>` : ''} <span class="jl-hn">${g.length} iş · ${millUnitsSum(g)} üye · ${long ? '⏰ ' : ''}${escHtml(_millSince(t0))} önce makineye alındı</span>`)}
+        <div class="jl-h mach${n ? ' rdy' : ''}">${_millSelAllBox(ids, `<b>🔥 ${escHtml(_sinterDay(t0))} kazındı</b> <span>⚙️ ${escHtml(mach)}</span>${disk ? ` <span>💿 ${escHtml(disk)}</span>` : ''} <span class="jl-hn">${g.length} iş · ${millUnitsSum(g)} üye${n >= MILL_LONG_DAYS ? ` · ⏰ ${n} gündür bekliyor` : n ? ' · sinterden çıkmış olmalı' : ''}</span>`)}
           <div class="jl-h-a">
-            <button type="button" class="btn btn-sm btn-success" onclick="millFinish(${escHtml(JSON.stringify(ids))})">✅ ${g.length > 1 ? 'Hepsi bitti (' + g.length + ' iş)' : 'Bitti'} → Makyaja</button>
+            <button type="button" class="btn btn-sm btn-success" onclick="millFinish(${escHtml(JSON.stringify(ids))})">✅ ${g.length > 1 ? `Hepsi sorunsuz (${g.length} iş) → Makyaja` : 'Sorunsuz → Makyaja'}</button>
           </div></div>
         ${_millHeadHtml()}${g.map(millRowHtml).join('')}
       </section>`;
@@ -4571,7 +4576,7 @@ function renderMill() {
         <div class="jl-h">${_millSelAllBox(ids, `<b>💿 ${escHtml(k)}</b> <span class="jl-hn">${g.length} iş · ${millUnitsSum(g)} üye</span>`)}
           <div class="jl-h-a">
             <button type="button" class="btn btn-sm btn-outline" onclick="millDownloadMany(${escHtml(JSON.stringify(ids))}, ${escHtml(JSON.stringify(k))})">⬇ Grubun tasarımları</button>
-            <button type="button" class="btn btn-sm btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi makineye al</button>
+            <button type="button" class="btn btn-sm btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi kazımaya al</button>
           </div></div>
         ${_millHeadHtml()}${g.map(millRowHtml).join('')}
       </section>`;
@@ -4596,8 +4601,8 @@ function renderMillSelBar() {
   if (!sel.length || millFilter === 'done') { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
   const q = sel.filter(j => millStateOf(j) === 'queue').map(j => j.id), m = sel.filter(j => millStateOf(j) === 'machine').map(j => j.id);
   bar.innerHTML = `<b>${sel.length} iş · ${millUnitsSum(sel)} üye seçili</b>
-    <button type="button" class="btn btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi makineye al</button>
-    <button type="button" class="btn btn-success" ${m.length ? `onclick="millFinish(${escHtml(JSON.stringify(m))})"` : 'disabled'}>✅ ${m.length} iş bitti → Makyaja</button>
+    <button type="button" class="btn btn-primary" ${q.length ? `onclick="millStartDialog(${escHtml(JSON.stringify(q))})"` : 'disabled'}>▶ ${q.length} işi kazımaya al</button>
+    <button type="button" class="btn btn-success" ${m.length ? `onclick="millFinish(${escHtml(JSON.stringify(m))})"` : 'disabled'}>✅ ${m.length} iş sinterden çıktı → Makyaja</button>
     <button type="button" class="btn btn-outline" onclick="millDownloadMany(${escHtml(JSON.stringify(sel.map(j => j.id)))}, 'Secilenler')">⬇ Tasarımlar</button>
     <button type="button" class="btn btn-outline" onclick="millClearSel()">✕ Seçimi kaldır</button>`;
   bar.classList.remove('hidden');
@@ -4626,8 +4631,8 @@ function millRowHtml(j) {
   const clinic = displayDoctorName(j.drName) || '—';
   const col = j.toothColor || j.color || (j.orderForm && j.orderForm.color) || '';
   const primary = st === 'queue'
-    ? `<button type="button" class="btn btn-primary mill-primary" onclick="millStartDialog([${j.id}])">▶ Makineye al</button>`
-    : `<button type="button" class="btn btn-success mill-primary" onclick="millFinish([${j.id}])">✅ Bitti → Makyaja</button>`;
+    ? `<button type="button" class="btn btn-primary mill-primary" onclick="millStartDialog([${j.id}])">▶ Kazımaya al</button>`
+    : `<button type="button" class="btn btn-success mill-primary" onclick="millFinish([${j.id}])" title="Sinterden çıktı, sorun yok">✅ Makyaja gönder</button>`;
   return `<div class="jl-row mr${sel ? ' sel' : ''}" id="mill-job-${j.id}" data-id="${j.id}" data-st="${st}" tabindex="0" title="Ayrıntılar için tıklayın">
     <input type="checkbox" class="jl-cb" ${sel ? 'checked' : ''} onchange="millToggleSel(${j.id}, this.checked)" aria-label="${escHtml(j.patient || 'İş')} seç">
     <div class="mr-c pt" title="${escHtml(j.patient || '')}">${_millDotHtml(j)}${escHtml(j.patient || '—')}${_millBadges(j)}</div>
@@ -4637,7 +4642,7 @@ function millRowHtml(j) {
     <div class="mr-c un">${millUnitsHtml(j)}</div>
     <div class="jl-act mr-act">
       ${primary}
-      <button type="button" class="btn btn-outline" ${df.length ? `onclick="downloadAllDesignFiles(${j.id})" title="Tasarım dosyalarını indir (${df.length})"` : 'disabled title="Tasarım dosyası yok"'}>⬇ İndir</button>
+      ${st === 'machine' ? `<button type="button" class="btn btn-outline mill-bad" onclick="millIssueDialog(${j.id})" title="Sinterden sorunlu çıktı: yeniden kazıma sırasına döner">⚠️ Sorun</button>` : `<button type="button" class="btn btn-outline" ${df.length ? `onclick="downloadAllDesignFiles(${j.id})" title="Tasarım dosyalarını indir (${df.length})"` : 'disabled title="Tasarım dosyası yok"'}>⬇ İndir</button>`}
       ${_millV3dBtn(j)}
       <button type="button" class="btn btn-outline" onclick="millJobOpen(${j.id})" title="Ayrıntılar, notlar, sorun bildir" aria-label="Ayrıntılar">⋯</button>
     </div>
@@ -4648,13 +4653,13 @@ function _millAgo(ms) {
   if (m < 60) return m + ' dk';
   const h = Math.floor(m / 60); return h < 24 ? h + ' sa ' + (m % 60) + ' dk' : Math.floor(h / 24) + ' gün ' + (h % 24) + ' sa';
 }
-// Satırın ikinci satırı: makinedeyse hangi makine + ne kadardır; sıradaysa ne kadardır bekliyor
+// Satırın ikinci satırı: sinterdeyse hangi makine + ne kadardır; sıradaysa ne kadardır bekliyor
 function _millSubLine(j, st) {
   const mi = j.mill || {};
   if (st === 'machine') {
-    const long = mi.startedAt && (Date.now() - mi.startedAt) > MILL_LONG_HOURS * 3600e3;
-    if (millFilter === 'machine') return `<small class="kl-s${long ? ' long' : ''}" title="Makineye alınalı">${long ? '⏰ ' : '⏱ '}${escHtml(_millSince(mi.startedAt))}</small>`;   // makine/disk grup başlığında zaten yazıyor
-    return `<small class="kl-s${long ? ' long' : ''}" title="${long ? MILL_LONG_HOURS + ' saatten uzun süredir makinede' : 'Makine ve süre'}">⚙️ ${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}${mi.startedAt ? ' · ' + (long ? '⏰ ' : '') + escHtml(_millSince(mi.startedAt)) : ''}</small>`;
+    const t = _sinterAt(j), long = _sinterDays(t) >= MILL_LONG_DAYS, w = t ? `${long ? '⏰ ' : ''}${_sinterDay(t)} ${_millTime(t)}` : '';
+    if (millFilter === 'machine') return `<small class="kl-s${long ? ' long' : ''}" title="Kazımaya alındığı zaman">${long ? '' : '⏱ '}${escHtml(w)}</small>`;   // makine/disk grup başlığında zaten yazıyor
+    return `<small class="kl-s${long ? ' long' : ''}" title="Kazındı, sinterde">🔥 Sinterde · ${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}${w ? ' · ' + escHtml(w) : ''}</small>`;
   }
   const t = j.statusUpdatedAt ? Date.parse(j.statusUpdatedAt) : 0;
   return t ? `<small class="kl-s" title="Kazıma sırasına geldiği zamandan beri">⏳ ${escHtml(_millAgo(t))} bekliyor</small>` : '';
@@ -4706,6 +4711,7 @@ function millJobAct(kind) {
   millJobClose();
   if (kind === 'start') millStartDialog([id]);
   else if (kind === 'finish') millFinish([id]);
+  else if (kind === 'direct') millFinish([id], true);
   else if (kind === 'undo') millUndoStart(id);
   else if (kind === 'issue') millIssueDialog(id);
 }
@@ -4718,7 +4724,7 @@ function _millJobRender() {
   const col = j.toothColor || j.color || (j.orderForm && j.orderForm.color) || '';
   const teeth = _jobTeeth(j);
   const box = (l, v) => `<div class="tkj-m"><span>${l}</span>${v}</div>`;
-  const state = st === 'machine' ? `⚙️ Makinede${mi.startedAt ? ' · ' + escHtml(_millSince(mi.startedAt)) : ''}` : st === 'done' ? '✅ Kazındı' : 'Sırada';
+  const state = st === 'machine' ? `🔥 Sinterde${_sinterAt(j) ? ' · ' + escHtml(_sinterDay(_sinterAt(j)) + ' ' + _millTime(_sinterAt(j))) + ' kazındı' : ''}` : st === 'done' ? '✅ Kazındı' : 'Sırada';
   const meta = box('Teslim', `<span class="mill-due ${u.cls}">${escHtml(u.label)}</span>`)
     + box('Durum', `<b>${state}</b>`)
     + box('Üye', millUnitsHtml(j))
@@ -4728,7 +4734,7 @@ function _millJobRender() {
     + box('Kazınacak materyal', `<b style="color:#0E6B6B">${escHtml(mat || 'belirtilmemiş')}</b>`)
     + box('Dişler', `<b>${escHtml(teeth || '—')}</b>`)
     + box('Tasarım', `<b>${escHtml(j.techName || '—')}</b>`)
-    + (st === 'machine' ? box('Makine', `<b>${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}</b>${mi.startedAt ? `<small>${escHtml(_millTime(mi.startedAt))}'de başladı${mi.startedBy ? ' · ' + escHtml(mi.startedBy) : ''}</small>` : ''}<button type="button" class="btn btn-outline btn-sm" style="margin-top:6px" onclick="millEditMachine(${id})">✏️ Değiştir</button>`) : '');
+    + (st === 'machine' ? box('Makine', `<b>${escHtml(mi.machine || '—')}${mi.disk ? ' · 💿 ' + escHtml(mi.disk) : ''}</b>${mi.startedAt ? `<small>${escHtml(_sinterDay(mi.startedAt) + ' ' + _millTime(mi.startedAt))} kazımaya alındı${mi.startedBy ? ' · ' + escHtml(mi.startedBy) : ''}</small>` : ''}<button type="button" class="btn btn-outline btn-sm" style="margin-top:6px" onclick="millEditMachine(${id})">✏️ Değiştir</button>`) : '');
   const notes = [];
   if (!df.length) notes.push({ c: 'bad', h: '📂 Tasarım dosyası yok', t: 'Laboratuvara bildirin' });
   if (mi.lastIssue && mi.issues) notes.push({ c: 'bad', h: `⚠️ ${mi.issues}. sorun · ${mi.lastIssue.by || ''}${mi.lastIssue.at ? ', ' + new Date(mi.lastIssue.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : ''}`, t: mi.lastIssue.reason || 'Sorun bildirildi' });
@@ -4737,8 +4743,8 @@ function _millJobRender() {
   const files = df.length
     ? `<ul class="tkj-files">${df.map(f => `<li class="tkj-f"><span aria-hidden="true">🎨</span>${f && f.url ? `<a href="${safeUrl(f.url)}" target="_blank" rel="noopener">${escHtml(f.name || 'dosya')}</a>` : `<span class="tkj-fn">${escHtml((f && f.name) || 'dosya')}</span>`}${f && f.uploadedBy ? `<small>${escHtml(f.uploadedBy)}</small>` : ''}</li>`).join('')}</ul>`
     : '<div class="tkj-empty">Henüz tasarım yüklenmedi.</div>';
-  const primary = st === 'queue' ? `<button type="button" class="btn btn-primary" onclick="millJobAct('start')">▶ Makineye al</button>`
-    : st === 'machine' ? `<button type="button" class="btn btn-success" onclick="millJobAct('finish')">✅ Bitti → Makyaja</button>` : '';
+  const primary = st === 'queue' ? `<button type="button" class="btn btn-primary" onclick="millJobAct('start')">▶ Kazımaya al</button>`
+    : st === 'machine' ? `<button type="button" class="btn btn-success" onclick="millJobAct('finish')">✅ Sorunsuz → Makyaja gönder</button>` : '';
   m.querySelector('.tkj-box').innerHTML = `<div class="tkj-h"><div><h3 id="mjd-t">${escHtml(j.patient || '—')}<small>#${id}</small></h3><div class="tkj-sub">${escHtml(displayDoctorName(j.drName) || '—')} · ${escHtml(j.type || '—')}</div></div>`
     + `<button type="button" class="tkj-x" id="mjd-close" onclick="millJobClose()" aria-label="Kapat" title="Kapat (Esc)">✕</button></div>`
     + `<div class="tkj-body"><div class="mjd-grid">${meta}</div>`
@@ -4746,7 +4752,8 @@ function _millJobRender() {
     + `<section class="tkj-sec design"><h4>🎨 Tasarım dosyaları <small>${df.length} dosya</small></h4>${files}${df.length ? `<div><button type="button" class="btn btn-outline btn-sm" onclick="downloadAllDesignFiles(${id})">⬇ Tümünü indir</button></div>` : ''}</section></div>`
     + `<div class="tkj-foot">${_millV3dBtn(j)}`
     + `<button type="button" class="btn btn-outline" onclick="millJobAct('issue')" title="İş sıraya döner">⚠️ Sorun bildir</button>`
-    + `<button type="button" class="btn btn-outline" ${st === 'machine' ? `onclick="millJobAct('undo')"` : 'disabled title="Yalnız makinedeki iş sıraya geri alınır"'}>↩ Sıraya geri al</button>`
+    + `<button type="button" class="btn btn-outline" ${st === 'machine' ? `onclick="millJobAct('undo')"` : 'disabled title="Yalnız sinterdeki iş sıraya geri alınır"'}>↩ Sıraya geri al</button>`
+    + (st === 'queue' && j.status === 'Üretimde' ? `<button type="button" class="btn btn-outline" onclick="millJobAct('direct')" title="PMMA, geçici gibi sinterlenmeyen işler için">Sinter gerekmez → Makyaja</button>` : '')
     + `<span class="tkj-sp"></span>${primary}<button type="button" class="btn btn-outline" onclick="millJobClose()">Kapat</button></div>`;
 }
 function _millJobRefresh() { const m = document.getElementById('mill-job'); if (m && m.classList.contains('open') && _millJobId != null) _millJobRender(); }
@@ -4764,7 +4771,7 @@ document.addEventListener('keydown', e => {
 });
 function millDoneTable(list) {
   const byM = {}; list.forEach(j => { const m = (j.mill && j.mill.machine) || '—'; byM[m] = (byM[m] || 0) + millUnits(j); });
-  const sum = `<div class="mill-sum">Bugün <b>${list.length} iş · ${millUnitsSum(list)} üye</b> kazındı${Object.keys(byM).length ? ' — ' + Object.entries(byM).map(([m, n]) => `${escHtml(m)}: <b>${n} üye</b>`).join(' · ') : ''}</div>`;
+  const sum = `<div class="mill-sum">Bugün <b>${list.length} iş · ${millUnitsSum(list)} üye</b> makyaja gitti${Object.keys(byM).length ? ' — ' + Object.entries(byM).map(([m, n]) => `${escHtml(m)}: <b>${n} üye</b>`).join(' · ') : ''}</div>`;
   return sum + `<div class="table-wrap jl"><table class="mill-done"><thead><tr><th>Saat</th><th>Hasta</th><th>Hekim</th><th>İş</th><th>Makine / Disk</th><th>Kim</th><th>3D</th></tr></thead><tbody>${list.map(j => {
     const m = j.mill || {};
     return `<tr><td>${_millTime(m.doneAt)}</td><td><b>${escHtml(j.patient || '—')}</b> <span class="mill-id">#${j.id}</span></td><td>${escHtml(displayDoctorName(j.drName) || '—')}</td><td>${escHtml(j.type || '')}</td><td>${escHtml(m.machine || '—')}${m.disk ? ' · ' + escHtml(m.disk) : ''}</td><td>${escHtml(m.doneBy || '')}</td><td>${_millV3dBtn(j, true)}</td></tr>`;
@@ -4797,7 +4804,7 @@ function _millRemember(field, v) {
 function _millChips(field, inputId) {
   const items = _millRecent(field).slice(0, 6); if (!items.length) return '';
   const busy = {}; millJobs.forEach(j => { const v = j.mill && j.mill[field]; if (v && millStateOf(j) === 'machine') busy[v] = (busy[v] || 0) + 1; });
-  return `<div class="mill-chips">${items.map(v => `<button type="button" class="mill-chip" data-v="${escHtml(v)}" onclick="var i=document.getElementById('${inputId}');i.value=this.dataset.v;i.focus()">${escHtml(v)}${busy[v] ? `<small>${busy[v]} iş makinede</small>` : ''}</button>`).join('')}</div>`;
+  return `<div class="mill-chips">${items.map(v => `<button type="button" class="mill-chip" data-v="${escHtml(v)}" onclick="var i=document.getElementById('${inputId}');i.value=this.dataset.v;i.focus()">${escHtml(v)}${busy[v] ? `<small>${busy[v]} iş sinterde</small>` : ''}</button>`).join('')}</div>`;
 }
 let _millDlgIds = [];
 function millStartDialog(ids) {
@@ -4808,13 +4815,13 @@ function millStartDialog(ids) {
   const names = _millDlgIds.map(id => { const j = findAnyJob(id); return `${escHtml(j.patient || '—')} <span class="mill-id">#${id}</span> <b>(${millUnits(j)} üye${millMaterial(j) ? ' · ' + escHtml(millMaterial(j)) : ''})</b>`; }).join(', ');
   const mats = [...new Set(_millDlgIds.map(id => millMaterial(findAnyJob(id) || {})).filter(Boolean))];
   const unitSum = _millDlgIds.reduce((a, id) => a + millUnits(findAnyJob(id) || {}), 0);
-  millModal(`<h3>▶ Makineye al</h3>
+  millModal(`<h3>▶ Kazımaya al</h3>
     <p class="mill-dlg-sub">${_millDlgIds.length > 1 ? `<b>${_millDlgIds.length} iş · ${unitSum} üye</b>: ` : ''}${names}</p>
     ${mats.length > 1 ? `<div class="mill-issue">⚠️ Seçili işlerde farklı materyaller var: <b>${escHtml(mats.join(', '))}</b> — aynı diske sığmayabilir.</div>` : mats.length === 1 ? `<p class="mill-dlg-sub">Materyal: <b style="color:#0E6B6B">${escHtml(mats[0])}</b></p>` : ''}
     ${noFile.length ? `<div class="mill-issue">📂 ${noFile.length} işte tasarım dosyası yok — yine de devam edebilirsiniz.</div>` : ''}
     <label class="mill-lbl">Makine<input id="mill-in-machine" class="inp" list="mill-dl-machine" maxlength="60" placeholder="örn. Imes 1" value="${escHtml(_millRecent('machine')[0] || '')}"></label>${dl('mill-dl-machine', 'machine')}${_millChips('machine', 'mill-in-machine')}
     <label class="mill-lbl">Disk / blok <small>(isteğe bağlı — lot no, renk, kalınlık)</small><input id="mill-in-disk" class="inp" list="mill-dl-disk" maxlength="60" placeholder="örn. Zr A2 98×16 · lot 2411"></label>${dl('mill-dl-disk', 'disk')}${_millChips('disk', 'mill-in-disk')}
-    <div class="mill-dlg-a"><button type="button" class="btn btn-outline" onclick="millModalClose()">Vazgeç</button><button type="button" class="btn btn-primary" id="mill-dlg-ok" onclick="millStartConfirm()">▶ Başlat</button></div>`);
+    <div class="mill-dlg-a"><button type="button" class="btn btn-outline" onclick="millModalClose()">Vazgeç</button><button type="button" class="btn btn-primary" id="mill-dlg-ok" onclick="millStartConfirm()">▶ Kazımaya al</button></div>`);
   setTimeout(() => { const e = document.getElementById('mill-in-machine'); if (e) { e.focus(); e.select(); } }, 50);
 }
 async function millStartConfirm() {
@@ -4826,21 +4833,21 @@ async function millStartConfirm() {
   const now = Date.now(), by = _millWho();
   let ok = 0;
   const _still = _millDlgIds.filter(id => { const j = findAnyJob(id); return j && j.status === 'Üretimde' && millStateOf(j) === 'queue'; });
-  if (_still.length < _millDlgIds.length) toast('Bazı işler başka biri tarafından zaten makineye alınmış, atlandı', 'info');
+  if (_still.length < _millDlgIds.length) toast('Bazı işler başka biri tarafından zaten kazımaya alınmış, atlandı', 'info');
   for (const id of _still) {
     const k = _millLogKey();
-    const upd = { 'mill/state': 'machine', 'mill/machine': machine, 'mill/startedAt': now, 'mill/startedBy': by,
-      [`mill/log/${k}`]: Object.assign({ at: now, by, a: 'Makineye alındı', machine }, disk ? { disk } : {}) };
+    const upd = { 'mill/state': 'sinter', 'mill/machine': machine, 'mill/startedAt': now, 'mill/startedBy': by, 'mill/sinterAt': now, 'mill/sinterBy': by,
+      [`mill/log/${k}`]: Object.assign({ at: now, by, a: 'Kazımaya alındı', machine }, disk ? { disk } : {}) };
     upd['mill/disk'] = disk || null;
     if (await _millWrite(id, upd)) { ok++; _millSel.delete(id); }
   }
   millModalClose();
-  if (ok) toast(`▶ ${ok} iş makinede (${machine})`, 'success');
+  if (ok) toast(`▶ ${ok} iş kazımaya alındı (${machine}). Sinterden çıkınca makyaja gönderin.`, 'success');
   millFilter = 'machine'; renderMill();
 }
 
-// ⬇ İndirince otomatik "Makineye al": Kazıma sırasındaki işin tasarımı indirilince iş son kullanılan makineyle makineye alınır.
-// Makine adı daha önce hiç yazılmadıysa her zamanki "Makineye al" penceresi açılır.
+// ⬇ İndirince otomatik "Kazımaya al": Kazıma sırasındaki işin tasarımı indirilince iş son kullanılan makineyle kazımaya alınır.
+// Makine adı daha önce hiç yazılmadıysa her zamanki "Kazımaya al" penceresi açılır.
 function millAutoOn() { try { return localStorage.getItem('mill_auto_start') !== '0'; } catch (e) { return true; } }
 async function millAutoStart(ids) {
   if (!millAutoOn() || !isMillTech()) return;
@@ -4852,10 +4859,10 @@ async function millAutoStart(ids) {
   const now = Date.now(), by = _millWho(); let ok = 0;
   for (const id of q) {
     const k = _millLogKey();
-    if (await _millWrite(id, { 'mill/state': 'machine', 'mill/machine': machine, 'mill/startedAt': now, 'mill/startedBy': by, 'mill/disk': null,
-      [`mill/log/${k}`]: { at: now, by, a: 'Makineye alındı (indirme)', machine } })) { ok++; _millSel.delete(id); }
+    if (await _millWrite(id, { 'mill/state': 'sinter', 'mill/machine': machine, 'mill/startedAt': now, 'mill/startedBy': by, 'mill/sinterAt': now, 'mill/sinterBy': by, 'mill/disk': null,
+      [`mill/log/${k}`]: { at: now, by, a: 'Kazımaya alındı (indirme)', machine } })) { ok++; _millSel.delete(id); }
   }
-  if (ok) { toast(`▶ ${ok} iş otomatik makineye alındı (${machine})`, 'success'); renderMill(); }
+  if (ok) { toast(`▶ ${ok} iş kazımaya alındı (${machine}), Sinterden makyaja listesinde`, 'success'); renderMill(); }
 }
 (function () {
   const d1 = downloadAllDesignFiles, d2 = millDownloadMany;
@@ -4864,33 +4871,34 @@ async function millAutoStart(ids) {
   const cb = () => { const c = document.getElementById('mill-auto-cb'); if (c) c.checked = millAutoOn(); };
   document.addEventListener('DOMContentLoaded', cb); setTimeout(cb, 1500);
 })();
-// Kazıma bitti → Makyaj (tek iş ya da seçili işler)
-async function millFinish(ids) {
-  const jobs = (ids || []).map(findAnyJob).filter(j => j && j.status === 'Üretimde' && millStateOf(j) === 'machine');
+// Sinterden sorunsuz çıktı → Makyaj (tek iş ya da seçili işler). direct: sinterlenmeyen iş sıradan doğrudan gider
+async function millFinish(ids, direct) {
+  const jobs = (ids || []).map(findAnyJob).filter(j => j && j.status === 'Üretimde' && (direct || millStateOf(j) === 'machine'));
   if (!jobs.length) return;
+  const nToday = direct ? 0 : jobs.filter(j => _sinterDays(_sinterAt(j)) === 0).length, warn = nToday ? `\n\nDikkat: ${jobs.length === 1 ? 'bu iş' : nToday + ' iş'} bugün kazındı.` : '';
   const msg = jobs.length === 1
-    ? `${jobs[0].patient || '—'} (#${jobs[0].id}) kazıması bitti mi? İş "Makyajda" aşamasına geçecek.`
-    : `${jobs.length} işin kazıması bitti mi? Hepsi "Makyajda" aşamasına geçecek:\n\n${jobs.slice(0, 12).map(j => `• ${j.patient || '—'} #${j.id}`).join('\n')}${jobs.length > 12 ? `\n… ve ${jobs.length - 12} iş daha` : ''}`;
+    ? (direct ? `${jobs[0].patient || '—'} (#${jobs[0].id}) kazındı ve sinter gerekmiyor mu? İş makyaja geçecek.` : `${jobs[0].patient || '—'} (#${jobs[0].id}) sinterden çıktı, sorun yok mu? İş makyaja geçecek.`) + warn
+    : `${jobs.length} iş sinterden çıktı, hepsi sorunsuz mu? Hepsi makyaja geçecek:\n\n${jobs.slice(0, 12).map(j => `• ${j.patient || '—'} #${j.id}`).join('\n')}${jobs.length > 12 ? `\n… ve ${jobs.length - 12} iş daha` : ''}` + warn;
   if (!confirm(msg)) return;
   let ok = 0;
   for (const j of jobs) {
     const now = Date.now(), by = _millWho(), k = _millLogKey();
-    if (await _millWrite(j.id, { 'mill/state': 'done', 'mill/doneAt': now, 'mill/doneBy': by, [`mill/log/${k}`]: { at: now, by, a: 'Kazıma bitti → Makyaj' },
+    if (await _millWrite(j.id, { 'mill/state': 'done', 'mill/doneAt': now, 'mill/doneBy': by, [`mill/log/${k}`]: { at: now, by, a: direct ? 'Sinter gerekmedi → Makyaj' : 'Sinterden çıktı → Makyaj' },
       status: 'Makyajda', statusUpdatedAt: new Date(now).toISOString(), statusUpdatedBy: by })) { ok++; _millSel.delete(j.id); }
   }
-  if (ok) toast(ok === 1 ? '✅ Kazıma bitti — iş makyaja gönderildi' : `✅ ${ok} iş makyaja gönderildi`, 'success');
+  if (ok) toast(ok === 1 ? '✅ İş makyaja gönderildi' : `✅ ${ok} iş makyaja gönderildi`, 'success');
   renderMill();
 }
 // Eski çağrılar için (sinter adımı kaldırıldı)
 function millAdvance(jobId, to) { return millFinish([jobId]); }
 
-// Yanlış makine/disk yazıldıysa makinedeki işte düzeltme
+// Yanlış makine/disk yazıldıysa sinterdeki işte düzeltme
 function millEditMachine(jobId) {
   const j = findAnyJob(jobId); if (!j || millStateOf(j) !== 'machine') return;
   const mi = j.mill || {}; _millEditId = jobId;
   const dl = (id, k) => `<datalist id="${id}">${_millRecent(k).map(v => `<option value="${escHtml(v)}">`).join('')}</datalist>`;
   millModal(`<h3>✏️ Makine / disk düzelt</h3>
-    <p class="mill-dlg-sub">${escHtml(j.patient || '—')} <span class="mill-id">#${jobId}</span> — iş makinede kalır, yalnız bilgi düzelir.</p>
+    <p class="mill-dlg-sub">${escHtml(j.patient || '—')} <span class="mill-id">#${jobId}</span> — iş sinterde kalır, yalnız bilgi düzelir.</p>
     <label class="mill-lbl">Makine<input id="mill-ed-machine" class="inp" list="mill-dl-machine2" maxlength="60" value="${escHtml(mi.machine || '')}"></label>${dl('mill-dl-machine2', 'machine')}
     <label class="mill-lbl">Disk / blok <small>(isteğe bağlı)</small><input id="mill-ed-disk" class="inp" list="mill-dl-disk2" maxlength="60" value="${escHtml(mi.disk || '')}"></label>${dl('mill-dl-disk2', 'disk')}
     <div class="mill-dlg-a"><button type="button" class="btn btn-outline" onclick="millModalClose()">Vazgeç</button><button type="button" class="btn btn-primary" onclick="millEditConfirm()">Kaydet</button></div>`);
@@ -4909,12 +4917,12 @@ async function millEditConfirm() {
     [`mill/log/${k}`]: Object.assign({ at: now, by, a: 'Makine düzeltildi', machine }, old.machine && old.machine !== machine ? { note: ('Önceki: ' + old.machine).slice(0, 300) } : {}, disk ? { disk } : {}) }, '✏️ Makine bilgisi düzeltildi');
   _millJobRefresh(); renderMill();
 }
-// Yanlışlıkla "Makineye al" denmişse: sorun sayılmadan sıraya geri
+// Yanlışlıkla "Kazımaya al" denmişse: sorun sayılmadan sıraya geri
 async function millUndoStart(jobId) {
   const j = findAnyJob(jobId); if (!j || millStateOf(j) !== 'machine') return;
   if (!confirm(`${j.patient || '—'} (#${jobId}) tekrar "Sırada"ya alınsın mı? (Sorun olarak sayılmaz)`)) return;
   const now = Date.now(), by = _millWho(), k = _millLogKey();
-  await _millWrite(jobId, { 'mill/state': 'queue', [`mill/log/${k}`]: { at: now, by, a: 'Sıraya geri alındı' } }, '↩ İş tekrar sırada');
+  await _millWrite(jobId, { 'mill/state': 'queue', 'mill/sinterAt': null, 'mill/sinterBy': null, [`mill/log/${k}`]: { at: now, by, a: 'Sıraya geri alındı' } }, '↩ İş tekrar sırada');
 }
 let _millIssueId = null;
 function millIssueDialog(jobId) {
@@ -4934,7 +4942,7 @@ async function millIssueConfirm() {
   const now = Date.now(), by = _millWho(), k = _millLogKey();
   const n = ((j.mill && j.mill.issues) || 0) + 1;
   millModalClose();
-  await _millWrite(_millIssueId, { 'mill/state': 'queue', 'mill/issues': n, 'mill/lastIssue': { at: now, by, reason }, [`mill/log/${k}`]: { at: now, by, a: 'Sorun', note: reason } }, '⚠️ Sorun kaydedildi — iş tekrar sırada');
+  await _millWrite(_millIssueId, { 'mill/state': 'queue', 'mill/sinterAt': null, 'mill/sinterBy': null, 'mill/issues': n, 'mill/lastIssue': { at: now, by, reason }, [`mill/log/${k}`]: { at: now, by, a: 'Sorun', note: reason } }, '⚠️ Sorun kaydedildi — iş tekrar sırada');
 }
 function millModal(html) {
   let m = document.getElementById('mill-modal');
@@ -6054,6 +6062,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.31.0", "d": "24.12.2026", "t": "Sinterden makyaja", "items": ["Kazıma ekranındaki Makinede sekmesi Sinterden makyaja oldu: kazıması yapılan iş burada bekler, ertesi gün sinterden sorunsuz çıkınca makyaja gönderilir.", "İşler kazındığı güne göre gruplanır; önceki günden kalanlar üstte ve sarı başlıklıdır. Bir grup tek seferde makyaja gönderilir.", "Sorunlu çıkan iş satırdaki Sorun düğmesiyle nedeni yazılıp yeniden kazıma sırasına döner.", "Sinterlenmeyen işler (PMMA, geçici) ayrıntıdan doğrudan makyaja gönderilebilir."]},
   {"v": "2.30.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa Bitti düğmesi kapalıdır; önce makyaja gelmesi gerekir."]},
   {"v": "2.30.3", "d": "23.12.2026", "t": "Makine ve disk listesi doğrudan açılır", "items": ["Makineye al ve makine düzeltme pencerelerinde kutuya tıklayınca son kullanılanların hepsi açılır; önce silmek gerekmez."]},
   {"v": "2.30.2", "d": "23.12.2026", "t": "İş satırındaki düğmeler tam görünür", "items": ["İşlerim listesinde sağdaki düğmeler kesiliyordu; satır artık her ekran genişliğine sığar.", "Liste geniş ekranda daha geniş kullanılır, dar pencerede satırlar karta dönüşür."]},

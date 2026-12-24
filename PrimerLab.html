@@ -4674,7 +4674,7 @@ const AI_HELPER_KB = [
   { keywords: ['nasıl kullan','yardım','ne yapabilirim','özellik','genel bakış'],
     a: 'Bu panelden laboratuvarın tüm iş akışını yönetebilirsiniz: sipariş alma, onaylama, teknisyene atama, durum takibi, hekim/teknisyen yönetimi, dosya paylaşımı, sohbet, kasa/muhasebe ve raporlama. Sol menüden ilgili sayfaya gidebilirsiniz.' }
 ];
-const AI_HELPER_SUGGESTIONS = ['Bugün kaç iş teslim edilecek?', 'Geciken işler hangileri?', 'Kimin borcu var?', 'Makinede ne var?'];
+const AI_HELPER_SUGGESTIONS = ['Bugün kaç iş teslim edilecek?', 'Geciken işler hangileri?', 'Kimin borcu var?', 'Sinterde ne var?'];
 const AI_HELPER_FALLBACK = 'Bu konuda henüz hazır bir cevabım yok. "Sipariş formu", "onay bekleyen", "teknisyen atama", "mesajlar", "kasa" gibi anahtar kelimelerle tekrar sorabilirsiniz.';
 let _aiHelperHistory = [];
 
@@ -5324,9 +5324,9 @@ function jobProgressHtml(j) {
   let s2;
   if (idx >= 3) s2 = ['done', 'Kazındı' + (m.doneAt ? ' ' + day(m.doneAt) : '') + (m.doneBy ? ' · ' + m.doneBy : '')];
   else if (st === 'Üretimde') {
-    if (m.issues && m.lastIssue && m.state !== 'machine') s2 = ['bad', 'Sorun: ' + String(m.lastIssue.reason || '').slice(0, 40)];
-    else if (m.state === 'machine') s2 = ['now', 'Makinede' + (m.machine ? ' · ' + m.machine : '') + (m.startedAt ? ' ' + t(m.startedAt) : '')];
-    else if (m.state === 'sinter') s2 = ['now', 'Sinterde'];
+    const _sin = m.state === 'machine' || m.state === 'sinter', _sinT = m.sinterAt || m.startedAt;   // kazındı, sinterde
+    if (m.issues && m.lastIssue && !_sin) s2 = ['bad', 'Sorun: ' + String(m.lastIssue.reason || '').slice(0, 40)];
+    else if (_sin) s2 = ['now', 'Sinterde' + (m.machine ? ' · ' + m.machine : '') + (_sinT ? ' · ' + day(_sinT) : '')];
     else s2 = ['now', 'Sırada'];
   } else s2 = ['', 'Bekliyor'];
   // 3) Makyaj
@@ -5586,7 +5586,7 @@ function showCorrectionHistory(jobId) {
 // Tamamlandı'ya GİRİŞTE taze completedAt; Tamamlandı'dan ÇIKIŞTA
 // completedAt / completionApproved* / deliveredAt temizlenir.
 // Aşama değişince kazıma / makyaj kayıtları da tutarlı kalsın:
-// kazımaya geri dönen iş yeniden "sırada" başlar; makinedeyken ileri alınan işin kazıması bitmiş sayılır.
+// kazımaya geri dönen iş yeniden "sırada" başlar; sinterdeyken ileri alınan işin kazıması bitmiş sayılır.
 function syncStageOnStatus(j, prev, s) {
   const order = ['Bekliyor', 'Tasarımda', 'Üretimde', 'Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
   const a = order.indexOf(prev || 'Bekliyor'), b = order.indexOf(s);
@@ -15950,6 +15950,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.41.1", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Devam Eden İşler listesinde Sinterde olarak, kazındığı günle birlikte görünür."]},
   {"v": "2.41.0", "d": "24.12.2026", "t": "Teknisyene göre süzme", "items": ["Devam Eden İşler ve Tamamlanan İşler listelerinde hekim seçiminin yanına teknisyen seçimi eklendi; teknisyeni atanmamış işler de ayrıca seçilebilir.", "PDF raporu seçili teknisyene göre çıkar."]},
   {"v": "2.40.5", "d": "24.12.2026", "t": "QR teslimde onay kalktı", "items": ["QR ile okutulan işler, son onayı beklense bile doğrudan tamamlandı ve hekime teslim edildi olur. Teslim Onayı listesinde yalnız önceden bildirilmiş işler kalır."]},
   {"v": "2.40.4", "d": "23.12.2026", "t": "QR ile doğrudan teslim", "items": ["Tamamlanmış işler QR Teslim uygulamasında okutulunca onay beklemeden teslim edildi olur. Teslim Onayı listesine yalnız bitişi henüz onaylanmamış işler düşer.", "Okutulmuş bir işin bitişini onaylayınca teslimi de tamamlanır; ikinci kez onay gerekmez."]},
@@ -17298,8 +17299,7 @@ function millChipHtml(j) {
   const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
   let txt = '', bg = '#E1EFEC', fg = '#0E6B6B';
   if (j.status === 'Üretimde') {
-    if (m.state === 'machine') txt = `⚙️ Makinede${m.machine ? ' · ' + m.machine : ''} ${t(m.startedAt)}`;
-    else if (m.state === 'sinter') txt = `🔥 Sinterde ${t(m.sinterAt)}`;
+    if (m.state === 'machine' || m.state === 'sinter') { const x = m.sinterAt || m.startedAt; txt = `🔥 Sinterde${m.machine ? ' · ' + m.machine : ''}${x ? ' · ' + new Date(x).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }).replace('/', '.') : ''}`; }
     else txt = '⚙️ Kazıma sırasında';
   } else if (m.state === 'done' && m.doneAt) txt = `✓ Kazındı ${new Date(m.doneAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })}${m.doneBy ? ' · ' + m.doneBy : ''}`;
   const f = j.finish;
@@ -17355,9 +17355,9 @@ function jobStageInfo(j) {
   if (st === 'Tamamlama Onayı') return ['warn', '📨 Onay Bekleyen\'den onaylayın'];
   if (j.techId && j.techDeclinedAt && (st === 'Bekliyor' || st === 'Tasarımda')) return ['bad', '⛔ Teknisyen reddetti' + (j.techDeclineReason ? ': ' + j.techDeclineReason : '')];
   if (st === 'Üretimde') {
-    if (m.issues && m.lastIssue && m.state !== 'machine') return ['bad', '⚠️ Kazıma sorunu: ' + String(m.lastIssue.reason || '')];
-    if (m.state === 'machine') return ['now', '⚙️ Makinede' + (m.machine ? ' · ' + m.machine : '') + (m.startedAt ? ' ' + t(m.startedAt) : '')];
-    if (m.state === 'sinter') return ['now', '🔥 Sinterde' + (m.sinterAt ? ' ' + t(m.sinterAt) : '')];
+    const _sin = m.state === 'machine' || m.state === 'sinter', _sinT = m.sinterAt || m.startedAt;
+    if (m.issues && m.lastIssue && !_sin) return ['bad', '⚠️ Kazıma sorunu: ' + String(m.lastIssue.reason || '')];
+    if (_sin) return ['now', '🔥 Sinterde' + (_sinT ? ' ' + new Date(_sinT).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }).replace('/', '.') : '') + (m.machine ? ' · ' + m.machine : '')];
     return ['now', '⚙️ Kazıma sırasında'];
   }
   if (st === 'Makyajda') {

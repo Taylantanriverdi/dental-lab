@@ -2332,13 +2332,12 @@ function _gxFlag(j) {
   const m = j.mill || {}, f = j.finish || {};
   if (j.techDeclinedAt) return ['bad', '⛔ Teknisyen reddetti', 'Teknisyen reddetti' + (j.techDeclineReason ? ': ' + j.techDeclineReason : '')];
   if (j.completionRejectReason && j.status === 'Makyajda') return ['bad', '↩ Onay reddedildi', 'Son kontrol reddedildi: ' + j.completionRejectReason];
-  if (j.status === 'Üretimde' && m.issues && m.lastIssue) return ['bad', '⚠️ Kazımada sorun', 'Kazımada sorun: ' + (m.lastIssue.reason || '')];
+  if (j.status === 'Üretimde' && m.issues && m.lastIssue && m.state !== 'machine' && m.state !== 'sinter') return ['bad', '⚠️ Kazımada sorun', 'Kazımada sorun: ' + (m.lastIssue.reason || '')];
   if (_dsAwaiting(j)) return ['info', '🎨 Tasarım geldi', 'Tasarım geldi — kontrol bekliyor'];
   if ((j.status === 'Tasarımda' || j.status === 'Bekliyor') && j.designStatus === 'revision') return ['', '🔁 Revizyonda', 'Tasarım revizyonda' + (j.designRevisionNote ? ': ' + j.designRevisionNote : '')];
   if ((j.status === 'Tasarımda' || j.status === 'Bekliyor') && _awaitsAccept(j)) return ['', '⏳ Kabul bekleniyor', 'Teknisyenin işi kabul etmesi bekleniyor'];
   if (canSendToMill(j)) return ['go', '⚙️ Kazımaya hazır', 'Tasarım hazır — kazımaya gönderilebilir'];
-  if (j.status === 'Üretimde' && m.state === 'machine') return ['go', '⚙️ Makinede', 'Makinede' + (m.machine ? ' · ' + m.machine : '')];
-  if (j.status === 'Üretimde' && m.state === 'sinter') return ['go', '🔥 Sinterde', 'Sinter fırınında'];
+  if (j.status === 'Üretimde' && (m.state === 'machine' || m.state === 'sinter')) return ['go', '🔥 Sinterde', 'Kazındı, sinterde' + (m.machine ? ' · ' + m.machine : '') + (m.sinterAt || m.startedAt ? ' · ' + new Date(m.sinterAt || m.startedAt).toLocaleDateString('tr-TR') : '')];
   if (j.status === 'Üretimde') return ['', 'kazıma sırasında', 'Kazıma panelinde sırada'];
   if (j.status === 'Makyajda' && f.state === 'work') return ['go', '💄 ' + (f.startedBy || 'çalışılıyor'), 'Makyajda' + (f.startedBy ? ' · ' + f.startedBy : '')];
   return null;
@@ -2374,7 +2373,7 @@ function stageChipHtml(j) {
   const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
   const chip = (x, c, b) => `<div style="margin-top:3px;font-size:10px;font-weight:700;color:${c};background:${b};border-radius:6px;padding:2px 6px;display:inline-block">${escHtml(x)}</div>`;
   let h = '';
-  if (j.status === 'Üretimde') h += chip(m.state === 'machine' ? `⚙️ Makinede${m.machine ? ' · ' + m.machine : ''} ${t(m.startedAt)}` : m.state === 'sinter' ? `🔥 Sinterde ${t(m.sinterAt)}` : '⚙️ Kazıma sırasında', '#0E6B6B', '#E1EFEC');
+  if (j.status === 'Üretimde') h += chip(m.state === 'machine' || m.state === 'sinter' ? `🔥 Sinterde${m.machine ? ' · ' + m.machine : ''}${m.sinterAt || m.startedAt ? ' · ' + new Date(m.sinterAt || m.startedAt).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }).replace('/', '.') : ''}` : '⚙️ Kazıma sırasında', '#0E6B6B', '#E1EFEC');
   if (j.status === 'Makyajda') h += chip(f.state === 'work' ? `💄 Makyajda · ${f.startedBy || ''} ${t(f.startedAt)}` : '💄 Makyaj sırasında', '#9d174d', '#fce7f3');
   if (j.status === 'Üretimde' && m.issues && m.lastIssue) h += ' ' + chip(`⚠️ ${String(m.lastIssue.reason || '').slice(0, 50)}`, '#7A5717', '#FBF3E4');
   return h;
@@ -4787,6 +4786,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.6", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Sinterde olarak, kazındığı günle birlikte görünür."]},
   {"v": "2.28.5", "d": "24.12.2026", "t": "QR tarayıcı düzeltmesi", "items": ["Geri alınan kart hâlâ kameradaysa kendiliğinden yeniden işlenmez; görüntü durursa devam ettirilir."]},
   {"v": "2.28.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa bitti ya da teslim edildi yapılamaz; önce makyaja gelmesi gerekir."]},
   {"v": "2.28.3", "d": "24.12.2026", "t": "QR teslimde emin misiniz sorusu", "items": ["Teslim kipinde makyajdaki iş sorusuz teslim edilir; makyaja gelmemiş iş için emin misiniz diye sorulur."]},

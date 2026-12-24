@@ -213,7 +213,7 @@ function vOzet(A) {
   const done = live().filter(j => j.status === 'Tamamlandı'), mon = done.filter(j => getJobIncomeDate(j).startsWith(ym)), rev = {}, bal = {};
   mon.forEach(j => { const c = j.currency || 'TRY'; rev[c] = (rev[c] || 0) + (Number(j.price) || 0) * qtyOf(j); });
   Object.values(balances()).forEach(o => Object.entries(o).forEach(([c, v]) => { if (v > 0) bal[c] = (bal[c] || 0) + v; }));
-  const mach = ac.filter(j => j.status === 'Üretimde' && j.mill && j.mill.state === 'machine'), late = ac.filter(isLate), dn = ac.filter(j => j.dateout === t);
+  const mach = ac.filter(j => j.status === 'Üretimde' && j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter')).sort((a, b) => (a.mill.sinterAt || a.mill.startedAt || 0) - (b.mill.sinterAt || b.mill.startedAt || 0)), late = ac.filter(isLate), dn = ac.filter(j => j.dateout === t);
   const undel = live().filter(FIL.undel[1]);
   return `<div class="k4">
     <button class="kp now" onclick="go('isler','all')"><b>${ac.length}</b><span>Devam eden iş</span></button>
@@ -221,7 +221,7 @@ function vOzet(A) {
     <button class="kp ${late.length ? 'bad' : ''}" onclick="go('isler','late')"><b>${late.length}</b><span>Geciken</span></button>
     <button class="kp" onclick="go('isler','today')"><b>${dn.length}</b><span>Bugün teslim</span></button></div>
   <h2>İşler hangi aşamada?</h2><div class="box flow">${STAGES.slice(0, 5).map(s => `<button onclick="${s === 'Tamamlama Onayı' ? "go('onay')" : `go('isler','${s}')`}"><b>${cnt(s)}</b><span>${STAGE_TXT[s] || s}</span></button>`).join('')}</div>
-  <h2>Makinede <em>${mach.length}</em></h2>${mach.length ? mach.map(card).join('') : '<div class="box" style="color:var(--mut)">Şu an makinede iş yok.</div>'}
+  <h2>Sinterde <em>${mach.length}</em></h2>${mach.length ? mach.map(card).join('') : '<div class="box" style="color:var(--mut)">Şu an sinterde iş yok.</div>'}
   <h2>Hesap <button class="b s t" style="margin-left:auto" onclick="toggleMoney()">${hidden() ? 'Tutarları göster' : 'Tutarları gizle'}</button></h2>
   <div class="box"><button class="row" onclick="go('hekim')"><span>Açık alacak</span><b>${sums(bal)}</b></button><button class="row" onclick="openReport()"><span>Bu ay biten</span><b>${mon.length} iş</b></button><button class="row" onclick="openReport()"><span>Bu ay iş tutarı</span><b>${sums(rev)}</b></button>
   <button class="row" onclick="go('isler','undel')"><span>Biten, teslim edilmeyen (14 gün)</span><b>${undel.length} iş</b></button></div>
@@ -582,13 +582,13 @@ function openChat(t) {
 function sendMsg(t, text, file) { const id = Date.now(); return rtdb.ref(dbPath(`chats/${t}/messages/${id}`)).set({ id, senderRole: 'admin', senderId: 'admin', senderName: 'DIGICAD Dental Laboratuvar', text, ...(file || {}), timestamp: new Date().toISOString() }).then(() => { draw(); }, e => toast('Mesaj gönderilemedi: ' + e.message, 'error')); }
 
 // ── Asistan ──
-let _aiHelperHistory = [{ role: 'bot', text: 'Merhaba! İşler, teslimler, bakiyeler ve makine durumu hakkında soru sorabilirsiniz.' }], _aiBusy = false;
+let _aiHelperHistory = [{ role: 'bot', text: 'Merhaba! İşler, teslimler, bakiyeler ve kazıma durumu hakkında soru sorabilirsiniz.' }], _aiBusy = false;
 function openAsistan() {
   const o = sheet('Asistan', 'Canlı verilerle cevaplar', '', `<input id="a-in" placeholder="Sorunuzu yazın" onkeydown="if(event.key==='Enter')askAi()" style="flex:1"><button class="b p" style="flex:none" onmousedown="event.preventDefault()" onclick="askAi()">Sor</button>`); o.ai = 1; drawAi();
 }
 function drawAi() {
   const o = _sh.find(x => x.ai); if (!o) return; const e = o.el.children[1];
-  e.innerHTML = _aiHelperHistory.map(m => `<div class="bub ${m.role === 'user' ? 'me' : ''}">${escHtml(m.text).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')}</div>`).join('') + (_aiBusy ? '<div class="bub">Bakıyorum…</div>' : _aiHelperHistory.length < 2 ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${['Bugün kaç iş teslim?', 'Geciken işler hangileri?', 'Kimin borcu var?', 'Makinede ne var?'].map(q => `<button class="chip" onclick="askAi('${q}')">${q}</button>`).join('')}</div>` : ''); e.scrollTop = 1e9;
+  e.innerHTML = _aiHelperHistory.map(m => `<div class="bub ${m.role === 'user' ? 'me' : ''}">${escHtml(m.text).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')}</div>`).join('') + (_aiBusy ? '<div class="bub">Bakıyorum…</div>' : _aiHelperHistory.length < 2 ? `<div class="chips" style="flex-wrap:wrap;overflow:visible">${['Bugün kaç iş teslim?', 'Geciken işler hangileri?', 'Kimin borcu var?', 'Sinterde ne var?'].map(q => `<button class="chip" onclick="askAi('${q}')">${q}</button>`).join('')}</div>` : ''); e.scrollTop = 1e9;
 }
 async function askAi(q) {
   q = q || $('a-in').value.trim(); if (!q || _aiBusy) return; $('a-in').value = ''; _aiHelperHistory.push({ role: 'user', text: q }); _aiBusy = true; drawAi();
