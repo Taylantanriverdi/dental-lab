@@ -4,7 +4,7 @@
 //  Kayıt alan bazlıdır: yalnız değişen alanlar tek seferde yazılır.
 // ═══════════════════════════════════════════════════════
 const COLS = ['jobs', 'pendingJobs', 'doctorSubmissions', 'doctors', 'technicians', 'payments', 'settings'];
-const SAVE_COLS = ['jobs', 'pendingJobs', 'doctorSubmissions', 'payments', 'orderForms'];
+const SAVE_COLS = ['jobs', 'pendingJobs', 'doctorSubmissions', 'payments', 'orderForms', 'expenses'];
 const STAGES = ['Bekliyor', 'Tasarımda', 'Üretimde', 'Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
 const STAGE_TXT = { 'Tamamlama Onayı': 'Son onay', 'Tamamlandı': 'Bitti' };
 let DB = { orderForms: {} }, BASE = { orderForms: {} }, _got = {}, _started = false;
@@ -28,6 +28,27 @@ const isOfflineWorkspace = () => false;
 // PrimerLab kodunun çağırdığı ekran işlevleri: telefonda tek çizim yeterli
 const renderPendingPage = () => draw(), updateBadges = () => {}, renderDoctorSubmissions = () => draw(), renderJobs = () => {}, renderDash = () => {};
 
+// ── Ekran: sayfa kaymaz, yalnız #view / pencere içi kayar. Klavye açılınca pencereler görünen alana sığar;
+// kapanınca iPhone'un kaydırılmış bıraktığı ekran yerine oturtulur (alt çubuk yukarıda kalmasın).
+const vv = window.visualViewport, isField = e => !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(checkbox|file)$/.test(e.type);
+function fit() {
+  if (vv && vv.scale > 1.05) return;
+  const R = document.documentElement, a = document.activeElement, full = Math.max(R.clientHeight, window.innerHeight), kb = vv && isField(a) ? full - vv.height : 0, on = kb > 120, was = R.classList.contains('kb');
+  R.classList.toggle('kb', on);
+  if (on) { R.style.setProperty('--vh', vv.height + 'px'); R.style.setProperty('--vt', vv.offsetTop + 'px'); R.style.setProperty('--kb', Math.max(0, full - vv.height - vv.offsetTop) + 'px'); if (!was) a.scrollIntoView({ block: 'nearest' }); }
+  else { ['--vh', '--vt', '--kb'].forEach(k => R.style.removeProperty(k)); if (window.scrollY || (vv && vv.offsetTop)) window.scrollTo(0, 0); }
+}
+if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+['focusin', 'focusout'].forEach(e => document.addEventListener(e, () => { setTimeout(fit, 60); setTimeout(fit, 400); }));
+window.addEventListener('orientationchange', () => setTimeout(fit, 400));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { fit(); draw(); } });
+// Aynı içerik yeniden çizilmez (dokunma ve kaydırma yarıda kesilmesin)
+function setH(el, html) {
+  if (el._h === html) return; const c = el.querySelector('.chips'), x = c ? c.scrollLeft : 0, y = el.scrollTop;
+  el.innerHTML = html; el._h = html; el.scrollTop = y; const n = el.querySelector('.chips'); if (n) { n.scrollLeft = x; const on = n.querySelector('.on'); if (on && (on.offsetLeft < n.scrollLeft || on.offsetLeft + on.offsetWidth > n.scrollLeft + n.clientWidth)) n.scrollLeft = on.offsetLeft - 40; }
+}
+function setList() { $('v-list').innerHTML = tab === 'isler' ? jobsList() : doctorsList(); $('view')._h = null; }
+
 function toast(msg, type) {
   const el = $('toast'), ic = { error: '⚠️', success: '✅' }[type] || ''; msg = String(msg || '');
   el.textContent = (ic && !/^\p{Extended_Pictographic}/u.test(msg) ? ic + ' ' : '') + msg; el.className = type || 'info'; el.style.display = 'block';
@@ -35,14 +56,14 @@ function toast(msg, type) {
 }
 // ── Giriş ──
 function lgMsg(t) { $('lg-msg').textContent = t || ''; }
-function showLogin(msg) { $('app').hidden = true; $('login').hidden = false; lgMsg(msg); }
+function showLogin(msg) { $('boot').hidden = true; $('app').hidden = true; $('login').hidden = false; lgMsg(msg); }
 fbAuth.onAuthStateChanged(async user => {
-  if (!user || user.isAnonymous) { if (!_started) showLogin(sessionStorage.getItem('ym_msg') || ''); sessionStorage.removeItem('ym_msg'); return; }
+  if (!user || user.isAnonymous) { if (_started) return location.reload(); showLogin(sessionStorage.getItem('ym_msg') || ''); sessionStorage.removeItem('ym_msg'); return; }
   let admin = false, err = null;
   try { admin = (await rtdb.ref('meta/admins/' + user.uid).once('value')).val() === true; } catch (e) { err = e; }
-  if (err && !/permission/i.test(err.message || '')) return showLogin('Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.');
+  if (err && !/permission/i.test(err.message || '')) { $('boot').hidden = false; $('login').hidden = true; return bootFail(); }
   if (!admin) { try { sessionStorage.setItem('ym_msg', 'Bu hesap yönetici hesabı değil.'); } catch (e) {} await fbAuth.signOut(); return showLogin('Bu hesap yönetici hesabı değil.'); }
-  $('login').hidden = true; $('app').hidden = false; start();
+  $('boot').hidden = $('login').hidden = true; $('app').hidden = false; start();
 });
 $('lg-form').addEventListener('submit', async ev => {
   ev.preventDefault(); const b = $('lg-btn'); b.disabled = true; b.textContent = 'Giriş yapılıyor…'; lgMsg('');
@@ -65,13 +86,18 @@ async function logout() { if (!await ask('Çıkış yapılsın mı?', 'Tekrar gi
 // ── Veri ──
 function start() {
   if (_started) return; _started = true;
-  COLS.forEach(c => rtdb.ref(dbPath(c)).on('value', s => {
-    DB[c] = Object.assign({}, s.val() || {}); BASE[c] = clone(DB[c]); _got[c] = true; draw(); if (c === 'jobs') fromHash();
-  }, e => toast('Veriler okunamadı: ' + e.message, 'error')));
+  COLS.forEach(listen);
   rtdb.ref(dbPath('chats')).on('value', s => { _chats = s.val() || {}; draw(); }, () => {});
   rtdb.ref('.info/connected').on('value', s => { clearTimeout(start.t); start.t = setTimeout(() => { $('offline').hidden = s.val() !== false; }, s.val() ? 0 : 4000); });
   try { if (!localStorage.getItem('ym_chat0')) localStorage.setItem('ym_chat0', new Date().toISOString()); } catch (e) {}
   draw();
+}
+const _on = {};
+function listen(c) {
+  if (_on[c]) return; _on[c] = true;
+  rtdb.ref(dbPath(c)).on('value', s => {
+    DB[c] = Object.assign({}, s.val() || {}); BASE[c] = clone(DB[c]); _got[c] = true; draw(); if (c === 'jobs') fromHash();
+  }, e => { _on[c] = false; toast('Veriler okunamadı: ' + e.message, 'error'); });
 }
 // Yalnız değişen alanları tek seferde yazar (jobs, onay bekleyen, talep, ödeme, form arşivi)
 function saveDB() {
@@ -100,23 +126,30 @@ const _sh = [];
 function sheet(title, sub, body, foot, live) {
   const el = document.createElement('section'); el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
   el.innerHTML = `<div class="sh"><button class="ib" onclick="back()" aria-label="Geri">←</button><div class="tt"><b></b><small></small></div></div><div class="sb"></div><div class="sf" hidden></div>`;
-  const o = { el, live, set(t, s, b, f) { const y = el.children[1].scrollTop; el.querySelector('.tt b').textContent = t; el.querySelector('.tt small').textContent = s || ''; el.children[1].innerHTML = b; el.children[2].hidden = !f; el.children[2].innerHTML = f || ''; el.children[1].scrollTop = y; } };
-  o.set(title, sub, body, foot); $('sheets').appendChild(el); _sh.push(o); document.body.style.overflow = 'hidden';
+  const o = { el, live, set(t, s, b, f) { const y = el.children[1].scrollTop; el.querySelector('.tt b').textContent = t; el.querySelector('.tt small').textContent = s || ''; setH(el.children[1], b); el.children[2].hidden = !f; if (el.children[2]._h !== f) { el.children[2].innerHTML = f || ''; el.children[2]._h = f; } el.children[1].scrollTop = y; } };
+  el.addEventListener('input', () => { o.dirty = true; });
+  o.set(title, sub, body, foot); $('sheets').appendChild(el); _sh.push(o); 
   history.pushState({ ym: _sh.length }, ''); return o;
 }
-function back() { history.back(); }
-function popSheet() { const o = _sh.pop(); if (o) o.el.remove(); if (!_sh.length) document.body.style.overflow = ''; draw(); }
+// Çift dokunuş iki pencereyi birden kapatmasın
+function back() { const t = Date.now(); if (t - (back.t || 0) < 400) return; back.t = t; history.back(); }
+const topSheet = () => _sh[_sh.length - 1];
+// Kayıt bitince yalnız kendi penceresini kapatır (bu arada kapatıldıysa bir şey yapmaz)
+function leave(o) { if (!_sh.includes(o)) return; o.form = false; if (topSheet() === o) history.back(); else { _sh.splice(_sh.indexOf(o), 1); o.el.remove(); } }
+function popSheet() { const o = _sh.pop(); if (o) { if (o.el.contains(document.activeElement)) document.activeElement.blur(); o.el.remove(); } draw(); }
 window.addEventListener('popstate', () => {
   // Önce en üstteki kapanır: soru → 3D → pencere
   const again = () => { if (_sh.length) history.pushState({ ym: _sh.length }, ''); };
   if (!$('ask').hidden) { $('ask')._no(); return again(); }
   if (document.querySelector('.v3d')) { Viewer3D.close(); return again(); }
-  if (_sh.length) popSheet();
+  const o = topSheet();
+  if (o && o.form && o.dirty) { again(); ask('Kaydetmeden çıkılsın mı?', 'Girdiğiniz bilgiler silinir.', 'Çık', { danger: true }).then(v => { if (v) leave(o); }); return; }
+  if (o) popSheet();
 });
 function ask(title, text, yes, opt) {
   opt = opt || {};
   return new Promise(res => {
-    const a = $('ask'), done = v => { a.hidden = true; a.innerHTML = ''; res(v); };
+    const a = $('ask'), done = v => { if (a.contains(document.activeElement)) document.activeElement.blur(); a.hidden = true; a.innerHTML = ''; res(v); };
     a.innerHTML = `<div role="alertdialog"><b>${escHtml(title)}</b>${text ? `<p>${escHtml(text)}</p>` : ''}${opt.input ? `<label class="f">${escHtml(opt.input)}<textarea id="ask-in">${escHtml(opt.value || '')}</textarea></label><p id="ask-er" style="color:var(--bad);margin:-6px 0 8px" hidden>Bu alan boş bırakılamaz.</p>` : ''}<div class="acts"><button class="b" id="ask-no">Vazgeç</button><button class="b ${opt.danger ? 'd' : 'p'}" id="ask-ok">${escHtml(yes || 'Tamam')}</button></div></div>`;
     $('toast').style.display = 'none'; a.hidden = false; a._no = () => done(opt.input ? null : false);
     $('ask-no').onclick = a._no; a.onclick = e => { if (e.target === a) a._no(); };
@@ -137,14 +170,15 @@ function drawNow() {
   $('top-title').textContent = TITLES[tab];
   $('top-sub').textContent = tab === 'ozet' ? new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'DIGICAD Dental';
   const a = document.activeElement, typing = a && a.closest && a.closest('#view') && /^(INPUT|SELECT)$/.test(a.tagName);
-  if (!_got.jobs || !_got.doctors) $('view').innerHTML = '<div class="sk"></div>'.repeat(5);
-  else if (typing && $('v-list')) $('v-list').innerHTML = tab === 'isler' ? jobsList() : doctorsList();
-  else $('view').innerHTML = ({ ozet: vOzet, isler: vIsler, onay: vOnay, hekim: vHekim })[tab](A);
-  const t = _sh[_sh.length - 1];
-  if (t && t.live && !(a && t.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) t.live(t);
+  if (!_got.jobs || !_got.doctors) setH($('view'), '<div class="sk"></div>'.repeat(5));
+  else if (typing && $('v-list')) setList();
+  else setH($('view'), ({ ozet: vOzet, isler: vIsler, onay: vOnay, hekim: vHekim })[tab](A));
+  const t = topSheet();
+  if (t && t.chat) t.chat(t);
+  else if (t && t.live && !(a && t.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) t.live(t);
 }
 function badge(id, n) { const e = $(id); e.hidden = !n; e.textContent = n > 99 ? '99+' : n; }
-function go(t, f) { tab = t; if (f) { jf = f; jq = ''; jdr = ''; } jn = 40; if (document.activeElement) document.activeElement.blur(); drawNow(); window.scrollTo(0, 0); }
+function go(t, f) { tab = t; if (f) { jf = f; jq = ''; jdr = ''; } jn = 40; if (document.activeElement) document.activeElement.blur(); drawNow(); $('view').scrollTop = 0; }
 
 const isLate = j => j.status !== 'Tamamlandı' && j.dateout && j.dateout < today();
 function due(j) {
@@ -180,7 +214,7 @@ function vOzet(A) {
   mon.forEach(j => { const c = j.currency || 'TRY'; rev[c] = (rev[c] || 0) + (Number(j.price) || 0) * qtyOf(j); });
   Object.values(balances()).forEach(o => Object.entries(o).forEach(([c, v]) => { if (v > 0) bal[c] = (bal[c] || 0) + v; }));
   const mach = ac.filter(j => j.status === 'Üretimde' && j.mill && j.mill.state === 'machine'), late = ac.filter(isLate), dn = ac.filter(j => j.dateout === t);
-  const undel = done.filter(j => !j.deliveredAt && getJobIncomeDate(j) >= localDateOf(new Date(Date.now() - 14 * 864e5)));
+  const undel = live().filter(FIL.undel[1]);
   return `<div class="k4">
     <button class="kp now" onclick="go('isler','all')"><b>${ac.length}</b><span>Devam eden iş</span></button>
     <button class="kp ${A.n ? 'bad' : ''}" onclick="go('onay')"><b>${A.n}</b><span>Onayınızı bekleyen</span></button>
@@ -189,8 +223,8 @@ function vOzet(A) {
   <h2>İşler hangi aşamada?</h2><div class="box flow">${STAGES.slice(0, 5).map(s => `<button onclick="${s === 'Tamamlama Onayı' ? "go('onay')" : `go('isler','${s}')`}"><b>${cnt(s)}</b><span>${STAGE_TXT[s] || s}</span></button>`).join('')}</div>
   <h2>Makinede <em>${mach.length}</em></h2>${mach.length ? mach.map(card).join('') : '<div class="box" style="color:var(--mut)">Şu an makinede iş yok.</div>'}
   <h2>Hesap <button class="b s t" style="margin-left:auto" onclick="toggleMoney()">${hidden() ? 'Tutarları göster' : 'Tutarları gizle'}</button></h2>
-  <div class="box"><div class="row"><span>Açık alacak</span><b>${sums(bal)}</b></div><div class="row"><span>Bu ay biten</span><b>${mon.length} iş</b></div><div class="row"><span>Bu ay iş tutarı</span><b>${sums(rev)}</b></div>
-  <div class="row"><span>Biten, teslim edilmeyen (14 gün)</span><b>${undel.length} iş</b></div></div>
+  <div class="box"><button class="row" onclick="go('hekim')"><span>Açık alacak</span><b>${sums(bal)}</b></button><button class="row" onclick="openReport()"><span>Bu ay biten</span><b>${mon.length} iş</b></button><button class="row" onclick="openReport()"><span>Bu ay iş tutarı</span><b>${sums(rev)}</b></button>
+  <button class="row" onclick="go('isler','undel')"><span>Biten, teslim edilmeyen (14 gün)</span><b>${undel.length} iş</b></button></div>
   <h2>Son gelen işler</h2>${ac.sort(newest).slice(0, 5).map(card).join('') || empty('Devam eden iş yok')}`;
 }
 async function toggleMoney() {
@@ -203,14 +237,16 @@ const FIL = {
   all: ['Tümü', j => j.status !== 'Tamamlandı'], late: ['Geciken', isLate], today: ['Bugün', j => j.status !== 'Tamamlandı' && j.dateout === today()],
   free: ['Atanmamış', j => j.status !== 'Tamamlandı' && !j.techId && j.designSource !== 'doctor'],
   'Bekliyor': ['Bekliyor', j => (j.status || 'Bekliyor') === 'Bekliyor'], 'Tasarımda': ['Tasarımda', j => j.status === 'Tasarımda'], 'Üretimde': ['Üretimde', j => j.status === 'Üretimde'], 'Makyajda': ['Makyajda', j => j.status === 'Makyajda'],
+  undel: ['Teslim edilmedi', j => j.status === 'Tamamlandı' && !j.deliveredAt && getJobIncomeDate(j) >= localDateOf(new Date(Date.now() - 14 * 864e5))],
   done: ['Bitenler', j => j.status === 'Tamamlandı']
 };
 const doneKey = j => String(j.completionApprovedAt || j.completedAt || j.statusUpdatedAt || '');
 function vIsler() {
-  const L = live(), drs = [...new Map(L.filter(jf === 'done' ? FIL.done[1] : FIL.all[1]).map(j => [String(j.drId), j.drName || '—']))].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
+  const L = live(), drs = [...new Map(L.filter(FIL[jf][0] === 'Teslim edilmedi' || jf === 'done' ? FIL[jf][1] : FIL.all[1]).map(j => [String(j.drId), j.drName || '—']))].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
   if (jdr && !drs.some(d => d[0] === jdr)) jdr = '';
-  return `<div class="srch"><input type="search" placeholder="Hasta, hekim ya da iş no ara" value="${escHtml(jq)}" oninput="jq=this.value;jn=40;$('v-list').innerHTML=jobsList()" aria-label="Ara"></div>
-  <div class="chips">${Object.entries(FIL).map(([k, f]) => `<button class="chip ${jf === k ? 'on' : ''}" onclick="jf='${k}';jn=40;drawNow()">${f[0]}<b>${L.filter(f[1]).length}</b></button>`).join('')}</div>
+  const C = jdr ? L.filter(j => String(j.drId) === jdr) : L;
+  return `<div class="srch"><input type="search" enterkeyhint="search" onkeydown="if(event.key==='Enter')this.blur()" placeholder="Hasta, hekim ya da iş no ara" value="${escHtml(jq)}" oninput="jq=this.value;jn=40;setList()" aria-label="Ara"></div>
+  <div class="chips">${Object.entries(FIL).map(([k, f]) => `<button class="chip ${jf === k ? 'on' : ''}" onclick="jf='${k}';jn=40;drawNow()">${f[0]}<b>${C.filter(f[1]).length}</b></button>`).join('')}</div>
   <select style="margin-bottom:10px" onchange="jdr=this.value;jn=40;this.blur();drawNow()" aria-label="Hekime göre süz"><option value="">Tüm hekimler</option>${drs.map(d => `<option value="${escHtml(d[0])}" ${d[0] === jdr ? 'selected' : ''}>${escHtml(d[1])}</option>`).join('')}</select>
   <div id="v-list">${jobsList()}</div>`;
 }
@@ -219,9 +255,9 @@ function jobsList() {
   let L = live().filter(q ? () => true : FIL[jf][1]);   // arama yazınca bitenler dahil tüm işlerde arar
   if (jdr) L = L.filter(j => String(j.drId) === jdr);
   if (q) L = L.filter(j => trl(j.patient).includes(q) || trl(j.drName).includes(q) || String(j.id).includes(q));
-  L.sort(jf === 'done' && !q ? (a, b) => doneKey(b).localeCompare(doneKey(a)) : newest);
+  L.sort((jf === 'done' || jf === 'undel') && !q ? (a, b) => doneKey(b).localeCompare(doneKey(a)) : newest);
   if (!L.length) return empty(q ? 'Sonuç bulunamadı' : 'Bu listede iş yok', q ? 'Hasta ya da hekim adını kısaltarak deneyin.' : '');
-  return (q ? `<p style="color:var(--mut);margin:0 2px 8px">${L.length} sonuç, bitenler dahil</p>` : '') + L.slice(0, jn).map(card).join('') + (L.length > jn ? `<button class="b w" onclick="jn+=60;$('v-list').innerHTML=jobsList()">Daha fazla göster (${L.length - jn})</button>` : '');
+  return (q ? `<p style="color:var(--mut);margin:0 2px 8px">${L.length} sonuç, bitenler dahil</p>` : '') + L.slice(0, jn).map(jf === 'undel' && !q ? j => actCard(j, '', `<button class="b p" onclick="deliver(${Number(j.id)})">🚚 Teslim edildi</button>`) : card).join('') + (L.length > jn ? `<button class="b w" onclick="jn+=60;setList()">Daha fazla göster (${L.length - jn})</button>` : '');
 }
 
 // ── Onaylar ──
@@ -236,16 +272,23 @@ function approvals() {
   o.n = o.cancel.length + o.sub.length + o.pend.length + o.design.length + o.fin.length + o.del.length; return o;
 }
 const subType = s => s.jobType || list(s.jobTypes).map(t => t.type).filter(Boolean).join(' + ') || 'İş türü yazılmamış';
+const actCard = (j, extra, b) => `<div class="jc"><div onclick="openJob(${Number(j.id)})"><div class="l1"><b>${escHtml(j.patient || 'İsimsiz')}</b>${due(j)}</div><div class="l2">${escHtml(j.drName || '—')}, ${escHtml(j.type || '')}</div>${extra ? `<div class="l2">${extra}</div>` : ''}</div><div class="acts">${b}</div></div>`;
 function vOnay(A) {
   if (!A.n) return empty('Bekleyen onay yok 🎉', 'Yeni sipariş, tasarım ya da teslim gelince burada görünür.');
   const sec = (t, l, f) => l.length ? `<h2>${t} <em>${l.length}</em></h2>${l.map(f).join('')}` : '';
-  const jc = (j, extra, b) => `<div class="jc"><div onclick="openJob(${Number(j.id)})"><div class="l1"><b>${escHtml(j.patient || 'İsimsiz')}</b>${due(j)}</div><div class="l2">${escHtml(j.drName || '—')}, ${escHtml(j.type || '')}</div>${extra ? `<div class="l2">${extra}</div>` : ''}</div><div class="acts">${b}</div></div>`;
+  const jc = actCard;
   return sec('❗ İptal talebi', A.cancel, s => `<div class="jc"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b></div><div class="l2">${escHtml(s.doctorName || '')}, ${escHtml(subType(s))}</div><div class="l2">Sebep: ${escHtml(s.cancelRequestReason || 'yazılmamış')}</div><div class="acts"><button class="b" onclick="cancelNo(${Number(s.id)})">Reddet</button><button class="b d" onclick="cancelYes(${Number(s.id)})">İptali onayla</button></div></div>`)
-    + sec('📨 Hekimden yeni sipariş', A.sub, s => `<div class="jc"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b><span class="due">${s.dateout ? 'Teslim ' + dmy(s.dateout) : ''}</span></div><div class="l2">${escHtml(s.doctorName || '—')}</div><div class="l2">${escHtml(subType(s))}${list(s.teeth).length || (s.teeth || []).length ? ', ' + (s.teeth || []).length + ' diş' : ''}${s.color ? ', ' + escHtml(s.color) : ''}, ${list(s.files).length} dosya</div>${s.remakeOf ? '<div class="l3"><span class="st warn">🔁 Yeniden yapım</span></div>' : ''}<div class="acts"><button class="b p" onclick="openOrder(${Number(s.id)})">İncele ve işe al</button></div></div>`)
+    + sec('📨 Hekimden yeni sipariş', A.sub, s => `<div class="jc"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b><span class="due">${s.dateout ? 'Teslim ' + dmy(s.dateout) : ''}</span></div><div class="l2">${escHtml(s.doctorName || '—')}</div><div class="l2">${escHtml(subType(s))}${list(s.teeth).length || (s.teeth || []).length ? ', ' + (s.teeth || []).length + ' diş' : ''}${s.color ? ', ' + escHtml(s.color) : ''}, ${list(s.files).length} dosya</div>${s.remakeOf ? '<div class="l3"><span class="st warn">🔁 Yeniden yapım</span></div>' : ''}<div class="acts"><button class="b d" style="flex:none" onclick="subDel(${Number(s.id)})">Sil</button><button class="b p" onclick="openOrder(${Number(s.id)})">İncele ve işe al</button></div></div>`)
     + sec('📥 Onay bekleyen iş', A.pend, p => `<div class="jc"><div class="l1"><b>${escHtml(p.patient || 'İsimsiz')}</b>${due(p)}</div><div class="l2">${escHtml(p.drName || '—')}</div><div class="l2">${escHtml(p.type || 'Belirsiz')} × ${qtyOf(p)}, ${m$((Number(p.price) || 0) * qtyOf(p), p.currency)}${p.techName ? ', 🔧 ' + escHtml(p.techName) : ''}</div><div class="acts"><button class="b d" onclick="pendNo(${Number(p.id)})">Reddet</button><button class="b" onclick="openEdit(${Number(p.id)},'pendingJobs')">Düzenle</button><button class="b p" onclick="pendYes(${Number(p.id)})">Onayla</button></div></div>`)
     + sec('🎨 Tasarım onayı', A.design, j => jc(j, '🔧 ' + escHtml(j.techName || '—'), `<button class="b" onclick="view3D(${Number(j.id)})">3D</button><button class="b" onclick="designNo(${Number(j.id)})">Revizyon</button><button class="b p" onclick="designYes(${Number(j.id)})">Onayla</button>`))
     + sec('✅ Tamamlama onayı', A.fin, j => jc(j, '', `<button class="b" onclick="finNo(${Number(j.id)})">Geri gönder</button><button class="b p" onclick="finYes(${Number(j.id)})">Onayla</button>`))
     + sec('🚚 Teslim onayı', A.del, j => jc(j, `${escHtml((j.deliveryRequest || {}).by || '')}, ${dayOf((j.deliveryRequest || {}).at)}`, `<button class="b" onclick="delNo(${Number(j.id)})">Reddet</button><button class="b p" onclick="delYes(${Number(j.id)})">Teslimi onayla</button>`));
+}
+async function subDel(id) {
+  const s = DB.doctorSubmissions[id]; if (!s) return;
+  if (!await ask('Hekim talebi silinsin mi?', `${s.patient || 'İsimsiz'}, ${s.doctorName || ''}\nTalep hekimin listesinden de kalkar, geri alınamaz.`, 'Sil', { danger: true })) return;
+  const x = DB.doctorSubmissions[id]; if (!x) return; if (x.status === 'Aktarıldı') return toast('Bu talep bu arada işe alınmış, silinmedi', 'error');
+  delete DB.doctorSubmissions[id]; did(saveDB(), 'Talep silindi');
 }
 async function did(p, t) { if (await p) toast(t, 'success'); }
 async function pendYes(id) {
@@ -261,7 +304,7 @@ async function designNo(id) {
   const now = new Date().toISOString(); Object.assign(j, { designStatus: 'revision', designRevisionNote: n, designRevisionAt: now }); if (!j.status || j.status === 'Bekliyor') j.status = 'Tasarımda';
   if (await saveDB()) { sendMsg('job_' + Number(id), '🔁 Revizyon: ' + n); toast('Revizyon teknisyene iletildi', 'success'); }
 }
-function complete(j) { setJobStatusClean(j, 'Tamamlandı'); const t = new Date().toISOString(); j.completedAt = t; j.completionApprovedBy = 'admin'; j.completionApprovedAt = t; }
+function complete(j) { setJobStatusClean(j, 'Tamamlandı'); const t = new Date().toISOString(); j.completedAt = t; j.completionApprovedBy = 'admin'; j.completionApprovedAt = t; settleDelivery(j); }
 function finYes(id) { const j = DB.jobs[id]; if (!j || j.status !== 'Tamamlama Onayı') return; complete(j); did(saveDB(), 'Tamamlandı olarak onaylandı'); }
 async function finNo(id) {
   const r = await ask('Makyaja geri gönder', 'Sebep teknisyene gösterilir.', 'Geri gönder', { input: 'Sebep' }); const j = DB.jobs[id]; if (r === null || !j) return;
@@ -318,7 +361,7 @@ async function setSt(id, s) {
 }
 async function setTech(id, el) {
   el.blur(); let j = DB.jobs[id]; const t = el.value ? techArr().find(x => String(x.id) === el.value) : null; if (!j) return;
-  if (t && j.designSource !== 'doctor' && !list(j.files).length && !await ask('Tarama dosyası yok', 'Yine de teknisyene atansın mı?', 'Ata')) { return drawNow(); }
+  if (t && j.designSource !== 'doctor' && !list(j.files).length && !await ask('Tarama dosyası yok', 'Yine de teknisyene atansın mı?', 'Ata')) { el.value = j.techId || ''; return; }
   j = DB.jobs[id]; if (!j) return; applyTechAssignment(j, t, undefined, true); did(saveDB(), t ? `${t.name} atandı` : 'Atama kaldırıldı');
 }
 function deliver(id) { const j = DB.jobs[id]; if (!j) return; j.deliveredAt = new Date().toISOString(); j.deliveredBy = 'Yönetici'; delete j.deliveryRequest; did(saveDB(), 'Teslim edildi olarak kaydedildi'); }
@@ -327,7 +370,7 @@ async function delJ(id) {
   if (!await ask('İş silinsin mi?', 'Yönetim Sistemi → Silinenler bölümünden geri yükleyebilirsiniz.', 'Sil', { danger: true })) return;
   const j = DB.jobs[id]; if (!j) return; j.deleted = true; j.deletedAt = Date.now();
   const sid = j.sourceDoctorSubmissionId; if (sid && !submissionInUse(sid)) delete DB.doctorSubmissions[sid];
-  if (await saveDB()) { toast('İş silindi', 'success'); back(); }
+  const o = topSheet(); if (await saveDB()) { toast('İş silindi', 'success'); if (o) leave(o); }
 }
 
 // ── Düzenleme (iş ya da onay bekleyen) ──
@@ -337,14 +380,14 @@ const curOpts = v => Object.keys(CUR).map(c => `<option ${c === (v || 'TRY') ? '
 const inNum = v => String(Number(v) || 0).replace('.', ',');
 function openEdit(id, col) {
   const j = DB[col][id]; if (!j) return;
-  sheet('Düzenle', j.patient || '', `<label class="f">Hekim<select id="e-dr">${DB.doctors[j.drId] ? '' : '<option value="">Hekim seçin</option>'}${drOpts(j.drId)}</select></label><label class="f">Hasta adı<input id="e-pt" value="${escHtml(j.patient || '')}"></label><label class="f">İş türü<input id="e-ty" list="e-types" value="${escHtml(j.type || '')}"><datalist id="e-types">${list((DB.doctors[j.drId] || {}).prices).filter(p => p.name).map(p => `<option value="${escHtml(p.name)}" data-p="${Number(p.price) > 0 ? escHtml(m$(p.price, p.currency)) : ''}">`).join('')}</datalist></label>
+  const o = sheet('Düzenle', j.patient || '', `<label class="f">Hekim<select id="e-dr">${DB.doctors[j.drId] ? '' : '<option value="">Hekim seçin</option>'}${drOpts(j.drId)}</select></label><label class="f">Hasta adı<input id="e-pt" value="${escHtml(j.patient || '')}"></label><label class="f">İş türü<input id="e-ty" list="e-types" value="${escHtml(j.type || '')}"><datalist id="e-types">${list((DB.doctors[j.drId] || {}).prices).filter(p => p.name).map(p => `<option value="${escHtml(p.name)}" data-p="${Number(p.price) > 0 ? escHtml(m$(p.price, p.currency)) : ''}">`).join('')}</datalist></label>
     <div class="g2"><label class="f">Adet (üye)<input id="e-qt" inputmode="numeric" value="${qtyOf(j)}"></label><label class="f">Renk<input id="e-co" value="${escHtml(j.toothColor || '')}"></label></div>
     <div class="g2"><label class="f">Birim fiyat<input id="e-pr" inputmode="decimal" value="${inNum(j.price)}"></label><label class="f">Para birimi<select id="e-cu">${curOpts(j.currency)}</select></label></div>
     <label class="f">Teslim tarihi<input id="e-du" type="date" value="${escHtml(j.dateout || '')}"></label>${col === 'pendingJobs' ? `<label class="f">Teknisyen<select id="e-te">${techOpts(j.techId)}</select></label>` : ''}
-    <label class="f">Not<textarea id="e-no">${escHtml(j.note || '')}</textarea></label>`, `<button class="b" onclick="back()">Vazgeç</button><button class="b p" id="e-ok" onclick="saveEdit(${Number(id)},'${col}')">Kaydet</button>`);
+    <label class="f">Not<textarea id="e-no">${escHtml(j.note || '')}</textarea></label>`, `<button class="b" onclick="back()">Vazgeç</button><button class="b p" id="e-ok" onclick="saveEdit(${Number(id)},'${col}')">Kaydet</button>`); o.form = true;
 }
 async function saveEdit(id, col) {
-  let j = DB[col][id]; if (!j) return toast('Kayıt artık yok', 'error');
+  const me = topSheet(); let j = DB[col][id]; if (!j) return toast('Kayıt artık yok', 'error');
   const dr = DB.doctors[$('e-dr').value], v = { patient: $('e-pt').value.trim(), type: $('e-ty').value.trim(), qty: parseInt($('e-qt').value) || 1, toothColor: $('e-co').value.trim(), price: num($('e-pr').value), currency: $('e-cu').value, dateout: $('e-du').value, note: $('e-no').value.trim() }, te = $('e-te') && $('e-te').value;
   if (!dr) return toast('Hekim seçin', 'error'); if (!v.patient) return toast('Hasta adını yazın', 'error');
   if (v.price < 0 || v.qty < 1) return toast('Adet ve fiyatı kontrol edin', 'error');
@@ -363,7 +406,7 @@ async function saveEdit(id, col) {
   Object.assign(j, v, { drId: dr.id, drName: dr.name });
   if (col === 'pendingJobs') { const t = te ? techArr().find(x => String(x.id) === te) : null; j.techId = t ? t.id : null; j.techName = t ? t.name : null; j.editedBy = 'admin'; }
   syncOrderFormArchive(j);
-  if (await saveDB()) { back(); toast('Kaydedildi', 'success'); } else if ($('e-ok')) $('e-ok').disabled = false;
+  if (await saveDB()) { leave(me); toast('Kaydedildi', 'success'); } else if ($('e-ok')) $('e-ok').disabled = false;
 }
 
 // ── Yeni iş / hekim siparişini işe alma ──
@@ -372,19 +415,19 @@ function openOrder(sid) {
   const s = sid ? DB.doctorSubmissions[sid] : null; if (sid && !s) return;
   const d = s && DB.doctors[s.drId], teeth = s ? list(s.teeth).length ? list(s.teeth) : (Array.isArray(s.teeth) ? s.teeth : Object.values(s.teeth || {})) : [];
   const ty = s ? (list(s.jobTypes).length ? list(s.jobTypes).map(t => ({ type: t.type || '', qty: Number(t.qty) || 1 })) : [{ type: s.jobType || '', qty: teeth.length || 1 }]) : [{ type: '', qty: 1 }];
-  _of = { sid: s ? s.id : null, s, teeth, files: s ? list(s.files) : [], up: 0, lines: ty.map(l => Object.assign(l, priceOf(d, l.type))) };
+  _of = { tq: teeth.length, sid: s ? s.id : null, s, teeth, files: s ? list(s.files) : [], up: 0, lines: ty.map(l => Object.assign(l, priceOf(d, l.type))) };
   const own = !!(s && (s.designSource === 'doctor' || (d && d.millOnly && list(s.files).length)));
-  sheet(s ? 'Siparişi işe al' : 'Yeni iş', s ? s.doctorName || '' : '', `${s && s.notes ? `<div class="box" style="margin-bottom:12px"><b>Hekimin notu</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escHtml(s.notes)}</div></div>` : ''}
+  const w = sheet(s ? 'Siparişi işe al' : 'Yeni iş', s ? s.doctorName || '' : '', `${s && s.notes ? `<div class="box" style="margin-bottom:12px"><b>Hekimin notu</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">${escHtml(s.notes)}</div></div>` : ''}
     <label class="f">Hekim<select id="o-dr" onchange="ofPrices()"><option value="">Hekim seçin</option>${drOpts(s && s.drId)}</select></label><label class="f">Hasta adı<input id="o-pt" value="${escHtml(s ? s.patient || '' : '')}"></label>
     <datalist id="o-types"></datalist><div id="o-lines"></div><button class="b s t" onclick="ofRead();_of.lines.push({type:'',qty:1,price:0,currency:'TRY'});ofLines()">＋ Kalem ekle</button>
     <div class="g2" style="margin-top:8px"><label class="f">Renk<input id="o-co" value="${escHtml(s ? s.color || '' : '')}"></label><label class="f">Teslim tarihi<input id="o-du" type="date" value="${escHtml(s ? s.dateout || '' : '')}"></label></div>
-    <label class="f">Dişler<input id="o-th" inputmode="text" placeholder="örn. 11, 12, 21" value="${escHtml(teeth.join(', '))}"></label>
+    <label class="f">Dişler<input id="o-th" inputmode="text" placeholder="örn. 11, 12, 21" onchange="ofTeeth()" value="${escHtml(teeth.join(', '))}"></label>
     <label class="ck"><input type="checkbox" id="o-own" ${own ? 'checked' : ''} onchange="$('o-tw').hidden=this.checked"> Hazır tasarım geldi, doğrudan kazımaya gitsin</label>
     <label class="f" id="o-tw" ${own ? 'hidden' : ''}>Teknisyen<select id="o-te">${techOpts(d && d.autoTechId)}</select></label>
-    <label class="f">Laboratuvar notu<textarea id="o-no">${escHtml(s ? '' : '')}</textarea></label>
+    <label class="f">Laboratuvar notu<textarea id="o-no"></textarea></label>
     <h2>Dosyalar</h2><div class="box"><div id="o-files"></div>${s && v3dSub(s).some(can3D) ? `<button class="b w" onclick="Viewer3D.open(v3dSub(_of.s),_of.s.patient||'')">🦷 3D görüntüle</button>` : ''}<label class="b w" style="margin-top:8px">＋ Dosya ekle<input type="file" multiple hidden onchange="ofUpload(this)"></label></div>`,
     `<button class="b" onclick="back()">Vazgeç</button><button class="b p" id="o-ok" onclick="ofSave()">${s ? 'İşe al' : 'İşi oluştur'}</button>`);
-  ofLines(); ofFiles(); ofTypes();
+  w.form = true; ofLines(); ofFiles(); ofTypes();
 }
 const v3dSub = s => list(s.files).map(f => s.designSource === 'doctor' ? Object.assign({}, f, { kind: 'design' }) : f);
 function priceOf(d, type) { const p = d && list(d.prices).find(x => trl(x.name) === trl(type)); return p ? { price: Number(p.price) || 0, currency: p.currency || 'TRY' } : { price: 0, currency: 'TRY' }; }
@@ -395,23 +438,29 @@ function ofLines() {
   $('o-lines').innerHTML = _of.lines.map((l, i) => `<div class="line"><label class="f">İş türü${_of.lines.length > 1 ? ' ' + (i + 1) : ''}<input class="ol-t" list="o-types" value="${escHtml(l.type)}" onchange="ofType(${i},this)"></label><div class="g2"><label class="f">Adet (üye)<input class="ol-q" inputmode="numeric" value="${l.qty}"></label><label class="f">Birim fiyat (${CUR[l.currency] || l.currency})<input class="ol-p" inputmode="decimal" value="${inNum(l.price)}"></label></div>${_of.lines.length > 1 ? `<button class="b s d" style="margin-bottom:12px" onclick="ofRead();_of.lines.splice(${i},1);ofLines()">Kalemi çıkar</button>` : ''}</div>`).join('');
 }
 function ofRead() { document.querySelectorAll('#o-lines .line').forEach((e, i) => { const l = _of.lines[i]; l.type = e.querySelector('.ol-t').value.trim(); l.qty = parseInt(e.querySelector('.ol-q').value) || 1; l.price = num(e.querySelector('.ol-p').value); }); }
+// Diş numaraları (11-48, süt dişi 51-85); yanlış yazılan atılır
+const teethOf = v => [...new Set((String(v).match(/\d+/g) || []).filter(x => /^([1-4][1-8]|[5-8][1-5])$/.test(x)).map(Number))];
+// Tek kalemde adet diş sayısından gelir (elle değiştirildiyse dokunulmaz)
+function ofTeeth() { ofRead(); const n = teethOf($('o-th').value), l = _of.lines[0]; if (_of.lines.length === 1 && n.length && (l.qty === 1 || l.qty === _of.tq)) { l.qty = n.length; ofLines(); } _of.tq = n.length; }
 function ofFiles() { const e = $('o-files'); if (e) e.innerHTML = _of.files.map((f, i) => `<div class="fl"><span>${escHtml(f.name || 'dosya')}</span>${f._new ? `<button class="b s" onclick="_of.files.splice(${i},1);ofFiles()">Çıkar</button>` : safeUrl(f.url) ? `<a class="b s" href="${safeUrl(f.url)}" target="_blank" rel="noopener">Aç</a>` : ''}</div>`).join('') + (_of.up ? `<div class="fl"><span>⏳ ${_of.up} dosya yükleniyor…</span></div>` : '') || '<div style="color:var(--mut)">Henüz dosya yok.</div>'; }
 async function ofUpload(el) {
-  const o = _of, fs = [...el.files]; el.value = ''; o.up += fs.length; ofFiles();
+  const o = _of, w = topSheet(), fs = [...el.files]; if (w) w.dirty = true; el.value = ''; o.up += fs.length; ofFiles();
   await Promise.all(fs.map(async f => {
     try { const r = fbStorage.ref(userStoragePath(`jobFiles/digicad/mobil/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${f.name}`)); await r.put(f); o.files.push({ name: f.name, url: await r.getDownloadURL(), size: f.size, _new: true }); }
     catch (e) { toast(`"${f.name}" yüklenemedi`, 'error'); } finally { o.up--; if (o === _of) ofFiles(); }
   }));
 }
 async function ofSave() {
-  ofRead(); const o = _of, d = DB.doctors[$('o-dr').value], pt = $('o-pt').value.trim(), own = $('o-own').checked, dt = $('o-du').value;
+  const me = topSheet(); ofRead(); const o = _of, d = DB.doctors[$('o-dr').value], pt = $('o-pt').value.trim(), own = $('o-own').checked, dt = $('o-du').value;
   if (!d) return toast('Hekim seçin', 'error'); if (!pt) return toast('Hasta adını yazın', 'error');
   if (o.lines.some(l => !l.type)) return toast('İş türünü yazın', 'error'); if (o.up) return toast('Dosyaların yüklenmesini bekleyin', 'info');
   if (!dt) return toast('Teslim tarihini seçin', 'error');
   const fl = o.files.map(f => { const x = Object.assign({}, f); delete x._new; return x; });
   if (own && !fl.length) return toast('Hazır tasarım için dosya ekleyin', 'error');
   const t = !own && $('o-te').value ? techArr().find(x => String(x.id) === $('o-te').value) : null;
-  const teeth = ($('o-th').value.match(/\d{2}/g) || []).map(Number), co = $('o-co').value.trim(), nt = $('o-no').value.trim();
+  const teeth = teethOf($('o-th').value), co = $('o-co').value.trim(), nt = $('o-no').value.trim();
+  const bad = ($('o-th').value.match(/\d+/g) || []).length - teeth.length; if (bad > 0 && !await ask('Diş numaralarını kontrol edin', `Kaydedilecek dişler: ${teeth.join(', ') || 'yok'}. Yanlış ya da tekrar yazılanlar çıkarıldı.`, 'Devam et')) return;
+  if (dt < today() && !await ask('Teslim tarihi geçmiş', `${dmy(dt)} bugünden önce. Yine de kaydedilsin mi?`, 'Kaydet')) return;
   if (t && !fl.length && !await ask('Tarama dosyası yok', 'Yine de teknisyene atansın mı?', 'Ata')) return;
   const s = o.sid ? DB.doctorSubmissions[o.sid] : null;
   if (o.sid && (!s || s.status === 'Aktarıldı')) return toast('Bu sipariş zaten işe alınmış', 'error');
@@ -428,11 +477,11 @@ async function ofSave() {
       orderForm: { teeth, material: '', jobType: l.type, doctorName: d.name, color: co, notes: fn } }, gr, l.qty !== teeth.length ? { qtyByAdmin: true } : {});
   });
   if (s) Object.assign(s, { status: 'Aktarıldı', transferredAt: now, drId: d.id, doctorName: d.name, patient: pt, jobTypes: o.lines.map(l => ({ type: l.type, qty: l.qty })), teeth, color: co, orderFormNotes: fn });
-  if (await saveDB()) { back(); toast(n > 1 ? `${n} kalem oluşturuldu` : t ? `İş oluşturuldu, ${t.name} atandı` : 'İş oluşturuldu', 'success'); } else if ($('o-ok')) $('o-ok').disabled = false;
+  if (await saveDB()) { leave(me); toast(n > 1 ? `${n} kalem oluşturuldu` : t ? `İş oluşturuldu, ${t.name} atandı` : 'İş oluşturuldu', 'success'); } else if ($('o-ok')) $('o-ok').disabled = false;
 }
 
 // ── Hekimler ──
-function vHekim() { return `<div class="srch"><input type="search" placeholder="Hekim ara" value="${escHtml(hq)}" oninput="hq=this.value;$('v-list').innerHTML=doctorsList()" aria-label="Hekim ara"></div><div id="v-list">${doctorsList()}</div>`; }
+function vHekim() { return `<div class="srch"><input type="search" enterkeyhint="search" onkeydown="if(event.key==='Enter')this.blur()" placeholder="Hekim ara" value="${escHtml(hq)}" oninput="hq=this.value;setList()" aria-label="Hekim ara"></div><div id="v-list">${doctorsList()}</div>`; }
 function doctorsList() {
   const b = balances(), q = trl(hq), ac = {}; active().forEach(j => ac[j.drId] = (ac[j.drId] || 0) + 1);
   const mx = d => Math.max(0, ...Object.values(b[d.id] || { TRY: 0 }));
@@ -446,23 +495,70 @@ function drSheet(o, id) {
   o.set(d.name || '—', d.phone || '', `<div class="box"><div class="row"><span>Kalan borç (açık dönem)</span><b style="font-size:20px">${sums(b)}</b></div></div>
     <div class="acts">${ph ? `<a class="b" href="tel:+${ph}">📞 Ara</a><a class="b" href="https://wa.me/${ph}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="b" onclick="openChat('dr_${id}')">💬 Yazış</button></div>
     <h2>Devam eden <em>${ac.length}</em></h2>${ac.map(card).join('') || '<div class="box" style="color:var(--mut)">Devam eden iş yok.</div>'}
-    <h2>Son tahsilatlar</h2><div class="box">${P.slice(0, 8).map(p => `<div class="row"><span>${dmy(p.date)}${p.note ? ', ' + escHtml(p.note) : ''}</span><b>${m$(p.amount, p.currency)}</b></div>`).join('') || '<span style="color:var(--mut)">Kayıtlı tahsilat yok.</span>'}</div>
+    <h2>Son tahsilatlar</h2><div class="box">${P.slice(0, 12).map(p => `<${p.closureId ? 'div' : `button onclick="openPay(${id},${Number(p.id)})"`} class="row"><span style="flex:1">${dmy(p.date)}${p.note ? ', ' + escHtml(p.note) : ''}</span><b>${m$(p.amount, p.currency)}</b></${p.closureId ? 'div' : 'button'}>`).join('') || '<span style="color:var(--mut)">Kayıtlı tahsilat yok.</span>'}</div>
     <h2>Son bitenler <em>${dn.length}</em></h2>${dn.slice(0, 15).map(card).join('') || '<div class="box" style="color:var(--mut)">Biten iş yok.</div>'}`, `<button class="b p" onclick="openPay(${id})">＋ Tahsilat ekle</button>`);
 }
-function openPay(id) {
-  const d = DB.doctors[id], b = balances()[id] || {}, c = Object.keys(b).find(k => b[k] > 0) || 'TRY';
-  sheet('Tahsilat ekle', d.name || '', `<div class="box" style="margin-bottom:14px"><div class="row"><span>Kalan borç</span><b>${sums(b)}</b></div></div><div class="g2"><label class="f">Tutar<input id="p-am" inputmode="decimal" placeholder="0"></label><label class="f">Para birimi<select id="p-cu">${curOpts(c)}</select></label></div>
-    <label class="f">Tarih<input id="p-da" type="date" value="${today()}"></label><label class="f">Tahsil eden<select id="p-co"><option value="">Belirtilmedi</option>${techArr().map(t => `<option value="${Number(t.id)}">${escHtml(t.name || '')}</option>`).join('')}</select></label><label class="f">Not<input id="p-no" placeholder="örn. nakit, havale"></label>`,
-    `<button class="b" onclick="back()">Vazgeç</button><button class="b p" id="p-ok" onclick="savePay(${id})">Kaydet</button>`);
+const collOpts = v => '<option value="">Belirtilmedi</option>' + techArr().map(t => `<option value="${Number(t.id)}" ${Number(t.id) === Number(v) ? 'selected' : ''}>${escHtml(t.name || '')}</option>`).join('');
+function openPay(id, pid) {
+  const d = DB.doctors[id], e = pid ? DB.payments[pid] : null, b = balances()[id] || {}, c = e ? e.currency : Object.keys(b).find(k => b[k] > 0) || 'TRY'; if (!d || (pid && !e)) return;
+  const o = sheet(e ? 'Tahsilatı düzenle' : 'Tahsilat ekle', d.name || '', `<div class="box" style="margin-bottom:14px"><div class="row"><span>Kalan borç</span><b>${sums(b)}</b></div></div><div class="g2"><label class="f">Tutar<input id="p-am" inputmode="decimal" placeholder="0" value="${e ? inNum(e.amount) : ''}"></label><label class="f">Para birimi<select id="p-cu">${curOpts(c)}</select></label></div>
+    <label class="f">Tarih<input id="p-da" type="date" value="${escHtml(e ? e.date || '' : today())}"></label><label class="f">Tahsil eden<select id="p-co">${collOpts(e && e.collectorId)}</select></label><label class="f">Not<input id="p-no" placeholder="örn. nakit, havale" value="${escHtml(e ? e.note || '' : '')}"></label>${e ? `<button class="b d w" onclick="delPay(${Number(pid)})">Tahsilatı sil</button>` : ''}`,
+    `<button class="b" onclick="back()">Vazgeç</button><button class="b p" id="p-ok" onclick="savePay(${id},${e ? Number(pid) : 0})">Kaydet</button>`); o.form = true;
 }
-async function savePay(id) {
-  const d = DB.doctors[id], a = num($('p-am').value), c = $('p-cu').value, dt = $('p-da').value, co = techArr().find(t => String(t.id) === $('p-co').value), no = $('p-no').value.trim();
+async function savePay(id, pid) {
+  const me = topSheet(), d = DB.doctors[id], a = num($('p-am').value), c = $('p-cu').value, dt = $('p-da').value, co = techArr().find(t => String(t.id) === $('p-co').value), no = $('p-no').value.trim();
   if (!(a > 0)) return toast('Tutarı yazın', 'error'); if (!dt) return toast('Tarihi seçin', 'error');
   if (!await ask(`${money(a, c)} kaydedilsin mi?`, `${d.name}, ${dmy(dt)}`, 'Kaydet')) return;
-  if ($('p-ok').disabled) return; $('p-ok').disabled = true;
-  const pid = Date.now(); DB.payments[pid] = { id: pid, drId: d.id, drName: d.name, amount: a, currency: c, date: dt, note: no, collectorId: co ? co.id : null, collectorName: co ? co.name : '' };
-  if (await saveDB()) { back(); toast(`${money(a, c)} tahsilat kaydedildi`, 'success'); } else if ($('p-ok')) $('p-ok').disabled = false;
+  if (pid && !DB.payments[pid]) return toast('Bu tahsilat silinmiş', 'error');
+  if (!$('p-ok') || $('p-ok').disabled) return; $('p-ok').disabled = true;
+  const k = pid || Date.now(); DB.payments[k] = Object.assign({}, DB.payments[k], { id: k, drId: d.id, drName: d.name, amount: a, currency: c, date: dt, note: no, collectorId: co ? co.id : null, collectorName: co ? co.name : '' });
+  if (await saveDB()) { leave(me); toast(`${money(a, c)} tahsilat ${pid ? 'güncellendi' : 'kaydedildi'}`, 'success'); } else if ($('p-ok')) $('p-ok').disabled = false;
 }
+async function delPay(pid) {
+  const me = topSheet(), p = DB.payments[pid]; if (!p) return;
+  if (!await ask('Tahsilat silinsin mi?', `${money(p.amount, p.currency)}, ${dmy(p.date)}\nTutar hekimin borcuna geri eklenir. Geri alınamaz.`, 'Sil', { danger: true })) return;
+  if (!DB.payments[pid]) return; delete DB.payments[pid]; if (await saveDB()) { leave(me); toast('Tahsilat silindi', 'success'); }
+}
+
+// ── Aylık rapor ve giderler (Yönetim Sistemi → Aylık Rapor ile aynı hesap) ──
+let rm = '';
+const expArr = () => toArr(DB.expenses);
+function openReport() { rm = today().slice(0, 7); listen('expenses'); listen('sales'); reportSheet(sheet('Aylık rapor', '', '', '', reportSheet)); }
+function repMonth(n) { const [y, m] = rm.split('-').map(Number), d = new Date(y, m - 1 + n, 15); rm = localDateOf(d).slice(0, 7); const o = topSheet(); reportSheet(o); o.el.children[1].scrollTop = 0; }
+function reportSheet(o) {
+  const add = (t, c, v) => { t[c || 'TRY'] = (t[c || 'TRY'] || 0) + v; }, by = {}, ty = {}, inc = {}, sal = {}, exp = {}, pay = {}, net = {}; let unit = 0;
+  const J = live().filter(j => j.status === 'Tamamlandı' && getJobIncomeDate(j).startsWith(rm));
+  J.forEach(j => { const v = (Number(j.price) || 0) * qtyOf(j), k = String(j.drId), t = trl(j.type || 'Belirsiz'); add(inc, j.currency, v); unit += qtyOf(j); by[k] = by[k] || { id: j.drId, name: j.drName || '—', n: 0, s: {} }; by[k].n++; add(by[k].s, j.currency, v); ty[t] = ty[t] || { name: j.type || 'Belirsiz', q: 0 }; ty[t].q += qtyOf(j); });
+  toArr(DB.sales).filter(x => x.status !== 'İptal' && String(x.date || '').startsWith(rm)).forEach(x => add(sal, x.currency, Number(x.total) || 0));
+  const E = expArr().filter(e => String(e.date || '').startsWith(rm)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || newest(a, b)); E.forEach(e => add(exp, e.currency, Number(e.amount) || 0));
+  payArr().filter(p => String(p.date || '').startsWith(rm)).forEach(p => add(pay, p.currency, Number(p.amount) || 0));
+  [[inc, 1], [sal, 1], [exp, -1]].forEach(([t, k]) => Object.entries(t).forEach(([c, v]) => add(net, c, k * v)));
+  const top = x => Math.max(...Object.values(x.s)), row = (k, v, w) => `<div class="row"><span>${k}</span><b ${w ? 'style="font-size:19px"' : ''}>${v}</b></div>`, ready = _got.expenses && _got.sales;
+  o.set('Aylık rapor', '', `<div class="mon"><button class="b" onclick="repMonth(-1)" aria-label="Önceki ay">‹</button><b>${new Date(rm + '-15T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}</b><button class="b" onclick="repMonth(1)" aria-label="Sonraki ay" ${rm >= today().slice(0, 7) ? 'disabled' : ''}>›</button></div>
+    ${ready ? `<div class="box">${row('Biten iş', `${J.length} iş, ${unit} üye`)}${row('İş tutarı', sums(inc))}${Object.keys(sal).length ? row('Satış geliri', sums(sal)) : ''}${row('Gider', sums(exp))}${row('Kalan (gelir − gider)', sums(net), 1)}</div>
+    <div class="box" style="margin-top:10px">${row('Bu ay tahsil edilen', sums(pay))}</div>` : '<div class="sk"></div><div class="sk"></div>'}
+    <h2>Hekimlere göre <em>${Object.keys(by).length}</em></h2><div class="box">${Object.values(by).sort((a, b) => top(b) - top(a) || b.n - a.n).map(x => `<button class="row" onclick="openDoctor(${Number(x.id)})"><span style="flex:1">${escHtml(x.name)}, ${x.n} iş</span><b>${sums(x.s)}</b></button>`).join('') || '<span style="color:var(--mut)">Bu ay biten iş yok.</span>'}</div>
+    <h2>En çok yapılan işler</h2><div class="box">${Object.values(ty).sort((a, b) => b.q - a.q).slice(0, 8).map(x => row(escHtml(x.name), x.q + ' üye')).join('') || '<span style="color:var(--mut)">Bu ay biten iş yok.</span>'}</div>
+    <h2>Giderler <em>${E.length}</em></h2><div class="box">${E.map(e => `<button class="row" onclick="openExp(${Number(e.id)})"><span style="flex:1">${dmy(e.date).slice(0, 5)}, ${escHtml(e.title || e.subcategory || 'Gider')}</span><b>${m$(e.amount, e.currency)}</b></button>`).join('') || '<span style="color:var(--mut)">Bu ay gider yazılmamış.</span>'}</div>`, ready ? '<button class="b p" onclick="openExp()">＋ Gider ekle</button>' : '');
+}
+const subOpts = (c, v) => { const L = (EXPENSE_TYPES[c] || []).slice(); if (v && !L.includes(v)) L.unshift(v); return L.map(t => `<option ${t === v ? 'selected' : ''}>${escHtml(t)}</option>`).join(''); };
+function openExp(id) {
+  const e = id ? DB.expenses[id] : null; if (id && !e) return; const c = e ? e.category || 'Sabit' : 'Sabit', cats = Object.keys(EXPENSE_TYPES); if (!cats.includes(c)) cats.push(c); const pm = ['Nakit', 'Havale/EFT', 'Kredi Kartı', 'Çek', 'Diğer']; if (e && e.payment && !pm.includes(e.payment)) pm.push(e.payment);
+  const o = sheet(e ? 'Gideri düzenle' : 'Gider ekle', '', `<label class="f">Açıklama<input id="g-ti" placeholder="örn. Aralık kirası" value="${escHtml(e ? e.title || '' : '')}"></label><div class="g2"><label class="f">Tutar<input id="g-am" inputmode="decimal" placeholder="0" value="${e ? inNum(e.amount) : ''}"></label><label class="f">Para birimi<select id="g-cu">${curOpts(e && e.currency)}</select></label></div>
+    <div class="g2"><label class="f">Tür<select id="g-ca" onchange="$('g-su').innerHTML=subOpts(this.value)">${cats.map(x => `<option ${x === c ? 'selected' : ''}>${escHtml(x)}</option>`).join('')}</select></label><label class="f">Kalem<select id="g-su">${subOpts(c, e && e.subcategory)}</select></label></div>
+    <label class="f">Tarih<input id="g-da" type="date" value="${escHtml(e ? e.date || '' : today())}"></label><label class="f">Ödeme şekli<select id="g-pa">${pm.map(x => `<option ${e && e.payment === x ? 'selected' : ''}>${escHtml(x)}</option>`).join('')}</select></label><label class="f">Firma / kişi<input id="g-ve" value="${escHtml(e ? e.vendor || '' : '')}"></label><label class="f">Harcayan<select id="g-sp">${collOpts(e && e.spenderId)}</select></label><label class="f">Not<textarea id="g-no">${escHtml(e ? e.note || '' : '')}</textarea></label>${e ? `<button class="b d w" onclick="delExp(${Number(id)})">Gideri sil</button>` : ''}`,
+    `<button class="b" onclick="back()">Vazgeç</button><button class="b p" id="g-ok" onclick="saveExp(${e ? Number(id) : 0})">Kaydet</button>`); o.form = true;
+}
+async function saveExp(id) {
+  const me = topSheet(), sp = techArr().find(t => String(t.id) === $('g-sp').value), now = new Date().toISOString();
+  const v = { date: $('g-da').value, category: $('g-ca').value, subcategory: $('g-su').value, title: $('g-ti').value.trim(), amount: num($('g-am').value), currency: $('g-cu').value, payment: $('g-pa').value, vendor: $('g-ve').value.trim(), note: $('g-no').value.trim(), spenderId: sp ? sp.id : null, spenderName: sp ? sp.name : '' };
+  if (!v.title) return toast('Açıklama yazın', 'error'); if (!(v.amount > 0)) return toast('Tutarı yazın', 'error'); if (!v.date) return toast('Tarihi seçin', 'error');
+  if (id && !DB.expenses[id]) return toast('Bu gider silinmiş', 'error');
+  $('g-ok').disabled = true; const k = id || Date.now();
+  DB.expenses[k] = Object.assign({}, DB.expenses[k], v, { id: k }, id ? { updatedAt: now } : { createdAt: now });
+  if (await saveDB()) { rm = v.date.slice(0, 7); leave(me); toast('Gider kaydedildi', 'success'); } else if ($('g-ok')) $('g-ok').disabled = false;
+}
+async function delExp(id) { const me = topSheet(), e = DB.expenses[id]; if (!e || !await ask('Gider silinsin mi?', `${e.title || ''}, ${money(e.amount, e.currency)}\nGeri alınamaz.`, 'Sil', { danger: true })) return; if (!DB.expenses[id]) return; delete DB.expenses[id]; if (await saveDB()) { leave(me); toast('Gider silindi', 'success'); } }
 
 // ── Mesajlar ──
 let _chats = {};
@@ -474,17 +570,21 @@ function openMessages() { const f = o => { const L = Object.keys(_chats).map(t =
   o.set('Mesajlar', '', L.map(x => `<button class="jc" onclick="openChat('${escHtml(x.t).replace(/[^\w]/g, '')}')"><div class="l1"><b>${escHtml(x.i.name)}</b>${x.u ? `<span class="st bad">${x.u} yeni</span>` : `<span class="due">${dayOf(x.l.timestamp).slice(0, 5)}</span>`}</div><div class="l2">${escHtml((x.l.text || '📎 ' + (x.l.fileName || 'Dosya')).slice(0, 90))}</div></button>`).join('') || empty('Henüz mesaj yok', 'Bir işi ya da hekimi açıp "Yazış" ile başlayın.')); }; f(sheet('Mesajlar', '', '', '', f)); }
 function openChat(t) {
   const i = resolveThreadInfo(t); let n = -1;
-  const f = o => { const M = msgs(t); try { localStorage.setItem('admin_chat_seen_' + t, new Date().toISOString()); } catch (e) {} if (M.length === n) return; n = M.length;
-    o.el.children[1].innerHTML = M.map(m => `<div class="bub ${m.senderRole === 'admin' ? 'me' : ''}">${m.senderRole !== 'admin' ? `<b>${escHtml(m.senderName || '')}</b>\n` : ''}${escHtml(m.text || '')}${m.fileUrl && safeUrl(m.fileUrl) ? `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener">📎 ${escHtml(m.fileName || 'Dosya')}</a>` : ''}<small>${dayOf(m.timestamp)}</small></div>`).join('') || empty('Henüz mesaj yok', 'İlk mesajı aşağıdan yazın.'); o.el.children[1].scrollTop = 1e9; };
-  const o = sheet(i.name, i.sub || '', '', `<input id="c-in" placeholder="Mesaj yazın" onkeydown="if(event.key==='Enter')$('c-go').click()" style="flex:1"><button class="b p" id="c-go" style="flex:none">Gönder</button>`, f); f(o); o.chat = f;
+  const f = o => { const M = msgs(t), b = o.el.children[1], end = n < 0 || b.scrollHeight - b.scrollTop - b.clientHeight < 120 || (M.length && M[M.length - 1].senderRole === 'admin'); if (document.visibilityState === 'visible' && unread(t)) { try { localStorage.setItem('admin_chat_seen_' + t, new Date().toISOString()); } catch (e) {} badge('bd-msg', unreadTotal()); } if (M.length === n) return; n = M.length;
+    o.el.children[1].innerHTML = M.map(m => `<div class="bub ${m.senderRole === 'admin' ? 'me' : ''}">${m.senderRole !== 'admin' ? `<b>${escHtml(m.senderName || '')}</b>\n` : ''}${escHtml(m.text || '')}${m.fileUrl && safeUrl(m.fileUrl) ? `<a href="${safeUrl(m.fileUrl)}" target="_blank" rel="noopener">${/\.(jpe?g|png|gif|webp|heic)$/i.test(m.fileName || '') ? `<img src="${safeUrl(m.fileUrl)}" alt="${escHtml(m.fileName)}" loading="lazy">` : '📎 ' + escHtml(m.fileName || 'Dosya')}</a>` : ''}<small>${dayOf(m.timestamp)}</small></div>`).join('') || empty('Henüz mesaj yok', 'İlk mesajı aşağıdan yazın.'); if (end) b.scrollTop = 1e9; };
+  const o = sheet(i.name, i.sub || '', '', `<label class="b att" aria-label="Fotoğraf ya da dosya gönder">📎<input type="file" id="c-fi" hidden></label><input id="c-in" autocomplete="off" enterkeyhint="send" placeholder="Mesaj yazın" onkeydown="if(event.key==='Enter')$('c-go').click()" style="flex:1"><button class="b p" id="c-go" style="flex:none" onmousedown="event.preventDefault()">Gönder</button>`, f); f(o); o.chat = f;
   $('c-go').onclick = () => { const v = $('c-in').value.trim(); if (!v) return; $('c-in').value = ''; sendMsg(t, v); };
+  $('c-fi').onchange = async ev => {
+    const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; if (f.size > 100 * 1048576) return toast('Dosya 100 MB sınırını aşıyor', 'error');
+    toast('Dosya gönderiliyor…'); try { const r = fbStorage.ref(userStoragePath(`chatFiles/digicad/${t}/${Date.now()}_${f.name}`)); await r.put(f); await sendMsg(t, '', { fileUrl: await r.getDownloadURL(), fileName: f.name }); toast('Dosya gönderildi', 'success'); } catch (e) { toast('Dosya gönderilemedi: ' + e.message, 'error'); }
+  };
 }
-function sendMsg(t, text) { const id = Date.now(); return rtdb.ref(dbPath(`chats/${t}/messages/${id}`)).set({ id, senderRole: 'admin', senderId: 'admin', senderName: 'DIGICAD Dental Laboratuvar', text, timestamp: new Date().toISOString() }).then(() => { const o = _sh[_sh.length - 1]; if (o && o.chat) o.chat(o); }, e => toast('Mesaj gönderilemedi: ' + e.message, 'error')); }
+function sendMsg(t, text, file) { const id = Date.now(); return rtdb.ref(dbPath(`chats/${t}/messages/${id}`)).set({ id, senderRole: 'admin', senderId: 'admin', senderName: 'DIGICAD Dental Laboratuvar', text, ...(file || {}), timestamp: new Date().toISOString() }).then(() => { draw(); }, e => toast('Mesaj gönderilemedi: ' + e.message, 'error')); }
 
 // ── Asistan ──
 let _aiHelperHistory = [{ role: 'bot', text: 'Merhaba! İşler, teslimler, bakiyeler ve makine durumu hakkında soru sorabilirsiniz.' }], _aiBusy = false;
 function openAsistan() {
-  const o = sheet('Asistan', 'Canlı verilerle cevaplar', '', `<input id="a-in" placeholder="Sorunuzu yazın" onkeydown="if(event.key==='Enter')askAi()" style="flex:1"><button class="b p" style="flex:none" onclick="askAi()">Sor</button>`); o.ai = 1; drawAi();
+  const o = sheet('Asistan', 'Canlı verilerle cevaplar', '', `<input id="a-in" placeholder="Sorunuzu yazın" onkeydown="if(event.key==='Enter')askAi()" style="flex:1"><button class="b p" style="flex:none" onmousedown="event.preventDefault()" onclick="askAi()">Sor</button>`); o.ai = 1; drawAi();
 }
 function drawAi() {
   const o = _sh.find(x => x.ai); if (!o) return; const e = o.el.children[1];
@@ -492,12 +592,12 @@ function drawAi() {
 }
 async function askAi(q) {
   q = q || $('a-in').value.trim(); if (!q || _aiBusy) return; $('a-in').value = ''; _aiHelperHistory.push({ role: 'user', text: q }); _aiBusy = true; drawAi();
-  const r = await askAsistanServer(); _aiBusy = false; _aiHelperHistory.push({ role: 'bot', text: r || '⚠️ Asistan sunucusu henüz kurulu değil ya da oturum kapandı.' }); drawAi();
+  let r = null; try { r = await askAsistanServer(); } catch (e) {} _aiBusy = false; _aiHelperHistory.push({ role: 'bot', text: r || '⚠️ Asistan sunucusu henüz kurulu değil ya da oturum kapandı.' }); drawAi();
 }
 
 // ── Menü ──
 function openMenu() {
-  sheet('Menü', (fbAuth.currentUser || {}).email || '', `<button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney()">👁 Tutarları göster / gizle</button>
+  sheet('Menü', (fbAuth.currentUser || {}).email || '', `<button class="b w" style="margin-bottom:10px" onclick="openReport()">📊 Aylık rapor ve giderler</button><button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
     <a class="b w" style="margin-bottom:10px" href="PrimerLab.html" target="_blank" rel="noopener">🖥 Tam Yönetim Sistemi'ni aç</a><button class="b w d" onclick="logout()">Çıkış yap</button>
     <h2>Ana ekrana ekleme</h2><div class="box">iPhone: Safari'de Paylaş, sonra "Ana Ekrana Ekle".<br>Android: Chrome'da ⋮, sonra "Ana ekrana ekle".</div>
     <h2>Sürüm ${escHtml(APP_INFO.versions[0].v)}</h2><div class="box">${APP_INFO.versions.map(v => `<b>${escHtml(v.v)}, ${escHtml(v.d)}</b><ul style="padding-left:18px;margin-bottom:8px">${v.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul>`).join('')}</div>`);
