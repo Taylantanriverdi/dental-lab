@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════
 //  QR TESLİM — kamera açık kalır, arka arkaya okutulur. Biten iş okutulduğu an teslim edilir
 //  (jobs/<id>/deliveredAt). Makyajdaki ya da son onayı beklenen iş aynı anda
-//  Tamamlandı da olur. Makyaja gelmemiş işte önce "Emin misiniz?" diye sorulur. Yönetici onayı beklenmez. (deliveryRequest yalnız eski kayıtlarda kalmıştır.)
+//  Tamamlandı da olur. Makyaja gelmemiş iş (tasarım, kazıma) teslim edilemez. Yönetici onayı beklenmez. (deliveryRequest yalnız eski kayıtlarda kalmıştır.)
 // ═══════════════════════════════════════════════════════
 let _jobsReady = false, allJobsList = [], _tsJobId = null, _appStarted = false;
 function startApp() {
@@ -110,22 +110,22 @@ function tsScanned(id) {
   const who = j.patient || 'İsimsiz', st = j.status || 'Bekliyor';
   const open = _open(j);
   if (!open.length) { tsResult('warn', who, `Zaten teslim edildi: ${fmtLocalDay(j.deliveredAt)} ${tsClock(j.deliveredAt)}`); return; }
-  if (j.deliveredAt ? _ready(j).length : TS_OK.includes(st)) { tsGive(j); return; }
-  TQ.ask = Number(j.id);
-  tsResult('warn', who, j.deliveredAt ? `Bu iş teslim edilmiş. Kalan ${open.length} kalem de teslim edilsin mi? (${open.map(x => `${x.type || '—'}: ${x.status || 'Bekliyor'}`).join(', ')})` : `Bu iş henüz makyaja gelmedi, şu an: ${st}. Teslim etmek istediğinize emin misiniz?`, true);
+  if (_ready(j).length) { tsGive(j); return; }
+  const rest = _ready(j, true);   // kartın kendi kalemi değil ama aynı siparişin makyajdaki kalemleri
+  if (rest.length) { TQ.ask = Number(j.id); tsResult('warn', who, `${j.deliveredAt ? 'Bu iş teslim edilmiş' : `Bu kalem henüz ${st}`}. Siparişin makyajdaki ${rest.length} kalemi teslim edilsin mi? (${rest.map(x => x.type || '—').join(', ')})`, true); return; }
+  tsResult('err', who, j.deliveredAt ? `Bu iş teslim edilmiş. Kalan ${open.length} kalem henüz makyaja gelmedi, teslim edilemez.` : `TESLİM EDİLEMEZ. İş henüz makyaja gelmedi, şu an: ${st}.`);
 }
 function tsAsk(yes) {
   const j = findJob(TQ.ask); TQ.ask = null; TQ.seen = Date.now();
   if (!yes || !j) { tsResult('', 'Kartı okutun', 'Teslim edilmedi.'); return; }
   tsGive(j, true);
 }
-// Sorusuz teslim edilen aşamalar
+// Yalnız bu aşamalardaki işler teslim edilebilir
 const TS_OK = ['Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
 const _open = j => [j].concat(tsSiblings(j)).filter(x => !x.deliveredAt);
 // Bu okutmayla birlikte teslim edilen kalemler: kendisi, aynı siparişin bitmiş kalemleri ve onunla aynı aşamada olanlar
-function _ready(j, sure) {
-  if (sure && j.deliveredAt) return _open(j);
-  return _open(j).filter(x => x.status === 'Tamamlandı' || x.status === 'Tamamlama Onayı' || (!j.deliveredAt && (x.status || 'Bekliyor') === (j.status || 'Bekliyor') && (sure || TS_OK.includes(j.status))));
+function _ready(j, all) {
+  return _open(j).filter(x => TS_OK.includes(x.status) && (all || x.status !== 'Makyajda' || (!j.deliveredAt && j.status === 'Makyajda')));
 }
 // Teslimde yazılan alanlar: henüz tamamlanmamışsa iş aynı anda tamamlanır
 function deliverFields(j, now, by) {
@@ -249,20 +249,20 @@ function renderJob() {
   _tsJobId = Number(j.id);
   document.getElementById('ts-jt').textContent = `${j.patient || '—'} · #${j.id}`;
   let note = '';
-  if (!j.deliveredAt && !TS_OK.includes(j.status)) note = `<div class="ts-note">Bu iş henüz <b>makyaja gelmedi</b> (durum: ${escHtml(j.status || 'Bekliyor')}).</div>`;
+  if (!j.deliveredAt && !TS_OK.includes(j.status)) note = `<div class="ts-note">Bu iş henüz <b>makyaja gelmedi</b> (durum: ${escHtml(j.status || 'Bekliyor')}). Teslim edilemez.</div>`;
   const notReady = tsSiblings(j).filter(x => !x.deliveredAt && !TS_OK.includes(x.status));
   if (notReady.length) note += `<div class="ts-note">⚠️ Bu siparişin <b>${notReady.length} kalemi</b> henüz hazır değil: ${notReady.map(x => escHtml(x.type || '—') + ' (' + escHtml(x.status || 'Bekliyor') + ')').join(', ')}</div>`;
   b.innerHTML = note + `<div class="ts-paper">${paperHtml(j)}</div>` + filesHtml(j);
   if (j.deliveredAt) f.innerHTML = `<button class="ts-do" disabled>✅ Teslim edildi, ${fmtLocalDay(j.deliveredAt)}</button>` + (fmtLocalDay(j.deliveredAt) === fmtLocalDay(new Date().toISOString()) ? '<button type="button" class="ts-back" onclick="tsUndeliver()">↩ Teslimi geri al</button>' : '');
+  else if (!TS_OK.includes(j.status)) f.innerHTML = '<button class="ts-do" disabled>🚚 Teslim edilemez</button>';
   else f.innerHTML = `<button class="ts-do" id="ts-do" onclick="tsJobGive()">🚚 Teslim edildi</button>`;
 }
 // Aynı siparişin öbür kalemleri (kâğıtta birlikte yazar, birlikte teslim edilir)
 function tsSiblings(j) { return j.orderGroupId ? allJobsList.filter(x => x.orderGroupId === j.orderGroupId && Number(x.id) !== Number(j.id)) : []; }
 async function tsJobGive() {
-  const j = findJob(_tsJobId); if (!j || j.deliveredAt) return; const sure = !TS_OK.includes(j.status);
-  if (sure && !confirm(`"${j.patient || 'Bu iş'}" henüz makyaja gelmedi (${j.status || 'Bekliyor'}). Teslim etmek istediğinize emin misiniz?`)) return;
+  const j = findJob(_tsJobId); if (!j || j.deliveredAt || !TS_OK.includes(j.status)) return;
   document.querySelectorAll('#ts-jf .ts-do').forEach(b => { b.disabled = true; });
-  if (await tsGive(j, sure)) toast('🚚 Teslim edildi', 'success'); else renderJob();
+  if (await tsGive(j)) toast('🚚 Teslim edildi', 'success'); else renderJob();
 }
 async function tsUndeliver() {
   const j = findJob(_tsJobId); if (!j || !j.deliveredAt) return;

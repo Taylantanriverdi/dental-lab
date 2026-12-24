@@ -6054,6 +6054,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.30.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa Bitti düğmesi kapalıdır; önce makyaja gelmesi gerekir."]},
   {"v": "2.30.3", "d": "23.12.2026", "t": "Makine ve disk listesi doğrudan açılır", "items": ["Makineye al ve makine düzeltme pencerelerinde kutuya tıklayınca son kullanılanların hepsi açılır; önce silmek gerekmez."]},
   {"v": "2.30.2", "d": "23.12.2026", "t": "İş satırındaki düğmeler tam görünür", "items": ["İşlerim listesinde sağdaki düğmeler kesiliyordu; satır artık her ekran genişliğine sığar.", "Liste geniş ekranda daha geniş kullanılır, dar pencerede satırlar karta dönüşür."]},
   {"v": "2.30.1", "d": "21.12.2026", "t": "Genel denetim: hata düzeltmeleri", "items": ["Kazımaya ya da makyaja geri dönen iş aynı anda 'Bugün biten'de de sayılmıyor.", "Kazımacı işi QR ile makyaja geçirince kazıma kaydı da kapanır ve Bugün biten'de görünür."]},
@@ -6471,13 +6472,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     else if(!ic) h+='<div class="tq-note">Dış teknisyen olarak durumu laboratuvar günceller.</div>';
     else{
       if(j.status==='Tamamlama Onayı') h+='<div class="tq-note">İş son kontrolde (yönetici onayı bekliyor).</div>';
-      h+='<div class="tq-st">'+STS.map(function(s){var cur=j.status===s[0];return '<button type="button" class="'+(cur?'cur':'')+'" '+(cur||done?'disabled':'')+' onclick="tqSet(\''+s[0]+'\')">'+s[1]+'</button>';}).join('')+'</div>';
+      h+='<div class="tq-st">'+STS.map(function(s){var cur=j.status===s[0], no=s[0]==='Tamamlama Onayı'&&!cur&&j.status!=='Makyajda';return '<button type="button" class="'+(cur?'cur':'')+'" '+(cur||done||no?'disabled':'')+(no?' style="opacity:.45" title="İş önce makyaja gelmeli"':'')+' onclick="tqSet(\''+s[0]+'\')">'+s[1]+'</button>';}).join('')+'</div>';
     }
     h+='<div class="tq-row"><button type="button" onclick="tqJobClose();tqOpen()">📷 Sonraki kart</button><button type="button" onclick="tqJobClose()">Kapat</button></div>';
     c.innerHTML=h;
   }
   window.tqSet=function(st){
     if(TQ.jobId==null) return;
+    var jj=find(TQ.jobId); if(st==='Tamamlama Onayı' && (!jj||jj.status!=='Makyajda')){ toast('Bu iş henüz makyaja gelmedi, bitti yapılamaz','error'); render(); return; }
     if(st==='Tamamlama Onayı' && !confirm('İş son kontrole (yönetici onayına) gönderilsin mi?')) return;
     techSetStatus(TQ.jobId, st); setTimeout(render,600);
   };

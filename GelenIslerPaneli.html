@@ -3013,7 +3013,7 @@ async function handleScannedText(text) {
   if (tg.pending) { showScanResult('err', who, 'Yönetici onayı bekliyor — onaylanınca aşaması değiştirilebilir'); scanFeedback('err'); return; }
   if (_scanMode === 'deliver') {
     if (j.deliveredAt) { showScanResult('warn', `${who}`, `Zaten teslim edildi (${fmtLocalDay(j.deliveredAt)})`); scanFeedback('warn'); return; }
-    if (!['Makyajda', 'Tamamlama Onayı', 'Tamamlandı'].includes(j.status) && !confirm(`"${j.patient || 'Bu iş'}" henüz makyaja gelmedi (${j.status || 'Bekliyor'}). Teslim etmek istediğinize emin misiniz?`)) { _scanSeen[id] = Date.now() + 3000; return; }
+    if (!['Makyajda', 'Tamamlama Onayı', 'Tamamlandı'].includes(j.status)) { showScanResult('err', `${who}`, `Teslim edilemez, iş henüz makyaja gelmedi (${j.status || 'Bekliyor'})`); scanFeedback('err'); return; }
     const at = new Date().toISOString(), upd = { deliveredAt: at, deliveredBy: 'Personel (QR)', deliveryRequest: null };
     // Son onayı beklenen iş teslimle birlikte tamamlanır (QR Teslim uygulamasıyla aynı kural)
     if (j.status !== 'Tamamlandı') Object.assign(upd, { status: 'Tamamlandı', statusUpdatedAt: at, statusUpdatedBy: 'Personel (QR)', completedAt: at, completionApprovedBy: 'Personel (QR)', completionApprovedAt: at, submittedForApprovalAt: null });
@@ -3024,6 +3024,7 @@ async function handleScannedText(text) {
   const st = _scanMode;
   if (j.status === 'Tamamlandı') { showScanResult('err', `${who}`, 'Bu iş tamamlanmış — aşaması buradan değiştirilemez'); scanFeedback('err'); return; }
   if (j.status === st) { showScanResult('warn', `${who}`, `Zaten ${TRACK_STATUS_LABEL[st] || st}`); scanFeedback('warn'); return; }
+  if (st === 'Tamamlama Onayı' && j.status !== 'Makyajda') { showScanResult('err', `${who}`, `Bitti yapılamaz, iş henüz makyaja gelmedi (${j.status || 'Bekliyor'})`); scanFeedback('err'); return; }
   return applyScanUpdate(j, statusUpdateFor(j, st, 'QR istasyonu'), TRACK_STATUS_LABEL[st] || st);
 }
 async function applyScanUpdate(j, upd, label) {
@@ -3115,7 +3116,7 @@ function renderQrLive(j, pending) {
       ${canSendToMill(j) ? '' : `<button type="button" class="btn btn-success btn-sm" onclick="approveDesign(${Number(j.id)})">✅ Tasarımı Onayla</button>`}
       <button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#C8963E" onclick="requestDesignRevision(${Number(j.id)})">↩ Revizyon İste</button></div>`;
   if (!pending && !done) h += `<div class="qj-sec">Durumu güncelle</div>
-      <div class="qj-status">${TRACK_STATUSES.map(st => `<button type="button" class="${j.status === st ? 'cur' : ''}" aria-pressed="${j.status === st}" onclick="setJobStatus(${Number(j.id)}, '${st}')">${escHtml(TRACK_STATUS_LABEL[st] || st)}</button>`).join('')}</div>`;
+      <div class="qj-status">${TRACK_STATUSES.map(st => `<button type="button" class="${j.status === st ? 'cur' : ''}" aria-pressed="${j.status === st}" ${!_qrFromList && st === 'Tamamlama Onayı' && !['Makyajda', st].includes(j.status) ? 'disabled style="opacity:.45" title="İş önce makyaja gelmeli"' : ''} onclick="setJobStatus(${Number(j.id)}, '${st}')">${escHtml(TRACK_STATUS_LABEL[st] || st)}</button>`).join('')}</div>`;
   h += qrFilesSection(j);
   if (!done) h += `<div class="qj-up">
       <span class="gx-z"><button type="button" class="btn btn-outline btn-sm" title="Ya da dosyaları kopyalayıp bu düğmenin üzerinde Ctrl+V" onclick="document.getElementById('qj-scan-up').click()">📤 Tarama ekle</button><input type="file" id="qj-scan-up" data-paste="Tarama" multiple style="display:none" onchange="onProcessingScanFilesPicked(${Number(j.id)}, this.files)"></span>
@@ -4785,6 +4786,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa bitti ya da teslim edildi yapılamaz; önce makyaja gelmesi gerekir."]},
   {"v": "2.28.3", "d": "24.12.2026", "t": "QR teslimde emin misiniz sorusu", "items": ["Teslim kipinde makyajdaki iş sorusuz teslim edilir; makyaja gelmemiş iş için emin misiniz diye sorulur."]},
   {"v": "2.28.2", "d": "24.12.2026", "t": "QR ile doğrudan teslim", "items": ["Tarayıcının Teslim kipinde okutulan iş, son onayı beklense bile doğrudan tamamlandı ve teslim edildi olur. Makyajdaki iş için bittiği sorulur."]},
   {"v": "2.28.1", "d": "22.12.2026", "t": "İş Takibi: son gelen iş en üstte", "items": ["İş Takibi listesinde son gelen iş ilk sırada görünür; gecikenler yine kırmızı noktayla işaretli ve Geciken düğmesiyle süzülür.", "Satırlardaki 3D düğmesi ekranın üstünde şerit olarak görünüyordu; her işin kendi satırına döndü.", "Teslim tarihi artık kesilmeden tam görünür."]},
