@@ -2940,6 +2940,7 @@ function closeScanner() {
 async function scanTick() {
   if (_scanBusy) return;
   const v = document.getElementById('scan-video');
+  if (v && v.paused && _scanStream) v.play().catch(() => {});
   if (!v || v.readyState < 2 || !v.videoWidth) return;
   _scanBusy = true;
   try {
@@ -2999,7 +3000,7 @@ async function handleScannedText(text) {
   const now = Date.now();
   if (!id) { if (now - _scanBadAt > 2000) { _scanBadAt = now; showScanResult('err', 'Bu bir iş kartı değil', 'DIGICAD iş kartındaki QR\'ı okutun'); scanFeedback('err'); } return; }
   // Aynı kart çerçevede durdukça (ya da geri alındıktan hemen sonra) tekrar işlenmesin
-  if (now < (_scanSeen[id] || 0)) return;
+  if (now < (_scanSeen[id] || 0)) { _scanSeen[id] = Math.max(_scanSeen[id], now + 3000); return; }
   _scanSeen[id] = now + 3000;
   const tg = findQrTarget(id);
   if (!tg) { showScanResult('err', `İş #${id} bulunamadı`, 'Silinmiş olabilir'); scanFeedback('err'); return; }
@@ -4786,6 +4787,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.5", "d": "24.12.2026", "t": "QR tarayıcı düzeltmesi", "items": ["Geri alınan kart hâlâ kameradaysa kendiliğinden yeniden işlenmez; görüntü durursa devam ettirilir."]},
   {"v": "2.28.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa bitti ya da teslim edildi yapılamaz; önce makyaja gelmesi gerekir."]},
   {"v": "2.28.3", "d": "24.12.2026", "t": "QR teslimde emin misiniz sorusu", "items": ["Teslim kipinde makyajdaki iş sorusuz teslim edilir; makyaja gelmemiş iş için emin misiniz diye sorulur."]},
   {"v": "2.28.2", "d": "24.12.2026", "t": "QR ile doğrudan teslim", "items": ["Tarayıcının Teslim kipinde okutulan iş, son onayı beklense bile doğrudan tamamlandı ve teslim edildi olur. Makyajdaki iş için bittiği sorulur."]},

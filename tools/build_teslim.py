@@ -34,6 +34,7 @@ _g='\n'.join(L); _u=_g.index('// ── Otomatik güncelleme'); UPDATER=_g[_u:_g
 assert '#ts-job.open' in UPDATER
 APPINFO='''const APP_INFO = {
  "versions": [
+  {"v": "2.3.1", "d": "24.12.2026", "t": "Geri al düzeltildi", "items": ["Geri al denince kamera donmaz; onay düğmenin üstünde ikinci dokunuşla alınır.", "Geri alınan kart hâlâ kameradaysa kendiliğinden yeniden teslim edilmez.", "Görüntü herhangi bir nedenle durursa kamera kendini yeniden başlatır."]},
   {"v": "2.3.0", "d": "24.12.2026", "t": "Yalnız makyajdaki işler teslim edilir", "items": ["Sırada, tasarımda ve kazımada olan işler QR ile teslim edilemez; okutulunca kırmızı uyarı ve işin aşaması görünür.", "Makyajdaki, son onayı beklenen ve tamamlanmış işler sorusuz teslim edilir."]},
   {"v": "2.2.0", "d": "24.12.2026", "t": "Makyaja gelmemiş işte emin misiniz sorusu", "items": ["Makyajdaki, son onayı beklenen ve tamamlanmış işler okutulunca sorusuz teslim edilir.", "Makyaja gelmemiş iş okutulunca aşaması gösterilir ve emin misiniz diye sorulur; evet denirse teslim edilir."]},
   {"v": "2.1.0", "d": "24.12.2026", "t": "Okutulan her teslim doğrudan geçer", "items": ["Son onayı beklenen ve makyajda olup bitti denen işler de okutulunca doğrudan tamamlandı ve hekime teslim edildi olur; yönetici onayı beklenmez.", "Geri al, işi okutulmadan önceki aşamasına döndürür."]},
