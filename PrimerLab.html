@@ -1505,6 +1505,7 @@ body{background:var(--bg)}
         <div class="filter-row" style="margin:0">
           <input type="text" class="inp" placeholder="🔍 Ara..." id="jobs-search" oninput="renderJobs()" style="width:200px">
           <select class="inp" id="jobs-doctor" onchange="renderJobs()" style="width:200px" title="Hekime göre süz"><option value="">👨‍⚕️ Tüm hekimler</option></select>
+          <select class="inp" id="jobs-tech" onchange="renderJobs()" style="width:200px" title="Teknisyene göre süz"><option value="">🔧 Tüm teknisyenler</option></select>
           <select class="inp" id="jobs-status-filter" onchange="renderJobs()">
             <option value="">Tüm Durumlar</option>
             <option value="__design">🎨 Tasarım Geldi (kontrol)</option>
@@ -1528,6 +1529,7 @@ body{background:var(--bg)}
         <div class="filter-row" style="margin:0">
           <input type="text" class="inp" placeholder="🔍 Ara..." id="done-search" oninput="renderDoneJobs()" style="width:200px">
           <select class="inp" id="done-doctor" onchange="renderDoneJobs()" style="width:210px" title="Hekime göre süz"><option value="">👨‍⚕️ Tüm hekimler</option></select>
+          <select class="inp" id="done-tech" onchange="renderDoneJobs()" style="width:200px" title="Teknisyene göre süz"><option value="">🔧 Tüm teknisyenler</option></select>
           <input type="date" class="inp" id="done-start" onchange="renderDoneJobs()">
           <input type="date" class="inp" id="done-end" onchange="renderDoneJobs()">
           <button class="btn btn-outline btn-sm" onclick="exportDonePDF()" title="Listeyi PDF rapor olarak al">📄 PDF</button>
@@ -5417,13 +5419,16 @@ function renderJobs(resetFilter) {
     if (sf) sf.value = '';
     if (sq) sq.value = '';
     const sd = document.getElementById('jobs-doctor'); if (sd) sd.value = '';
+    const st = document.getElementById('jobs-tech'); if (st) st.value = '';
   }
   const q  = (document.getElementById('jobs-search')?.value||'').toLowerCase();
   const sf = document.getElementById('jobs-status-filter')?.value||'';
   let list = jobArr().filter(j => j.status !== 'Tamamlandı' && !j.deleted).sort((a,b) => b.id-a.id);
-  doneFillDoctorSelect(list, 'jobs-doctor');
+  doneFillDoctorSelect(list, 'jobs-doctor'); fillTechSelect(list, 'jobs-tech');
   const jdr = document.getElementById('jobs-doctor')?.value || '';
   if (jdr) list = list.filter(j => doneDoctorKey(j) === jdr);
+  const jte = document.getElementById('jobs-tech')?.value || '';
+  if (jte) list = list.filter(j => jobTechKey(j) === jte);
   if (q)  list = list.filter(j => (j.drName||'').toLowerCase().includes(q)||(j.patient||'').toLowerCase().includes(q));
   if (sf === '__design') list = list.filter(isDesignSubmitted);
   else if (sf === '__declined') list = list.filter(j => j.techId && j.techDeclinedAt);
@@ -5492,14 +5497,29 @@ function doneFillDoctorSelect(all, selId) {
   sel.innerHTML = '<option value="">👨‍⚕️ Tüm hekimler</option>' + items.map(([k, n]) => `<option value="${escHtml(k)}">${escHtml(n)}</option>`).join('');
   if (m.has(cur)) sel.value = cur;
 }
+// Teknisyen süzgeci — hekim süzgeciyle aynı davranır; ad teknisyen kaydındaki güncel addır
+function jobTechKey(j) { return j.techId ? 'id:' + j.techId : (String(j.techName || '').trim() ? 'n:' + String(j.techName).trim().toLocaleLowerCase('tr-TR') : 'none'); }
+function fillTechSelect(all, selId) {
+  const sel = document.getElementById(selId); if (!sel) return;
+  const names = new Map(techArr().map(t => [String(t.id), t.name])), m = new Map(); let none = false;
+  all.forEach(j => { const k = jobTechKey(j); if (k === 'none') none = true; else if (!m.has(k)) m.set(k, String(names.get(String(j.techId)) || j.techName || '—').trim() || '—'); });
+  const items = [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'tr')); if (none) items.push(['none', 'Atanmamış']);
+  const sig = items.map(x => x[0] + '|' + x[1]).join('\n');
+  if (sel.dataset.sig === sig) return;
+  const cur = sel.value; sel.dataset.sig = sig;
+  sel.innerHTML = '<option value="">🔧 Tüm teknisyenler</option>' + items.map(([k, n]) => `<option value="${escHtml(k)}">${escHtml(n)}</option>`).join('');
+  if (items.some(x => x[0] === cur)) sel.value = cur;
+}
 function renderDoneJobs() {
   const q = (document.getElementById('done-search')?.value||'').toLowerCase();
   const s = document.getElementById('done-start')?.value;
   const e = document.getElementById('done-end')?.value;
   let list = jobArr().filter(j => j.status==='Tamamlandı' && !j.deleted).sort((a,b) => doneSortKey(b).localeCompare(doneSortKey(a)) || b.id-a.id);
-  doneFillDoctorSelect(list);
+  doneFillDoctorSelect(list); fillTechSelect(list, 'done-tech');
   const dsel = document.getElementById('done-doctor')?.value || '';
   if (dsel) list = list.filter(j => doneDoctorKey(j) === dsel);
+  const dte = document.getElementById('done-tech')?.value || '';
+  if (dte) list = list.filter(j => jobTechKey(j) === dte);
   if (q) list = list.filter(j => (j.drName||'').toLowerCase().includes(q)||(j.patient||'').toLowerCase().includes(q)||(j.type||'').toLowerCase().includes(q));
   if (s) list = list.filter(j => j.dateout >= s);
   if (e) list = list.filter(j => j.dateout <= e);
@@ -14394,6 +14414,8 @@ function exportJobsPDF() {
     (j.type||'').toLowerCase().includes(q));
   const jdr = document.getElementById('jobs-doctor')?.value || '';
   if (jdr) list = list.filter(j => doneDoctorKey(j) === jdr);
+  const jte = document.getElementById('jobs-tech')?.value || '';
+  if (jte) list = list.filter(j => jobTechKey(j) === jte);
   if (status === '__design') list = list.filter(isDesignSubmitted);
   else if (status === '__declined') list = list.filter(j => j.techId && j.techDeclinedAt);
   else if (status) list = list.filter(j => j.status === status);
@@ -14438,6 +14460,7 @@ function exportJobsPDF() {
   const filterInfo = [
     q ? `Arama: "${q}"` : '',
     jdr ? `Hekim: ${document.getElementById('jobs-doctor').selectedOptions[0].text}` : '',
+    jte ? `Teknisyen: ${document.getElementById('jobs-tech').selectedOptions[0].text}` : '',
     status ? `Durum: ${document.getElementById('jobs-status-filter').selectedOptions[0].text}` : ''
   ].filter(x=>x).join(' · ') || 'Tüm aktif işler';
 
@@ -14455,6 +14478,8 @@ function exportDonePDF() {
   let list = jobArr().filter(j => !j.deleted && j.status === 'Tamamlandı');
   const dsel = document.getElementById('done-doctor')?.value || '';
   if (dsel) list = list.filter(j => doneDoctorKey(j) === dsel);
+  const dte = document.getElementById('done-tech')?.value || '';
+  if (dte) list = list.filter(j => jobTechKey(j) === dte);
   if (q) list = list.filter(j =>
     (j.drName||'').toLowerCase().includes(q) ||
     (j.patient||'').toLowerCase().includes(q) ||
@@ -14496,6 +14521,8 @@ function exportDonePDF() {
 
   const filterInfo = [
     q ? `Arama: "${q}"` : '',
+    dsel ? `Hekim: ${document.getElementById('done-doctor').selectedOptions[0].text}` : '',
+    dte ? `Teknisyen: ${document.getElementById('done-tech').selectedOptions[0].text}` : '',
     start ? `Başlangıç: ${fmtDate(start)}` : '',
     end ? `Bitiş: ${fmtDate(end)}` : ''
   ].filter(x=>x).join(' · ') || 'Tüm tamamlanan işler';
@@ -15923,6 +15950,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.41.0", "d": "24.12.2026", "t": "Teknisyene göre süzme", "items": ["Devam Eden İşler ve Tamamlanan İşler listelerinde hekim seçiminin yanına teknisyen seçimi eklendi; teknisyeni atanmamış işler de ayrıca seçilebilir.", "PDF raporu seçili teknisyene göre çıkar."]},
   {"v": "2.40.5", "d": "24.12.2026", "t": "QR teslimde onay kalktı", "items": ["QR ile okutulan işler, son onayı beklense bile doğrudan tamamlandı ve hekime teslim edildi olur. Teslim Onayı listesinde yalnız önceden bildirilmiş işler kalır."]},
   {"v": "2.40.4", "d": "23.12.2026", "t": "QR ile doğrudan teslim", "items": ["Tamamlanmış işler QR Teslim uygulamasında okutulunca onay beklemeden teslim edildi olur. Teslim Onayı listesine yalnız bitişi henüz onaylanmamış işler düşer.", "Okutulmuş bir işin bitişini onaylayınca teslimi de tamamlanır; ikinci kez onay gerekmez."]},
   {"v": "2.40.3", "d": "23.12.2026", "t": "Listede üye sayısı", "items": ["Devam Eden İşler ve Tamamlanan İşler listelerinde İş ile Teknisyen arasına Üye sütunu eklendi.", "Devam Eden İşler PDF raporu artık seçili hekime göre süzülür ve ekrandaki sırayla çıkar."]},
