@@ -116,7 +116,8 @@ tr:last-child td{border-bottom:none}
 .login-error{background:#fef2f2;border:1px solid #fecaca;color:var(--danger);font-size:12px;font-weight:600;
   padding:9px 12px;border-radius:9px;margin-bottom:14px;display:none}
 .login-hint{font-size:11px;color:var(--text-soft);text-align:center;margin-top:16px;line-height:1.6}
-.btn-primary.wide{width:100%}
+.btn-primary.wide{width:100%;justify-content:center}
+.login-switch{display:block;margin:14px auto 0;border:0;background:none;color:var(--primary);font:inherit;font-size:13px;font-weight:700;padding:10px;cursor:pointer;text-decoration:underline}
 
 #loading-overlay{position:fixed;inset:0;background:var(--bg);z-index:3000;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:14px}
@@ -775,10 +776,10 @@ body{background:var(--bg)}
   <div class="login-card">
     <div class="login-logo">🔧</div>
     <div class="login-title" id="login-title-text">Teknisyen Portalı Girişi</div>
-    <div class="login-sub">DIGICAD Dental Laboratuvarı tarafından size verilen kullanıcı adı ve şifre ile giriş yapın</div>
+    <div class="login-sub" id="login-sub-text">DIGICAD Dental Laboratuvarı tarafından size verilen kullanıcı adı ve şifre ile giriş yapın</div>
     <div class="login-error" id="login-error"></div>
     <form id="login-form" autocomplete="on" onsubmit="event.preventDefault();techLogin()">
-    <div class="field">
+    <div class="field" id="login-user-field">
       <label class="f-label">Kullanıcı Adı</label>
       <input type="text" id="login-username" name="username" class="inp" placeholder="kullanıcı adınız" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('login-password').focus()}">
     </div>
@@ -789,7 +790,7 @@ body{background:var(--bg)}
     <label class="remember-row" style="display:flex;align-items:center;gap:8px;margin:2px 0 12px;font-size:14px;cursor:pointer;user-select:none;color:inherit"><input type="checkbox" id="remember-me" checked style="width:18px;height:18px;accent-color:#0E6B6B;margin:0"> Beni hatırla <span style="font-size:12px;opacity:.65">(bu cihazda tekrar şifre sorma)</span></label>
     <button type="submit" class="btn btn-primary wide" id="login-btn">🔐 Giriş Yap</button>
     </form>
-    <div class="login-hint">Kullanıcı adı ve şifreniz yoksa laboratuvarınızla iletişime geçip Teknisyen Portalı girişi tanımlanmasını isteyin.</div>
+    <div class="login-hint" id="login-hint-text">Kullanıcı adı ve şifreniz yoksa laboratuvarınızla iletişime geçip Teknisyen Portalı girişi tanımlanmasını isteyin.</div>
   </div>
 </div>
 
@@ -1227,14 +1228,24 @@ async function applyRemember() {
   try { await fbAuth.setPersistence(on ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); } catch (e) {}
 }
 document.addEventListener('DOMContentLoaded', initRememberBox);
-document.addEventListener('DOMContentLoaded', () => {
+// Kazıma / Makyaj linkinde yalnız şifre sorulur (kullanıcı adı kendiliğinden "personel").
+// Kendi hesabı olan teknisyen alttaki bağlantıyla kullanıcı adını yazabilir; o cihazda öyle hatırlanır.
+let _loginStaff = null, _loginTexts = null;
+function applyLoginMode(staff) {
   if (!staffStationAllowed()) return;
-  const t = document.getElementById('login-title-text'); if (!t || document.getElementById('staff-login-hint')) return;
-  const h = document.createElement('div'); h.id = 'staff-login-hint';
-  h.style.cssText = 'margin:8px auto 0;max-width:320px;padding:8px 10px;border-radius:9px;background:#E1EFEC;color:#0E6B6B;font-size:12.5px;line-height:1.4;text-align:center';
-  h.innerHTML = 'Laboratuvar personeli: kullanıcı adı <b>personel</b>, şifre Gelen İşler Paneli\'nin personel şifresi.';
-  (t.nextElementSibling || t).insertAdjacentElement('afterend', h);
-});
+  const g = id => document.getElementById(id), sub = g('login-sub-text'), hint = g('login-hint-text'), u = g('login-username'); if (!sub || !u) return;
+  if (!_loginTexts) _loginTexts = [sub.textContent, hint.textContent];
+  if (staff === undefined) { if (_loginStaff === null) { let l = ''; try { l = normUser(credLastUser()); } catch (e) {} _loginStaff = !l || l === STAFF_STATION_ID; } }
+  else if (staff !== _loginStaff) { _loginStaff = staff; u.value = ''; g('login-password').value = ''; g('login-error').style.display = 'none'; }
+  g('login-user-field').style.display = _loginStaff ? 'none' : '';
+  if (_loginStaff) u.value = STAFF_STATION_ID; else if (normUser(u.value) === STAFF_STATION_ID) u.value = '';
+  sub.textContent = _loginStaff ? 'Personel şifrenizi yazın' : _loginTexts[0];
+  hint.textContent = _loginStaff ? 'Şifre, İş Takibi panelindeki personel şifresiyle aynıdır.' : _loginTexts[1];
+  let b = g('login-switch');
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'login-switch'; b.className = 'login-switch'; b.onclick = () => { applyLoginMode(!_loginStaff); g(_loginStaff ? 'login-password' : 'login-username').focus(); }; hint.insertAdjacentElement('afterend', b); }
+  b.textContent = _loginStaff ? 'Kendi kullanıcı adımla gir' : 'Yalnız personel şifresiyle gir';
+}
+document.addEventListener('DOMContentLoaded', () => applyLoginMode());
 document.addEventListener('DOMContentLoaded', () => {
   if (!MILL_MODE) return;
   const ht = document.querySelector('.h-title'); if (ht) ht.textContent = 'Kazıma Paneli';
@@ -1822,6 +1833,7 @@ async function credOnLoginScreen(userInputId, passInputId, loginFn, btnHostId) {
 function credUse(c, userInputId, passInputId, loginFn, submit) {
   const u = userInputId && document.getElementById(userInputId), p = document.getElementById(passInputId);
   if (!credAllowed(c.u)) return;
+  if (c.u && staffStationAllowed()) { const own = normUser(c.u) !== STAFF_STATION_ID; if (own === !!_loginStaff && (own || !normUser(u && u.value))) applyLoginMode(!own); }   // kayıtlı hesap hangisiyse o giriş biçimi
   // Kullanıcının yazdığı farklı bir adın üstüne yazma
   if (u && u.value && c.u && u.value.trim().toLocaleLowerCase('tr-TR') !== String(c.u).trim().toLocaleLowerCase('tr-TR')) return;
   if (u && c.u) u.value = c.u;
@@ -1833,7 +1845,8 @@ function showLoginScreen() {
   document.getElementById('login-wrap').classList.remove('hidden');
   document.getElementById('app-screen').classList.add('hidden');
   document.getElementById('header-session').classList.add('hidden');
-  document.getElementById('login-username').focus();
+  applyLoginMode();
+  document.getElementById(_loginStaff ? 'login-password' : 'login-username').focus();
   setTimeout(() => credOnLoginScreen('login-username', 'login-password', techLogin, 'login-form'), 0);
 }
 function showLoginError(msg) {
@@ -1843,10 +1856,10 @@ function showLoginError(msg) {
 }
 
 async function techLogin() {
-  const u = normUser(document.getElementById('login-username').value);
+  const u = _loginStaff && staffStationAllowed() ? STAFF_STATION_ID : normUser(document.getElementById('login-username').value);
   const p = document.getElementById('login-password').value;
   document.getElementById('login-error').style.display = 'none';
-  if (!u || !p) { showLoginError('Kullanıcı adı ve şifre zorunludur.'); return; }
+  if (!u || !p) { showLoginError(u === STAFF_STATION_ID ? 'Şifrenizi yazın.' : 'Kullanıcı adı ve şifre zorunludur.'); return; }
   if (u === STAFF_STATION_ID && staffStationAllowed()) { await staffStationLogin(p); return; }
   if (u === STAFF_STATION_ID) { showLoginError('"personel" girişi yalnız Kazıma / Makyaj linkinde geçerlidir. Teknisyen olarak kendi kullanıcı adınızla girin.'); return; }
   if (SECURE) {
@@ -6062,6 +6075,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.31.1", "d": "24.12.2026", "t": "Kazıma girişinde yalnız şifre", "items": ["Kazıma ve Makyaj linkinde artık yalnız personel şifresi sorulur, kullanıcı adı yazmak gerekmez.", "Kendi hesabı olan teknisyen, giriş ekranındaki Kendi kullanıcı adımla gir bağlantısını kullanır."]},
   {"v": "2.31.0", "d": "24.12.2026", "t": "Sinterden makyaja", "items": ["Kazıma ekranındaki Makinede sekmesi Sinterden makyaja oldu: kazıması yapılan iş burada bekler, ertesi gün sinterden sorunsuz çıkınca makyaja gönderilir.", "İşler kazındığı güne göre gruplanır; önceki günden kalanlar üstte ve sarı başlıklıdır. Bir grup tek seferde makyaja gönderilir.", "Sorunlu çıkan iş satırdaki Sorun düğmesiyle nedeni yazılıp yeniden kazıma sırasına döner.", "Sinterlenmeyen işler (PMMA, geçici) ayrıntıdan doğrudan makyaja gönderilebilir."]},
   {"v": "2.30.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa Bitti düğmesi kapalıdır; önce makyaja gelmesi gerekir."]},
   {"v": "2.30.3", "d": "23.12.2026", "t": "Makine ve disk listesi doğrudan açılır", "items": ["Makineye al ve makine düzeltme pencerelerinde kutuya tıklayınca son kullanılanların hepsi açılır; önce silmek gerekmez."]},
