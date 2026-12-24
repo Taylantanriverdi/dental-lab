@@ -2845,7 +2845,7 @@ body{background:var(--bg)}
       <!-- Teslim Onayı Listesi (QR Teslim uygulamasından gelenler) -->
       <div id="pending-delivery-section">
         <div class="card">
-          <div class="card-title">🚚 Teslim Onayı <span style="font-size:11px;color:var(--text-soft);font-weight:400;margin-left:8px">— QR Teslim'de okutulan ama bitişi henüz onaylanmamış işler; onaylayınca iş hem tamamlanır hem teslim edilmiş sayılır</span></div>
+          <div class="card-title">🚚 Teslim Onayı <span style="font-size:11px;color:var(--text-soft);font-weight:400;margin-left:8px">— eskiden bildirilen teslimler; yeni okutulanlar onaya düşmeden teslim edilir</span></div>
           <div id="pending-delivery-list"></div>
         </div>
       </div>
@@ -12330,7 +12330,7 @@ function deliveryPendingList() { return jobArr().filter(j => !j.deleted && j.del
 function renderDeliveryApprovalList() {
   const el = document.getElementById('pending-delivery-list'); if (!el) return;
   const list = deliveryPendingList();
-  if (!list.length) { el.innerHTML = emptyState('🚚', 'Teslim onayı bekleyen yok', 'Biten işler QR okutulunca doğrudan teslim edilir; yalnız bitişi onaylanmamış işler burada görünür.'); return; }
+  if (!list.length) { el.innerHTML = emptyState('🚚', 'Teslim onayı bekleyen yok', 'QR ile okutulan işler onay beklemeden doğrudan teslim edilir.'); return; }
   let h = `<table><thead><tr><th>Hekim</th><th>Hasta</th><th>İş</th><th>İş durumu</th><th>Teslim eden</th><th>Zaman</th><th>İşlem</th></tr></thead><tbody>`;
   list.forEach(j => {
     const r = j.deliveryRequest || {};
@@ -15923,6 +15923,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.40.5", "d": "24.12.2026", "t": "QR teslimde onay kalktı", "items": ["QR ile okutulan işler, son onayı beklense bile doğrudan tamamlandı ve hekime teslim edildi olur. Teslim Onayı listesinde yalnız önceden bildirilmiş işler kalır."]},
   {"v": "2.40.4", "d": "23.12.2026", "t": "QR ile doğrudan teslim", "items": ["Tamamlanmış işler QR Teslim uygulamasında okutulunca onay beklemeden teslim edildi olur. Teslim Onayı listesine yalnız bitişi henüz onaylanmamış işler düşer.", "Okutulmuş bir işin bitişini onaylayınca teslimi de tamamlanır; ikinci kez onay gerekmez."]},
   {"v": "2.40.3", "d": "23.12.2026", "t": "Listede üye sayısı", "items": ["Devam Eden İşler ve Tamamlanan İşler listelerinde İş ile Teknisyen arasına Üye sütunu eklendi.", "Devam Eden İşler PDF raporu artık seçili hekime göre süzülür ve ekrandaki sırayla çıkar."]},
   {"v": "2.40.2", "d": "23.12.2026", "t": "İş türü listesi doğrudan açılır", "items": ["İş Düzenle'de İş Türü kutusuna tıklayınca hekimin fiyat listesindeki bütün türler fiyatlarıyla açılır; önce silmeniz gerekmez. Yazmaya başlarsanız liste süzülür."]},
