@@ -97,6 +97,14 @@ function jobStaffEvents(before, after, jobId) {
   if (after.designStatus === 'submitted' && b.designStatus !== 'submitted' && before) {
     out.push({ to: 'lab', title: '🎨 Tasarım yüklendi', body: `${who(after)}${after.techName ? ' · ' + after.techName : ''} — onayınızı bekliyor`, tag: `design-${jobId}`, urlFor: labUrl(`#job=${jobId}`), icon: ICON.lab });
   }
+  // Paketlenip teslim edildi ama bir onay eksik → sırası gelen kişiye
+  const ms = j => (j && j.missed && j.missed.wait && j.status === 'Tamamlandı') ? (j.missed.wait === 'design' && j.acceptedAt ? 'mill' : j.missed.wait) : null, mk = ms(after);
+  if (mk && mk !== ms(b)) {
+    const e = { title: '⚠️ Onayınız eksik', body: `${who(after)}: paketlenip teslim edildi, onayınızı bekliyor`, tag: `miss-${jobId}` };
+    if (mk === 'mill') out.push({ ...e, to: 'mill', url: APP.mill, icon: ICON.mill });
+    else if (mk === 'design' && after.techId != null) out.push({ ...e, to: 'tech', techId: after.techId, url: APP.tech, icon: ICON.tech });
+    else out.push({ ...e, to: 'lab', urlFor: labUrl(''), icon: ICON.lab });
+  }
   // Tasarımı onaylanıp üretime geçti → kazımacılara (kazıma kuyruğu)
   if (after.status === 'Üretimde' && b.status !== 'Üretimde') {
     const due = fmtTR(after.dateout);

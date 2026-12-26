@@ -269,7 +269,8 @@ function approvals() {
     pend: pendingArr().filter(p => p.status !== 'Reddedildi').sort(newest), design: J.filter(j => j.designStatus === 'submitted' && ['Bekliyor', 'Tasarımda', undefined].includes(j.status)).sort(newest),
     fin: J.filter(j => j.status === 'Tamamlama Onayı' && !j.deliveryRequest).sort(newest), del: J.filter(j => j.deliveryRequest && !j.deliveredAt).sort(newest)
   };
-  o.n = o.cancel.length + o.sub.length + o.pend.length + o.design.length + o.fin.length + o.del.length; return o;
+  o.miss = J.filter(missedInfo).sort((a, b) => String(a.missed.at).localeCompare(String(b.missed.at)));
+  o.n = o.miss.length + o.cancel.length + o.sub.length + o.pend.length + o.design.length + o.fin.length + o.del.length; return o;
 }
 const subType = s => s.jobType || list(s.jobTypes).map(t => t.type).filter(Boolean).join(' + ') || 'İş türü yazılmamış';
 const actCard = (j, extra, b) => `<div class="jc"><div onclick="openJob(${Number(j.id)})"><div class="l1"><b>${escHtml(j.patient || 'İsimsiz')}</b>${due(j)}</div><div class="l2">${escHtml(j.drName || '—')}, ${escHtml(j.type || '')}</div>${extra ? `<div class="l2">${extra}</div>` : ''}</div><div class="acts">${b}</div></div>`;
@@ -277,12 +278,18 @@ function vOnay(A) {
   if (!A.n) return empty('Bekleyen onay yok 🎉', 'Yeni sipariş, tasarım ya da teslim gelince burada görünür.');
   const sec = (t, l, f) => l.length ? `<h2>${t} <em>${l.length}</em></h2>${l.map(f).join('')}` : '';
   const jc = actCard;
-  return sec('❗ İptal talebi', A.cancel, s => `<div class="jc"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b></div><div class="l2">${escHtml(s.doctorName || '')}, ${escHtml(subType(s))}</div><div class="l2">Sebep: ${escHtml(s.cancelRequestReason || 'yazılmamış')}</div><div class="acts"><button class="b" onclick="cancelNo(${Number(s.id)})">Reddet</button><button class="b d" onclick="cancelYes(${Number(s.id)})">İptali onayla</button></div></div>`)
+  return sec('⚠️ Onayı eksik teslimler', A.miss, j => { const m = missedInfo(j); return jc(j, `<span style="color:var(--bad,#B83A32);font-weight:700">İş ${escHtml(m.from)}</span>, ${dayOf(m.at)} teslim edildi. Şimdi ${{ design: 'tasarımcıda' + (j.techName ? ': ' + escHtml(j.techName) : ''), mill: 'kazımada', admin: 'sizde' }[m.stage]}`, `<button class="b" onclick="missClose(${Number(j.id)})">Tüm eksikleri tamamla</button>${m.stage === 'admin' ? `<button class="b p" onclick="missOk(${Number(j.id)})">Onayla</button>` : ''}`); })
+    + sec('❗ İptal talebi', A.cancel, s => `<div class="jc"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b></div><div class="l2">${escHtml(s.doctorName || '')}, ${escHtml(subType(s))}</div><div class="l2">Sebep: ${escHtml(s.cancelRequestReason || 'yazılmamış')}</div><div class="acts"><button class="b" onclick="cancelNo(${Number(s.id)})">Reddet</button><button class="b d" onclick="cancelYes(${Number(s.id)})">İptali onayla</button></div></div>`)
     + sec('📨 Hekimden yeni sipariş', A.sub, s => `<div class="jc"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b><span class="due">${s.dateout ? 'Teslim ' + dmy(s.dateout) : ''}</span></div><div class="l2">${escHtml(s.doctorName || '—')}</div><div class="l2">${escHtml(subType(s))}${list(s.teeth).length || (s.teeth || []).length ? ', ' + (s.teeth || []).length + ' diş' : ''}${s.color ? ', ' + escHtml(s.color) : ''}, ${list(s.files).length} dosya</div>${s.remakeOf ? '<div class="l3"><span class="st warn">🔁 Yeniden yapım</span></div>' : ''}<div class="acts"><button class="b d" style="flex:none" onclick="subDel(${Number(s.id)})">Sil</button><button class="b p" onclick="openOrder(${Number(s.id)})">İncele ve işe al</button></div></div>`)
     + sec('📥 Onay bekleyen iş', A.pend, p => `<div class="jc"><div class="l1"><b>${escHtml(p.patient || 'İsimsiz')}</b>${due(p)}</div><div class="l2">${escHtml(p.drName || '—')}</div><div class="l2">${escHtml(p.type || 'Belirsiz')} × ${qtyOf(p)}, ${m$((Number(p.price) || 0) * qtyOf(p), p.currency)}${p.techName ? ', 🔧 ' + escHtml(p.techName) : ''}</div><div class="acts"><button class="b d" onclick="pendNo(${Number(p.id)})">Reddet</button><button class="b" onclick="openEdit(${Number(p.id)},'pendingJobs')">Düzenle</button><button class="b p" onclick="pendYes(${Number(p.id)})">Onayla</button></div></div>`)
     + sec('🎨 Tasarım onayı', A.design, j => jc(j, '🔧 ' + escHtml(j.techName || '—'), `<button class="b" onclick="view3D(${Number(j.id)})">3D</button><button class="b" onclick="designNo(${Number(j.id)})">Revizyon</button><button class="b p" onclick="designYes(${Number(j.id)})">Onayla</button>`))
     + sec('✅ Tamamlama onayı', A.fin, j => jc(j, '', `<button class="b" onclick="finNo(${Number(j.id)})">Geri gönder</button><button class="b p" onclick="finYes(${Number(j.id)})">Onayla</button>`))
     + sec('🚚 Teslim onayı', A.del, j => jc(j, `${escHtml((j.deliveryRequest || {}).by || '')}, ${dayOf((j.deliveryRequest || {}).at)}`, `<button class="b" onclick="delNo(${Number(j.id)})">Reddet</button><button class="b p" onclick="delYes(${Number(j.id)})">Teslimi onayla</button>`));
+}
+function missOk(id) { const j = DB.jobs[id]; if (!missedInfo(j)) return; j.missed = Object.assign({}, j.missed, { wait: 'mill', adminAt: new Date().toISOString() }); did(saveDB(), 'Onaylandı, sıra kazımada'); }
+async function missClose(id) {
+  if (!missedInfo(DB.jobs[id]) || !await ask('Eksik onaylar tamamlansın mı?', `${DB.jobs[id].patient || 'Bu iş'} için kalan bütün onaylar sizin adınıza verilir.`, 'Tamamla')) return;
+  const j = DB.jobs[id]; if (!missedInfo(j)) return; j.missed = Object.assign({}, j.missed, { doneAt: new Date().toISOString(), closedBy: 'Yönetici' }); delete j.missed.wait; did(saveDB(), 'Eksik onaylar tamamlandı');
 }
 async function subDel(id) {
   const s = DB.doctorSubmissions[id]; if (!s) return;

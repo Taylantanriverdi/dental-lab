@@ -3013,7 +3013,7 @@ async function handleScannedText(text) {
   if (tg.pending) { showScanResult('err', who, 'Yönetici onayı bekliyor — onaylanınca aşaması değiştirilebilir'); scanFeedback('err'); return; }
   if (_scanMode === 'deliver') {
     if (j.deliveredAt) { showScanResult('warn', `${who}`, `Zaten teslim edildi (${fmtLocalDay(j.deliveredAt)})`); scanFeedback('warn'); return; }
-    if (!['Makyajda', 'Tamamlama Onayı', 'Tamamlandı'].includes(j.status)) { showScanResult('err', `${who}`, `Teslim edilemez, iş henüz makyaja gelmedi (${j.status || 'Bekliyor'})`); scanFeedback('err'); return; }
+    if (!['Makyajda', 'Tamamlama Onayı', 'Tamamlandı'].includes(j.status)) { showScanResult('err', `${who}`, `Buradan teslim edilemez, iş henüz makyaja gelmedi (${j.status || 'Bekliyor'}). Paket hazırsa QR Teslim uygulamasıyla okutun`); scanFeedback('err'); return; }
     const at = new Date().toISOString(), upd = { deliveredAt: at, deliveredBy: 'Personel (QR)', deliveryRequest: null };
     // Son onayı beklenen iş teslimle birlikte tamamlanır (QR Teslim uygulamasıyla aynı kural)
     if (j.status !== 'Tamamlandı') Object.assign(upd, { status: 'Tamamlandı', statusUpdatedAt: at, statusUpdatedBy: 'Personel (QR)', completedAt: at, completionApprovedBy: 'Personel (QR)', completionApprovedAt: at, submittedForApprovalAt: null });
@@ -4786,6 +4786,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.28.7", "d": "26.12.2026", "t": "Onayı eksik paket uyarısı", "items": ["Teslim kipinde makyaja gelmemiş iş okutulunca QR Teslim uygulamasına yönlendirir."]},
   {"v": "2.28.6", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Sinterde olarak, kazındığı günle birlikte görünür."]},
   {"v": "2.28.5", "d": "24.12.2026", "t": "QR tarayıcı düzeltmesi", "items": ["Geri alınan kart hâlâ kameradaysa kendiliğinden yeniden işlenmez; görüntü durursa devam ettirilir."]},
   {"v": "2.28.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa bitti ya da teslim edildi yapılamaz; önce makyaja gelmesi gerekir."]},

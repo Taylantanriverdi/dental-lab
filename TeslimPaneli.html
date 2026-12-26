@@ -2364,7 +2364,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 // ═══════════════════════════════════════════════════════
 //  QR TESLİM — kamera açık kalır, arka arkaya okutulur. Biten iş okutulduğu an teslim edilir
 //  (jobs/<id>/deliveredAt). Makyajdaki ya da son onayı beklenen iş aynı anda
-//  Tamamlandı da olur. Makyaja gelmemiş iş (tasarım, kazıma) teslim edilemez. Yönetici onayı beklenmez. (deliveryRequest yalnız eski kayıtlarda kalmıştır.)
+//  Tamamlandı da olur. Makyaja gelmemiş iş (tasarım, kazıma) sorulup teslim edilir,
+//  eksik onayı jobs/<id>/missed ile takıldığı kişinin ekranına düşer. Yönetici onayı beklenmez. (deliveryRequest yalnız eski kayıtlarda kalmıştır.)
 // ═══════════════════════════════════════════════════════
 let _jobsReady = false, allJobsList = [], _tsJobId = null, _appStarted = false;
 function startApp() {
@@ -2392,7 +2393,7 @@ function renderHome() {
   const today = fmtLocalDay(new Date().toISOString()), n = done.filter(j => fmtLocalDay(j.deliveredAt) === today).length;
   document.getElementById('ts-wait').innerHTML = wait.length ? '<div class="ts-h">Eskiden kalan, onay bekleyenler</div>' + wait.map(j => it(j, '<span class="ts-chip w">onay bekliyor</span>')).join('') : '';
   document.getElementById('ts-doneh').textContent = n ? `Bugün ${n} iş teslim edildi` : 'Son teslim edilenler';
-  document.getElementById('ts-done').innerHTML = done.length ? done.slice(0, Math.max(n, 8)).map(j => it(j, `<span class="ts-chip d">${fmtLocalDay(j.deliveredAt) === today ? tsClock(j.deliveredAt) : fmtLocalDay(j.deliveredAt)}</span>`)).join('') : '<div style="color:#5b6b6e;font-size:13px">Henüz yok</div>';
+  document.getElementById('ts-done').innerHTML = done.length ? done.slice(0, Math.max(n, 8)).map(j => it(j, `${missedInfo(j) ? '<span class="ts-chip w">onayı eksik</span> ' : ''}<span class="ts-chip d">${fmtLocalDay(j.deliveredAt) === today ? tsClock(j.deliveredAt) : fmtLocalDay(j.deliveredAt)}</span>`)).join('') : '<div style="color:#5b6b6e;font-size:13px">Henüz yok</div>';
 }
 // ── Tarayıcı ──
 const TQ = { stream: null, timer: null, busy: false, det: null, cv: null, key: '', seen: 0, ask: null, res: 0, lock: null, torch: false, cam: 0, camAt: 0, busyAt: 0, vt: -1, vtAt: 0, skip: new Map() };
@@ -2468,9 +2469,9 @@ function tsBeep(kind) {
   try { if (kind && navigator.vibrate) navigator.vibrate(kind === 'ok' ? 80 : [90, 60, 90]); } catch (e) {}
 }
 // Sonuç şeridi. Dönen numara, yavaş gelen kayıt yanıtının sonraki kartın sonucunu ezmesini önler.
-function tsResult(cls, title, sub, ask) {
+function tsResult(cls, title, sub, ask) {   // ask: onay düğmesinin yazısı
   const el = document.getElementById('tq-res'); el.className = 'tq-res ' + cls;
-  el.innerHTML = `<b>${escHtml(title)}</b><span>${escHtml(sub || '')}</span>` + (ask ? '<div class="tq-ask"><button type="button" class="no" onclick="tsAsk(false)">Vazgeç</button><button type="button" onclick="tsAsk(true)">Evet, teslim et</button></div>' : '');
+  el.innerHTML = `<b>${escHtml(title)}</b><span>${escHtml(sub || '')}</span>` + (ask ? '<div class="tq-ask"><button type="button" class="no" onclick="tsAsk(false)">Vazgeç</button><button type="button" onclick="tsAsk(true)">' + escHtml(ask) + '</button></div>' : '');
   if (cls) tsBeep(cls);
   return ++TQ.res;
 }
@@ -2478,6 +2479,13 @@ function tsRound() {
   const n = _round.filter(x => x.state !== 'err').length;
   document.getElementById('tq-count').textContent = n ? `${n} iş okutuldu` : 'QR ile teslim';
   document.getElementById('tq-list').innerHTML = _round.map((x, i) => `<div class="tq-li"><button type="button" class="g" onclick="tsOpen(${x.ids[0]})"><b>${{ ok: '✅', save: '📶', err: '❌' }[x.state]} ${escHtml(x.name)}</b><small>${escHtml(x.msg)}</small></button>${x.state === 'err' ? '' : `<button type="button" class="u" ${x.sure ? 'style="background:#B83A32;border-color:#B83A32"' : ''} onclick="tsUndo(${i})">${x.sure ? 'Emin misiniz?' : 'Geri al'}</button>`}</div>`).join('');
+}
+// ⚠️ Onayı eksik teslim: paketlenip QR ile teslim edilmiş ama tasarım/kazıma adımı programda onaylanmamış iş.
+//  jobs/<id>/missed = {wait: 'design'|'mill'|'admin' (sırası gelen), first: ilk takıldığı adım, from: o anki durum, at, by}
+//  Teknisyen onayı acceptedAt ile anlaşılır (teslimde boşaltılır); sıra kazımaya geçer. Son adımda wait silinir, doneAt yazılır.
+function missedInfo(j) {
+  const m = j && j.missed; if (!m || !m.wait || j.deleted || j.status !== 'Tamamlandı' || j.deliveredAt !== m.at) return null;   // teslim geri alındıysa geçersiz
+  return { stage: m.wait === 'design' && j.acceptedAt ? 'mill' : m.wait, first: m.first || m.wait, from: m.from || '', at: m.at || '', by: m.by || '' };
 }
 function tsScanned(id) {
   if (!_jobsReady) { TQ.key = ''; tsResult('warn', 'İşler yükleniyor', 'Birkaç saniye sonra yeniden okutun.'); return; }
@@ -2487,25 +2495,42 @@ function tsScanned(id) {
   const open = _open(j);
   if (!open.length) { tsResult('warn', who, `Zaten teslim edildi: ${fmtLocalDay(j.deliveredAt)} ${tsClock(j.deliveredAt)}`); return; }
   if (_ready(j).length) { tsGive(j); return; }
-  const rest = _ready(j, true);   // kartın kendi kalemi değil ama aynı siparişin makyajdaki kalemleri
-  if (rest.length) { TQ.ask = Number(j.id); tsResult('warn', who, `${j.deliveredAt ? 'Bu iş teslim edilmiş' : `Bu kalem henüz ${st}`}. Siparişin makyajdaki ${rest.length} kalemi teslim edilsin mi? (${rest.map(x => x.type || '—').join(', ')})`, true); return; }
-  tsResult('err', who, j.deliveredAt ? `Bu iş teslim edilmiş. Kalan ${open.length} kalem henüz makyaja gelmedi, teslim edilemez.` : `TESLİM EDİLEMEZ. İş henüz makyaja gelmedi, şu an: ${st}.`);
+  // Bitmiş kalem yok: paket elde olduğuna göre iş yapılmış ama bir adım programda onaylanmamış
+  const bad = open.filter(x => !TS_OK.includes(x.status)); TQ.ask = Number(j.id);
+  const n = open.length > 1 ? ` Siparişin ${open.length} kalemi birlikte teslim edilir.` : '';
+  if (!bad.length) { tsResult('warn', who, `Siparişin kalan ${open.length} kalemi de teslim edilsin mi? (${open.map(x => x.type || '—').join(', ')})`, 'Evet, teslim et'); return; }
+  tsResult('err', who, `ONAYI EKSİK: iş ${missStage(bad[0])[1]}.${n} Paket hazırsa teslim edin, eksik onay ${missWho(bad[0])} ekranına düşer.`, 'Paket hazır, teslim et');
 }
+// Eksik adım: [anahtar, açıklama]
+function missStage(j) {
+  if (j.status === 'Üretimde') { const m = (j.mill || {}).state; return ['mill', m === 'machine' || m === 'sinter' ? 'sinterden makyaja gönderilmemiş' : 'kazımada kalmış']; }
+  if (!j.techId) return ['admin', 'teknisyene hiç atanmamış'];
+  if (j.techDeclinedAt) return ['admin', 'teknisyen tarafından reddedilmiş'];
+  if (j.designStatus === 'submitted') return ['admin', 'tasarım onayında kalmış'];
+  if (j.designStatus === 'approved') return ['admin', 'kazımaya gönderilmemiş'];
+  return ['design', 'tasarımda kalmış'];
+}
+const missWho = j => ({ mill: 'kazıma', admin: 'yönetici', design: (j.techName || 'teknisyen') + ' (teknisyen)' })[missStage(j)[0]];
 function tsAsk(yes) {
   const j = findJob(TQ.ask); TQ.ask = null; TQ.seen = Date.now();
   if (!yes || !j) { tsResult('', 'Kartı okutun', 'Teslim edilmedi.'); return; }
   tsGive(j, true);
 }
-// Yalnız bu aşamalardaki işler teslim edilebilir
+// Bu aşamalardaki işler sorusuz teslim edilir; öncekiler onayı eksik sayılır
 const TS_OK = ['Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
 const _open = j => [j].concat(tsSiblings(j)).filter(x => !x.deliveredAt);
 // Bu okutmayla birlikte teslim edilen kalemler: kendisi, aynı siparişin bitmiş kalemleri ve onunla aynı aşamada olanlar
 function _ready(j, all) {
-  return _open(j).filter(x => TS_OK.includes(x.status) && (all || x.status !== 'Makyajda' || (!j.deliveredAt && j.status === 'Makyajda')));
+  if (all) return _open(j);
+  return _open(j).filter(x => TS_OK.includes(x.status) && (x.status !== 'Makyajda' || (!j.deliveredAt && j.status === 'Makyajda')));
 }
 // Teslimde yazılan alanlar: henüz tamamlanmamışsa iş aynı anda tamamlanır
 function deliverFields(j, now, by) {
   const f = { deliveredAt: now, deliveredBy: by, deliveryRequest: null };
+  if (!TS_OK.includes(j.status)) {
+    const [k, t] = missStage(j); f.missed = { wait: k, first: k, from: t, at: now, by };
+    if (k === 'design') { f.acceptedAt = null; f.missed.tech = String(j.techName || '').slice(0, 60); }
+  } else if (j.missed) f.missed = null;
   if (j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter')) Object.assign(f, { 'mill/state': 'done', 'mill/doneAt': Date.parse(now), 'mill/doneBy': by });   // makinede açık kalmasın
   if (j.designStatus === 'submitted') Object.assign(f, { designStatus: 'approved', designApprovedAt: now, designApprovedBy: by });
   if (j.status !== 'Tamamlandı') Object.assign(f, { status: 'Tamamlandı', statusUpdatedAt: now, statusUpdatedBy: by, completedAt: now, completionApprovedBy: by, completionApprovedAt: now, submittedForApprovalAt: null });
@@ -2520,17 +2545,17 @@ async function tsGive(j, sure) {
     Object.keys(f).forEach(n => { const v = n.split('/').reduce((o, p) => o == null ? undefined : o[p], x); prev[k][n] = v === undefined ? null : v; upd[`${k}/${n}`] = f[n]; });
   });
   const late = tsSiblings(j).filter(x => !list.includes(x) && !x.deliveredAt);
-  const name = j.patient || 'İsimsiz';
+  const name = j.patient || 'İsimsiz', miss = list.filter(x => !TS_OK.includes(x.status)).map(x => missStage(x)[1]);
   const done = 'Teslim edildi' + (list.length > 1 ? `, ${list.length} kalem birlikte` : '');
   const lateT = late.length ? `. DİKKAT: ${late.length} kalem teslim edilmedi (${late.map(x => x.type || '—').join(', ')})` : '';
   const row = { id: Number(j.id), ids: list.map(x => Number(x.id)), at: now, prev, name, state: 'save', msg: 'Kaydediliyor…' };
   _round.unshift(row); tsRound();
-  const no = tsResult(late.length ? 'warn' : 'ok', name, `${done}${lateT}`);
+  const no = tsResult(late.length || miss.length ? 'warn' : 'ok', name, `${done}${miss.length ? `. Eksik onay bildirildi (${miss[0]})` : ''}${lateT}`);
   // Bağlantı zayıfsa kayıt telefonda bekler; kullanıcı bunu bilsin ama okutmaya devam edebilsin
   const slow = setTimeout(() => { row.msg = 'İnternet bekleniyor, uygulamayı kapatmayın'; tsRound(); if (TQ.res === no) tsResult('warn', name, 'İnternet zayıf. Bağlantı gelince kaydedilecek, uygulamayı kapatmayın.'); }, 5000);
   try {
     await rtdb.ref(`${dbRoot}/jobs`).update(upd);
-    clearTimeout(slow); if (row.state === 'save') { row.state = 'ok'; row.msg = `${j.drName || '—'}, ${tsClock(now)}`; }
+    clearTimeout(slow); if (row.state === 'save') { row.state = 'ok'; row.msg = `${miss.length ? '⚠️ onayı eksik, ' : ''}${j.drName || '—'}, ${tsClock(now)}`; }
     tsRound(); return true;
   } catch (e) {
     clearTimeout(slow); row.state = 'err'; row.msg = 'Kaydedilemedi, yeniden okutun'; tsRound(); TQ.key = '';
@@ -2629,20 +2654,20 @@ function renderJob() {
   _tsJobId = Number(j.id);
   document.getElementById('ts-jt').textContent = `${j.patient || '—'} · #${j.id}`;
   let note = '';
-  if (!j.deliveredAt && !TS_OK.includes(j.status)) note = `<div class="ts-note">Bu iş henüz <b>makyaja gelmedi</b> (durum: ${escHtml(j.status || 'Bekliyor')}). Teslim edilemez.</div>`;
+  if (!j.deliveredAt && !TS_OK.includes(j.status)) note = `<div class="ts-note">⚠️ <b>Onayı eksik:</b> iş ${escHtml(missStage(j)[1])}. Paket hazırsa teslim edin; eksik onay ${escHtml(missWho(j))} ekranına düşer.</div>`;
   const notReady = tsSiblings(j).filter(x => !x.deliveredAt && !TS_OK.includes(x.status));
   if (notReady.length) note += `<div class="ts-note">⚠️ Bu siparişin <b>${notReady.length} kalemi</b> henüz hazır değil: ${notReady.map(x => escHtml(x.type || '—') + ' (' + escHtml(x.status || 'Bekliyor') + ')').join(', ')}</div>`;
   b.innerHTML = note + `<div class="ts-paper">${paperHtml(j)}</div>` + filesHtml(j);
   if (j.deliveredAt) f.innerHTML = `<button class="ts-do" disabled>✅ Teslim edildi, ${fmtLocalDay(j.deliveredAt)}</button>` + (fmtLocalDay(j.deliveredAt) === fmtLocalDay(new Date().toISOString()) ? '<button type="button" class="ts-back" onclick="tsUndeliver(this)">↩ Teslimi geri al</button>' : '');
-  else if (!TS_OK.includes(j.status)) f.innerHTML = '<button class="ts-do" disabled>🚚 Teslim edilemez</button>';
+  else if (!TS_OK.includes(j.status)) f.innerHTML = '<button class="ts-do" id="ts-do" style="background:#A6402F" onclick="tsJobGive()">🚚 Paket hazır, teslim et</button>';
   else f.innerHTML = `<button class="ts-do" id="ts-do" onclick="tsJobGive()">🚚 Teslim edildi</button>`;
 }
 // Aynı siparişin öbür kalemleri (kâğıtta birlikte yazar, birlikte teslim edilir)
 function tsSiblings(j) { return j.orderGroupId ? allJobsList.filter(x => x.orderGroupId === j.orderGroupId && Number(x.id) !== Number(j.id)) : []; }
 async function tsJobGive() {
-  const j = findJob(_tsJobId); if (!j || j.deliveredAt || !TS_OK.includes(j.status)) return;
+  const j = findJob(_tsJobId); if (!j || j.deliveredAt) return;
   document.querySelectorAll('#ts-jf .ts-do').forEach(b => { b.disabled = true; });
-  if (await tsGive(j)) toast('🚚 Teslim edildi', 'success'); else renderJob();
+  if (await tsGive(j, !TS_OK.includes(j.status))) toast('🚚 Teslim edildi', 'success'); else renderJob();
 }
 async function tsUndeliver(el) {
   const j = findJob(_tsJobId); if (!j || !j.deliveredAt) return;
@@ -2657,6 +2682,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (_tsJob
 <script>
 const APP_INFO = {
  "versions": [
+  {"v": "2.4.0", "d": "26.12.2026", "t": "Onayı eksik paketler", "items": ["Tasarımda ya da kazımada kalmış görünen iş okutulunca nerede takıldığı yazılır; Paket hazır, teslim et denirse teslim edilir.", "Eksik onay, takıldığı kişinin ekranına belirgin olarak düşer ve sonradan tamamlanır."]},
   {"v": "2.3.1", "d": "24.12.2026", "t": "Geri al düzeltildi", "items": ["Geri al denince kamera donmaz; onay düğmenin üstünde ikinci dokunuşla alınır.", "Geri alınan kart hâlâ kameradaysa kendiliğinden yeniden teslim edilmez.", "Görüntü herhangi bir nedenle durursa kamera kendini yeniden başlatır."]},
   {"v": "2.3.0", "d": "24.12.2026", "t": "Yalnız makyajdaki işler teslim edilir", "items": ["Sırada, tasarımda ve kazımada olan işler QR ile teslim edilemez; okutulunca kırmızı uyarı ve işin aşaması görünür.", "Makyajdaki, son onayı beklenen ve tamamlanmış işler sorusuz teslim edilir."]},
   {"v": "2.2.0", "d": "24.12.2026", "t": "Makyaja gelmemiş işte emin misiniz sorusu", "items": ["Makyajdaki, son onayı beklenen ve tamamlanmış işler okutulunca sorusuz teslim edilir.", "Makyaja gelmemiş iş okutulunca aşaması gösterilir ve emin misiniz diye sorulur; evet denirse teslim edilir."]},

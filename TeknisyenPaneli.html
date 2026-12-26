@@ -116,6 +116,10 @@ tr:last-child td{border-bottom:none}
 .login-error{background:#fef2f2;border:1px solid #fecaca;color:var(--danger);font-size:12px;font-weight:600;
   padding:9px 12px;border-radius:9px;margin-bottom:14px;display:none}
 .login-hint{font-size:11px;color:var(--text-soft);text-align:center;margin-top:16px;line-height:1.6}
+.missed{border:2px solid #B83A32;border-radius:14px;background:#FFF5F4;margin-bottom:14px;overflow:hidden}
+.missed-h{background:#B83A32;color:#fff;padding:11px 16px;font-size:15px;font-weight:700}.missed-h small{display:block;font-size:12.5px;font-weight:500;margin-top:2px}
+.missed-r{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #F0D3D0}.missed-r>div{flex:1;min-width:0}.missed-r b{font-size:15px;overflow-wrap:anywhere}.missed-r small{display:block;font-size:12.5px;color:#5b4a48;margin-top:2px}.missed-r .btn{flex-shrink:0;min-height:44px}
+@media (max-width:560px){.missed-r{flex-wrap:wrap}.missed-r>div{flex:1 0 100%}.missed-r .btn{width:100%;justify-content:center}}
 .btn-primary.wide{width:100%;justify-content:center}
 .login-switch{display:block;margin:14px auto 0;border:0;background:none;color:var(--primary);font:inherit;font-size:13px;font-weight:700;padding:10px;cursor:pointer;text-decoration:underline}
 
@@ -821,6 +825,7 @@ body{background:var(--bg)}
 
     <!-- ⚙️ KAZIMA (yalnız Kazımacı rolü) -->
     <div id="view-mill" class="hidden">
+      <div id="mill-missed"></div>
       <div class="mill-top">
         <input id="mill-scan" class="mill-scan" type="search" autocomplete="off" placeholder="📷 İş kartındaki QR'ı okutun ya da hasta / hekim / iş no arayın" aria-label="QR okut veya ara" onkeydown="millScanInput(event)" oninput="millSearchInput(this)">
         <label class="mill-groupt"><input type="checkbox" id="mill-group-cb" onchange="millToggleGroup(this)"> 💿 Disk grubuna göre</label>
@@ -838,6 +843,7 @@ body{background:var(--bg)}
 
     <!-- SAYFA 1: İŞLERİM (tüm teknisyenler) -->
     <div id="view-dashboard">
+      <div id="tk-missed"></div>
       <div class="stat-grid tk-stats">
         <button type="button" class="stat-box orange tk-click" id="stb-new" onclick="setTechQuick('new')" title="Yalnız bunları listele"><div class="stat-label" id="stl-new">Kabul bekleyen</div><div class="stat-value" id="st-new">0</div><div class="stat-sub" id="sts-new">Dokunun, yalnız bunlar görünsün</div></button>
         <button type="button" class="stat-box red tk-click" id="stb-late" onclick="setTechQuick('late')" title="Yalnız bunları listele"><div class="stat-label">Geciken</div><div class="stat-value" id="st-late">0</div><div class="stat-sub">Teslim tarihi geçmiş</div></button>
@@ -2205,7 +2211,7 @@ function startLiveData() {
 }
 function stopLiveData() {
   if (_jobsRef) { _jobsRef.off(); _jobsRef = null; }
-  _prevJobsSnap = null;
+  _prevJobsSnap = null; delete _missSeen.t;
   if (_pendingRef) { _pendingRef.off(); _pendingRef = null; }
   allJobs = []; allPendingJobs = [];
 }
@@ -2292,7 +2298,49 @@ function showChatNotification(jobId, msg) {
   requestAnimationFrame(() => div.classList.add('show'));
 }
 
+// ⚠️ Onayı eksik teslim: paketlenip QR ile teslim edilmiş ama tasarım/kazıma adımı programda onaylanmamış iş.
+//  jobs/<id>/missed = {wait: 'design'|'mill'|'admin' (sırası gelen), first: ilk takıldığı adım, from: o anki durum, at, by}
+//  Teknisyen onayı acceptedAt ile anlaşılır (teslimde boşaltılır); sıra kazımaya geçer. Son adımda wait silinir, doneAt yazılır.
+function missedInfo(j) {
+  const m = j && j.missed; if (!m || !m.wait || j.deleted || j.status !== 'Tamamlandı' || j.deliveredAt !== m.at) return null;   // teslim geri alındıysa geçersiz
+  return { stage: m.wait === 'design' && j.acceptedAt ? 'mill' : m.wait, first: m.first || m.wait, from: m.from || '', at: m.at || '', by: m.by || '' };
+}
+function missedBanner(el, list, sub, btn, fn) {
+  if (!el) return;
+  const h = !list.length ? '' : `<section class="missed" role="alert"><div class="missed-h">⚠️ Paketlenip teslim edilmiş, onayınız eksik (${list.length})<small>${sub}</small></div>${list.map(j => { const m = missedInfo(j), d = m.at ? new Date(m.at) : null;
+    return `<div class="missed-r"><div><b>${escHtml(j.patient || '—')}</b> <span style="color:#8a7a78;font-size:12px">#${Number(j.id)}</span><small>${escHtml(j.drName || '—')} · ${escHtml(j.type || '—')} × ${Number(j.qty) || 1}</small><small>${d ? d.toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' teslim edildi' : ''}${m.from && m.first === m.stage ? ' · iş ' + escHtml(m.from) : ''}</small></div><button type="button" class="btn btn-success" onclick="${fn}(${Number(j.id)}, this)">✅ ${btn}</button></div>`; }).join('')}</section>`;
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
+}
+const _missSort = (a, b) => String(a.missed.at).localeCompare(String(b.missed.at));
+let _missSeen = {};
+function _missAlert(k, list) {   // yeni düşen eksik onay için bir kez uyar (ilk açılışta değil)
+  const ids = list.map(j => j.id), old = _missSeen[k]; _missSeen[k] = ids;
+  if (old) list.filter(j => !old.includes(j.id)).forEach(j => { fireNativeAlert('⚠️ Onayınız eksik', `${j.patient || '—'} paketlenip teslim edildi, onayınızı bekliyor`, 'miss-' + j.id); toast('⚠️ Onayınız eksik: ' + (j.patient || '—'), 'error'); });
+}
+function renderTechMissed() {
+  const l = allJobs.filter(j => { const m = missedInfo(j); return m && m.stage === 'design'; }).sort(_missSort);
+  missedBanner(document.getElementById('tk-missed'), l, 'Bu işlerin tasarımını yaptıysanız onaylayın.', 'Tasarımı yaptım, onayla', 'missedTechOk'); _missAlert('t', l);
+}
+async function missedTechOk(id, b) {
+  const j = allJobs.find(x => Number(x.id) === Number(id)); if (!j || !missedInfo(j)) return; if (b) b.disabled = true;
+  try { await rtdb.ref(`${dbRoot}/jobs/${id}`).update({ acceptedByTech: true, acceptedAt: new Date().toISOString(), acceptedByTechName: currentTech.name || '' }); toast('✅ Onayınız kaydedildi', 'success'); }
+  catch (e) { if (b) b.disabled = false; toast('Kaydedilemedi: ' + (e && e.message || e), 'error'); }
+}
+// Kazıma: yalnız onayı eksik işler dinlenir
+let _missRef = null, millMissed = [];
+function startMillMissed() {
+  if (_missRef) return;
+  _missRef = rtdb.ref(dbRoot + '/jobs').orderByChild('missed/wait').startAt('');
+  _missRef.on('value', s => { millMissed = Object.values(s.val() || {}).filter(j => { const m = missedInfo(j); return m && m.stage === 'mill'; }).sort(_missSort); renderMillMissed(); _missAlert('m', millMissed); }, e => console.error('Eksik onaylar okunamadı:', e));
+}
+function renderMillMissed() { missedBanner(document.getElementById('mill-missed'), millMissed, 'Bu işler kazındı ve sinterden sorunsuz çıktıysa onaylayın.', 'Yaptık, onayla', 'missedMillOk'); }
+async function missedMillOk(id, b) {
+  if (!millMissed.some(j => Number(j.id) === Number(id))) return; if (b) b.disabled = true;
+  try { await rtdb.ref(`${dbRoot}/jobs/${id}/missed`).update({ wait: null, millAt: new Date().toISOString(), millBy: String(currentTech.name || 'Kazıma').slice(0, 60), doneAt: new Date().toISOString() }); toast('✅ Onay kaydedildi', 'success'); }
+  catch (e) { if (b) b.disabled = false; toast(/permission/i.test(String(e && (e.code || e.message))) ? '⛔ Bu hesabın izni yok. Personel şifresiyle girin ya da yöneticiden güvenlik kurallarını yeniden yayınlamasını isteyin.' : 'Kaydedilemedi: ' + (e && e.message || e), 'error'); }
+}
 function renderAll() {
+  renderTechMissed();
   renderStats();
   renderCurrentJobsTab();
 }
@@ -4503,6 +4551,7 @@ function startMillData() {
     millJobs = list;
     renderMill();
   }, err => { console.error('Kazıma kuyruğu okunamadı:', err); millSetError(err); });
+  startMillMissed();
   _millDayKey = today();
   _millDoneRef = rtdb.ref(dbRoot + '/jobs').orderByChild('mill/doneAt').startAt(_millDayStart());
   _millDoneRef.on('value', snap => {
@@ -4520,6 +4569,7 @@ function startMillData() {
 function stopMillData() {
   if (_millRef) { _millRef.off(); _millRef = null; }
   if (_millDoneRef) { _millDoneRef.off(); _millDoneRef = null; }
+  if (_missRef) { _missRef.off(); _missRef = null; } millMissed = []; delete _missSeen.m; renderMillMissed();
   clearInterval(window._millTick);
   _millPrevIds = null; millJobs = []; millDoneToday = [];
 }
@@ -6075,6 +6125,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.32.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama tasarım ya da kazıma onayı verilmemiş işler ekranın en üstünde kırmızı kutuda görünür; tek düğmeyle onaylanır.", "Tasarımcı onaylayınca sıra kazımaya geçer."]},
   {"v": "2.31.1", "d": "24.12.2026", "t": "Kazıma girişinde yalnız şifre", "items": ["Kazıma ve Makyaj linkinde artık yalnız personel şifresi sorulur, kullanıcı adı yazmak gerekmez.", "Kendi hesabı olan teknisyen, giriş ekranındaki Kendi kullanıcı adımla gir bağlantısını kullanır."]},
   {"v": "2.31.0", "d": "24.12.2026", "t": "Sinterden makyaja", "items": ["Kazıma ekranındaki Makinede sekmesi Sinterden makyaja oldu: kazıması yapılan iş burada bekler, ertesi gün sinterden sorunsuz çıkınca makyaja gönderilir.", "İşler kazındığı güne göre gruplanır; önceki günden kalanlar üstte ve sarı başlıklıdır. Bir grup tek seferde makyaja gönderilir.", "Sorunlu çıkan iş satırdaki Sorun düğmesiyle nedeni yazılıp yeniden kazıma sırasına döner.", "Sinterlenmeyen işler (PMMA, geçici) ayrıntıdan doğrudan makyaja gönderilebilir."]},
   {"v": "2.30.4", "d": "24.12.2026", "t": "QR ile yalnız makyajdaki iş bitirilir", "items": ["QR okutulan iş tasarımda ya da kazımadaysa Bitti düğmesi kapalıdır; önce makyaja gelmesi gerekir."]},
