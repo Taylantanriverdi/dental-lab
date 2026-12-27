@@ -130,6 +130,9 @@ func (s *server) routes() http.Handler {
 	a("GET /api/pc/installer", s.hInstaller)
 	a("POST /api/pc/edit", s.hEdit)
 	a("GET /api/join", s.hJoin)
+	a("GET /api/join/bat", s.hClientBat)
+	a("GET /api/addpass", s.hAddPass)
+	a("POST /api/addpass", s.hAddPass)
 	a("POST /api/join", s.hJoin)
 	a("POST /api/pc/delete", s.hDelete)
 	a("POST /api/ask", s.hAsk)
@@ -143,6 +146,7 @@ func (s *server) routes() http.Handler {
 	m.HandleFunc("GET /ws/agent", s.wsAgent)
 	m.HandleFunc("GET /agent/kur", s.hKur)
 	m.HandleFunc("GET /k/{code}", s.hJoinPage)
+	m.HandleFunc("GET /kur/UzakEkran-Kur.exe", s.hSetupExe)
 	m.HandleFunc("GET /k/{code}/UzakEkran-Kur.exe", s.hJoinExe)
 	m.HandleFunc("GET /agent/program", s.hAgentExe)
 	m.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {

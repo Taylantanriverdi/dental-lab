@@ -193,14 +193,44 @@ func (s *server) hLogin(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &q) {
 		return
 	}
+	s.st.mu.Lock()
+	secret := s.st.d.Totp
+	s.st.mu.Unlock()
+	msg := "Şifre hatalı"
+	if secret != "" {
+		msg = "Şifre veya doğrulama kodu hatalı"
+	}
+	if !s.attempt(w, r, msg, func() bool {
+		if !s.st.checkPassword(q.Pass) {
+			return false
+		}
+		if secret == "" {
+			return true
+		}
+		step := totpStep(secret, strings.ReplaceAll(q.Code, " ", ""))
+		if step <= s.lastTotp { // aynı kod ikinci kez kullanılamaz
+			return false
+		}
+		s.lastTotp = step
+		return true
+	}) {
+		return
+	}
+	log.Printf("giriş yapıldı: %s", clientIP(r))
+	s.newSession(w, r, q.Long)
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+// attempt şifre denemesini sınırlar: aynı adresten 5 hatadan sonra 15 dakika bekletir.
+// Panel girişi ve bilgisayar ekleme aynı sayacı kullanır.
+func (s *server) attempt(w http.ResponseWriter, r *http.Request, msg string, check func() bool) bool {
 	ip := clientIP(r)
-	// Denemeler sırayla işlenir: eşzamanlı istekle sınır aşılamaz.
-	s.loginMu.Lock()
+	s.loginMu.Lock() // sırayla: eşzamanlı istekle sınır aşılamaz
 	defer s.loginMu.Unlock()
 	a := s.tries[ip]
 	if a != nil && a.n >= 5 && time.Now().Before(a.until) {
 		fail(w, 429, "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.")
-		return
+		return false
 	}
 	if a == nil || time.Now().After(a.until) {
 		if len(s.tries) > 10000 {
@@ -209,32 +239,15 @@ func (s *server) hLogin(w http.ResponseWriter, r *http.Request) {
 		a = &attempts{}
 		s.tries[ip] = a
 	}
-	ok := s.st.checkPassword(q.Pass)
-	s.st.mu.Lock()
-	secret := s.st.d.Totp
-	s.st.mu.Unlock()
-	if ok && secret != "" {
-		step := totpStep(secret, strings.ReplaceAll(q.Code, " ", ""))
-		ok = step > s.lastTotp // aynı kod ikinci kez kullanılamaz
-		if ok {
-			s.lastTotp = step
-		}
-	}
-	if !ok {
+	if !check() {
 		a.n++
 		a.until = time.Now().Add(15 * time.Minute)
-		log.Printf("hatalı giriş: %s", ip)
-		msg := "Şifre hatalı"
-		if secret != "" {
-			msg = "Şifre veya doğrulama kodu hatalı"
-		}
+		log.Printf("hatalı şifre: %s", ip)
 		fail(w, 401, msg)
-		return
+		return false
 	}
 	delete(s.tries, ip)
-	log.Printf("giriş yapıldı: %s", ip)
-	s.newSession(w, r, q.Long)
-	reply(w, 200, map[string]any{"ok": true})
+	return true
 }
 
 func (s *server) hLogout(w http.ResponseWriter, r *http.Request) {

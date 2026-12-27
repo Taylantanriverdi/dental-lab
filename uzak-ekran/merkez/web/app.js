@@ -147,6 +147,7 @@ function showAdd(link) {
   const copy = el('button', { type: 'button', className: 'main', textContent: 'Kopyala', onclick: async () => { try { await navigator.clipboard.writeText(link); } catch { box.select(); document.execCommand('copy'); } copy.textContent = 'Kopyalandı'; setTimeout(() => { copy.textContent = 'Kopyala'; }, 2000); } });
   dialog('Bilgisayar ekle', el('p', { textContent: 'Eklemek istediğiniz bilgisayarda bu linki açın ve "İndir ve kur" deyin.' }), el('div', { className: 'link' }, box, copy),
     el('a', { className: 'btn2', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(link), textContent: "WhatsApp'tan gönder" }),
+    el('a', { className: 'btn2', href: '/api/join/bat', download: '', textContent: 'Client dosyasını indir (.bat)', title: 'Çalıştıran kişi ad ve şifre yazar' }),
     el('div', { className: 'bekle', textContent: 'Bilgisayar bekleniyor, eklenince burada görünür' }),
     el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Linki yenile', title: 'Eski link çalışmaz olur', onclick: guard(async () => { showAdd((await api('join', {})).link); toast('Eski link artık çalışmaz'); }) }), closeB('Kapat')));
   adding = true;
@@ -182,6 +183,7 @@ function settings() {
     ...(standalone ? [] : [row('Telefon uygulaması', 'Bilgisayarlara telefonunuzdan bağlanın.', btn('Kur', touch ? phoneSteps : phoneDlg))]),
     ...(touch ? [] : [row('Mini ekran boyutu', '', el('input', { type: 'range', min: 170, max: 560, step: 10, value: store.get('boy', 300), ariaLabel: 'Mini ekran boyutu', oninput: e => setSize(e.target.value) }))]),
     row('Şifre', '', btn('Değiştir', passDlg)),
+    row('Kurulum şifresi', 'Client kuracak kişilere yönetici şifreniz yerine bunu verin. Yalnız bilgisayar ekler, paneli açmaz.', btn('Belirle', guard(addPassDlg))),
     row('Sürüm', ver, chk),
     row('Diğer cihazlar', 'Telefon veya bilgisayar kaybolursa oturumlarını kapatın.', btn('Çıkış yaptır', guard(async () => { await api('logout-all', {}); $('#dlg').close(); toast('Diğer cihazlardaki oturumlar kapatıldı'); }))),
     el('div', { className: 'btns' }, btn('Çıkış yap', guard(async () => { await api('logout', {}); location.reload(); })), closeB('Kapat')));
@@ -196,6 +198,12 @@ function totpOff() {
   const p = field('Şifreniz', { type: 'password', required: true });
   const f = dialog('Telefon kodunu kapat', p, el('div', { className: 'btns' }, closeB(), el('button', { className: 'main', textContent: 'Kapat' })));
   submit(f, async () => { await api('totp/disable', { pass: p.input.value }); totp = false; warn(); $('#dlg').close(); });
+}
+async function addPassDlg() {
+  const { on } = await api('addpass'), n = field('Kurulum şifresi (en az 10 karakter)', { type: 'password', required: true, autocomplete: 'new-password' });
+  const f = dialog('Kurulum şifresi', el('p', { textContent: on ? 'Bir kurulum şifresi var. Yenisini yazarsanız eskisi geçersiz olur.' : 'Bu şifreyle yalnız bilgisayar eklenebilir.' }), n, el('div', { className: 'btns' },
+    ...(on ? [el('button', { type: 'button', className: 'danger', textContent: 'Kaldır', onclick: guard(async () => { await api('addpass', { pass: '' }); $('#dlg').close(); toast('Kurulum şifresi kaldırıldı'); }) })] : []), closeB(), el('button', { className: 'main', textContent: 'Kaydet' })));
+  submit(f, async () => { await api('addpass', { pass: n.input.value }); $('#dlg').close(); toast('Kurulum şifresi kaydedildi'); });
 }
 function passDlg() {
   const o = field('Şu anki şifre', { type: 'password', required: true }), n = field('Yeni şifre (en az 10 karakter)', { type: 'password', required: true, autocomplete: 'new-password' });

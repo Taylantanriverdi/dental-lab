@@ -487,12 +487,22 @@ func slug(s string) string {
 }
 
 func (s *server) hPair(w http.ResponseWriter, r *http.Request) {
-	var q struct{ Token, Host, OldID, OldKey string }
+	var q struct{ Token, Host, OldID, OldKey, Name, Pass string }
 	if !readJSON(w, r, &q) {
 		return
 	}
+	var typed *invite
+	if q.Token == "" {
+		if !s.attempt(w, r, "Şifre hatalı", func() bool { return s.st.checkAdd(q.Pass) }) {
+			return
+		}
+		typed = &invite{Exp: time.Now().Add(time.Minute), Multi: true}
+	}
 	s.st.mu.Lock()
 	v := s.st.d.Invites[sha(q.Token)]
+	if typed != nil {
+		v = typed
+	}
 	if v != nil && !v.Multi { // .exe tek kullanımlık
 		delete(s.st.d.Invites, sha(q.Token))
 		s.st.save()
@@ -511,7 +521,9 @@ func (s *server) hPair(w http.ResponseWriter, r *http.Request) {
 			name, place = old.Name, old.Place
 		}
 	}
-	if name == "" {
+	if typed != nil && clean(q.Name, 50) != "" {
+		name = s.st.freePCName(clean(q.Name, 50))
+	} else if name == "" {
 		name = s.st.freePCName(clean(q.Host, 50))
 	}
 	if len(s.st.d.PCs) >= maxPCs {

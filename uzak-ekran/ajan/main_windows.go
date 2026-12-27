@@ -115,7 +115,7 @@ func firstRun(exe string, c *config, oneClick bool) {
 		"%s merkezinin sahibi bu ekranı istediği an görebilir, fareyi ve klavyeyi kullanabilir, dosyalara erişebilir.\n\n"+
 		"Saatin yanındaki simgeden istediğiniz zaman duraklatabilir veya kaldırabilirsiniz.", u.Host)
 	// .bat ile gelindiğinde bilgilendirme orada yapıldı; Windows yönetici onayı yine sorulur.
-	if !oneClick && tepsi.Message(title+" kurulumu", q, 0x24) != 6 {
+	if !oneClick && c.Token != "" && tepsi.Message(title+" kurulumu", q, 0x24) != 6 {
 		return
 	}
 	who := ""
@@ -141,6 +141,9 @@ func firstRun(exe string, c *config, oneClick bool) {
 }
 
 func finish(err error) {
+	if errors.Is(err, errCancel) {
+		os.Exit(1)
+	}
 	if err != nil {
 		tepsi.Message(title, "Kurulamadı: "+err.Error(), 0x10)
 		os.Exit(1)
@@ -190,6 +193,11 @@ func install(exe, who string, admin bool) error {
 	if admin {
 		dir = filepath.Join(os.Getenv("ProgramFiles"), "UzakEkran")
 	}
+	if c.Token == "" {
+		if err = askAndPair(c, dir); err != nil {
+			return err
+		}
+	}
 	stopOld()
 	if err = os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -219,32 +227,13 @@ func install(exe, who string, admin bool) error {
 		return err
 	}
 
-	host, _ := os.Hostname()
-	if c.Name == "" {
-		c.Name = host
+	if c.Token != "" {
+		if err = pair(c, dir, "", ""); err != nil {
+			hidden("schtasks", "/Run", "/TN", "UzakEkran") // önceki kurulum varsa çalışmayı sürdürsün
+			return err
+		}
 	}
-	pair := map[string]string{"token": c.Token, "host": host}
-	if old, e := loadConfig(dir); e == nil && (old.URL == c.URL || isLoop(old.URL)) { // yeniden kurulum: panelde eski kayıt kalmasın
-		pair["oldId"], pair["oldKey"] = old.ID, old.Key
-	}
-	b, _ := json.Marshal(pair)
-	cl := http.Client{Timeout: 30 * time.Second}
-	r, err := cl.Post(c.URL+"/agent/pair", "application/json", bytes.NewReader(b))
-	if err != nil {
-		hidden("schtasks", "/Run", "/TN", "UzakEkran") // önceki kurulum varsa çalışmayı sürdürsün
-		return fmt.Errorf("merkeze ulaşılamadı (%s)", err)
-	}
-	defer r.Body.Close()
-	var p struct{ ID, Key, Error string }
-	if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&p) != nil || (p.Key == "" && p.Error == "") {
-		return fmt.Errorf("merkez beklenmeyen yanıt verdi (%s)", r.Status)
-	}
-	if p.Error != "" {
-		hidden("schtasks", "/Run", "/TN", "UzakEkran")
-		return errors.New(p.Error)
-	}
-	c.Token, c.ID, c.Key = "", p.ID, p.Key
-	b, _ = json.MarshalIndent(c, "", " ")
+	b, _ := json.MarshalIndent(c, "", " ")
 	cf := filepath.Join(dir, "ayar.json")
 	os.Remove(cf)
 	if err = os.WriteFile(cf, b, 0o600); err != nil {
@@ -270,6 +259,63 @@ func install(exe, who string, admin bool) error {
 		return fmt.Errorf("otomatik başlatma ayarlanamadı: %s", o)
 	}
 	return exec.Command(dst).Start()
+}
+
+var errCancel = errors.New("vazgeçildi")
+
+// askAndPair genel kurulum dosyasında ad ve yönetici şifresini sorar; şifre hiçbir yere yazılmaz.
+func askAndPair(c *config, dir string) error {
+	host, _ := os.Hostname()
+	u, _ := url.Parse(c.URL)
+	name, msg := host, ""
+	for {
+		n, pass, ok := tepsi.Ask(title+" kurulumu", "Bu bilgisayar "+u.Host+" merkezine eklenecek. Merkez sahibi ekranı görebilir, bilgisayarı kontrol edebilir ve dosyalara erişebilir.", msg, name)
+		if !ok {
+			return errCancel
+		}
+		if n = strings.TrimSpace(n); n != "" {
+			name = n
+		}
+		if pass == "" {
+			msg = "Yönetici şifresini yazın."
+			continue
+		}
+		err := pair(c, dir, name, pass)
+		if err == nil {
+			return nil
+		}
+		msg = err.Error()
+	}
+}
+
+// pair bilgisayarı merkeze kaydeder: davet belirteciyle ya da ad ve şifreyle.
+func pair(c *config, dir, name, pass string) error {
+	host, _ := os.Hostname()
+	if name != "" {
+		c.Name = name
+	} else if c.Name == "" {
+		c.Name = host
+	}
+	q := map[string]string{"token": c.Token, "host": host, "name": name, "pass": pass}
+	if old, e := loadConfig(dir); e == nil && (old.URL == c.URL || isLoop(old.URL)) { // yeniden kurulum: panelde eski kayıt kalmasın
+		q["oldId"], q["oldKey"] = old.ID, old.Key
+	}
+	b, _ := json.Marshal(q)
+	cl := http.Client{Timeout: 30 * time.Second}
+	r, err := cl.Post(c.URL+"/agent/pair", "application/json", bytes.NewReader(b))
+	if err != nil {
+		return errors.New("Merkeze ulaşılamadı. İnterneti ve merkez bilgisayarın açık olduğunu kontrol edin.")
+	}
+	defer r.Body.Close()
+	var p struct{ ID, Key, Error string }
+	if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&p) != nil || (p.Key == "" && p.Error == "") {
+		return fmt.Errorf("Merkez beklenmeyen yanıt verdi (%s)", r.Status)
+	}
+	if p.Error != "" {
+		return errors.New(p.Error)
+	}
+	c.Token, c.ID, c.Key = "", p.ID, p.Key
+	return nil
 }
 
 func xmlEsc(s string) string {

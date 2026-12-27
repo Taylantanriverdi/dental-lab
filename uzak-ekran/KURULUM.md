@@ -14,12 +14,13 @@ Hep açık duran bir Windows 10/11 bilgisayar seçin.
 Adres herkese açık olduğu için uzun ve başka yerde kullanmadığınız bir şifre seçin.
 
 ## 3. Diğer bilgisayarlar
-1. Panelde **+ Bilgisayar ekle** deyin, çıkan linki kopyalayın veya WhatsApp'tan gönderin.
-2. Eklenecek bilgisayarda linki açıp **İndir ve kur** deyin, inen dosyayı açın ve sorulara **Evet** deyin.
-3. Bilgisayar panele kendiliğinden düşer. Bağlanmak için ekranına tıklayın.
+**Dosyayla:** `UzakEkran-Client-Kur.bat` dosyasını çalıştırın, Windows iznini onaylayın, bilgisayara bir ad verip yönetici şifresini yazın. Bir kez yapılır; bilgisayar panele kendiliğinden düşer. Dosya panelde **+ Bilgisayar ekle** penceresinden iner, süresi dolmaz ve içinde şifre yoktur.
 
-Aynı link bütün bilgisayarlarda çalışır, 7 gün geçerlidir. **Linki yenile** eski linki iptal eder.
-Uzak ekranda Ctrl+C ve Ctrl+V iki bilgisayar arasında metin taşır.
+**Linkle:** **+ Bilgisayar ekle** penceresindeki linki o bilgisayarda açıp **İndir ve kur** deyin. Şifre sormaz, 7 gün geçerlidir.
+
+Kurulumu başkası yapacaksa yönetici şifrenizi vermeyin: **Ayarlar > Kurulum şifresi** ile yalnız bilgisayar eklemeye yarayan ayrı bir şifre belirleyin.
+
+Bağlanmak için panelde bilgisayarın ekranına tıklayın. Uzak ekranda Ctrl+C ve Ctrl+V iki bilgisayar arasında metin taşır.
 
 ## 4. Telefon uygulaması
 1. Bilgisayarda panelde **Ayarlar > Telefon uygulaması > Kur** deyin, kareyi telefonla okutun.

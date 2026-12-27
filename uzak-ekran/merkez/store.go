@@ -36,8 +36,11 @@ type store struct {
 		Pass string         `json:"pass"`
 		Totp string         `json:"totp"`
 		PCs  map[string]*PC `json:"pcs"`
-		Base string         `json:"base,omitempty"` // merkezin internet adresi
-		Join string         `json:"join,omitempty"` // geçerli ekleme linkinin kodu
+		// Yalnız bilgisayar eklemeye yarayan isteğe bağlı şifre; paneli açmaz.
+		AddSalt string `json:"add_salt,omitempty"`
+		AddPass string `json:"add_pass,omitempty"`
+		Base    string `json:"base,omitempty"` // merkezin internet adresi
+		Join    string `json:"join,omitempty"` // geçerli ekleme linkinin kodu
 		// Açık oturumlar (çerezin özeti -> bitiş); merkez güncellenince yeniden giriş istenmesin.
 		Sessions map[string]time.Time `json:"sessions,omitempty"`
 		// Kurulum davetleri; anahtar, belirtecin özetidir. Merkez yeniden başlasa da geçerli kalır.
@@ -101,6 +104,14 @@ func (s *store) checkPassword(p string) bool {
 	salt, want := s.d.Salt, s.d.Pass
 	s.mu.Unlock()
 	return want != "" && eq(hashPass(p, salt), want)
+}
+
+// checkAdd bilgisayar eklerken yönetici şifresini veya kurulum şifresini kabul eder.
+func (s *store) checkAdd(p string) bool {
+	s.mu.Lock()
+	salt, want := s.d.AddSalt, s.d.AddPass
+	s.mu.Unlock()
+	return want != "" && eq(hashPass(p, salt), want) || s.checkPassword(p)
 }
 
 // Google Authenticator uyumlu 6 haneli kod (RFC 6238).

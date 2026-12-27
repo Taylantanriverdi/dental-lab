@@ -1,12 +1,10 @@
 {
- "version": "1.4.0",
- "date": "2026-12-27",
- "file": "UzakEkran-Merkez-1.4.0.zip",
- "sha256": "e65e347c8be320fedc54bd2fcd96c8a64ca8eb4fc94561f33dde27aa41464201",
+ "version": "1.5.0",
+ "date": "2026-12-28",
+ "file": "UzakEkran-Merkez-1.5.0.zip",
+ "sha256": "8fd4d2f2d0c68573e7e92d0e5b0e717ff524ddfaf0558554c19dc87eeb861ca7",
  "notes": [
-  "Çok daha basit arayüz: ekrana tıkla, bağlan",
-  "Bilgisayar eklemek için tek link",
-  "Ctrl+C / Ctrl+V iki bilgisayar arasında çalışır",
-  "Panel kendi penceresinde açılır"
+  "Client dosyası: ad ve şifre yazılır, bilgisayar panele kendiliğinden düşer",
+  "Yalnız bilgisayar eklemeye yarayan kurulum şifresi"
  ]
 }

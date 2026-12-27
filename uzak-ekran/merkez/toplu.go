@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	_ "embed"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,9 @@ import (
 	"strings"
 	"time"
 )
+
+//go:embed client.bat
+var clientBat string
 
 var hostRE = regexp.MustCompile(`^[A-Za-z0-9.\-:\[\]]+$`)
 
@@ -84,17 +88,76 @@ func (s *server) setBase(u string) {
 	}
 }
 
-// hJoin geçerli ekleme linkini verir; POST eski linkleri iptal edip yenisini üretir.
-func (s *server) hJoin(w http.ResponseWriter, r *http.Request) {
+func (s *server) base() string {
 	s.st.mu.Lock()
-	base := s.st.d.Base
+	b := s.st.d.Base
 	s.st.mu.Unlock()
-	if base == "" {
-		if u := publicURL(s.port); u != "" {
-			s.setBase(u)
-			base = u
+	if b == "" {
+		if b = publicURL(s.port); b != "" {
+			s.setBase(b)
 		}
 	}
+	return b
+}
+
+// hSetupExe herkese açık genel kurulum programı: anahtar içermez, eklemek için şifre sorar.
+func (s *server) hSetupExe(w http.ResponseWriter, r *http.Request) {
+	b := s.base()
+	if b == "" {
+		fail(w, 404, "Merkezin internet adresi yok")
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="UzakEkran-Kur.exe"`)
+	writeInstaller(w, &invite{URL: b}, "")
+}
+
+func (s *server) hClientBat(w http.ResponseWriter, r *http.Request) {
+	b := s.base()
+	if b == "" {
+		fail(w, 404, "Merkezin internet adresi yok")
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", `attachment; filename="UzakEkran-Client-Kur.bat"`)
+	w.Write([]byte(strings.NewReplacer("\r", "", "\n", "\r\n", "__MERKEZ__", b).Replace(clientBat)))
+}
+
+// hAddPass kurulum şifresini belirler; boş gönderilirse kaldırır.
+func (s *server) hAddPass(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "GET" {
+		s.st.mu.Lock()
+		on := s.st.d.AddPass != ""
+		s.st.mu.Unlock()
+		reply(w, 200, map[string]any{"on": on})
+		return
+	}
+	var q struct{ Pass string }
+	if !readJSON(w, r, &q) {
+		return
+	}
+	salt, h := "", ""
+	if q.Pass != "" {
+		if e := checkNewPass(q.Pass); e != "" {
+			fail(w, 400, e)
+			return
+		}
+		salt = randHex(16)
+		h = hashPass(q.Pass, salt)
+	}
+	s.st.mu.Lock()
+	s.st.d.AddSalt, s.st.d.AddPass = salt, h
+	err := s.st.save()
+	s.st.mu.Unlock()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+// hJoin geçerli ekleme linkini verir; POST eski linkleri iptal edip yenisini üretir.
+func (s *server) hJoin(w http.ResponseWriter, r *http.Request) {
+	base := s.base()
 	if base == "" {
 		reply(w, 200, map[string]any{"link": ""})
 		return
