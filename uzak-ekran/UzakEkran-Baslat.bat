@@ -40,12 +40,14 @@ try {
     Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'UzakEkranMerkez' -Value "`"$exe`" -sessiz"
 
     # Masaustu kisayolu
+    try {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Uzak Ekran.lnk'))
     $lnk.TargetPath = $exe
     $lnk.WorkingDirectory = $dir
     $lnk.Description = 'Uzak Ekran paneli'
     $lnk.Save()
-    Write-Host "Kuruldu (sürüm $($s.version)). Masaüstüne 'Uzak Ekran' kısayolu kondu." -ForegroundColor Green
+    } catch { Write-Host 'Masaüstü kısayolu oluşturulamadı; panel saatin yanındaki simgeden açılır.' -ForegroundColor Yellow }
+    Write-Host "Kuruldu (sürüm $($s.version))." -ForegroundColor Green
   }
   # Program zaten aciksa yalniz panel acilir
   Start-Process -FilePath $exe
