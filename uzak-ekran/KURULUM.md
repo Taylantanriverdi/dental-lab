@@ -36,6 +36,10 @@ Telefon kaybolursa: **Ayarlar > Diğer bütün cihazlardan çıkış yap**, sonr
 - Yönetici yetkisi olmayan bir Windows hesabında kurulu ajan kendini güncelleyemez; yeni kurulum dosyası gerekir.
 - Merkez güncellemeleri bu GitHub hesabından geldiği için hesapta iki adımlı doğrulama açık olmalıdır.
 
+## Antivirüs uyarısı çıkarsa
+- İnternetten inen .bat ve imzasız .exe için Windows "Windows bilgisayarınızı korudu" (SmartScreen) uyarısı verebilir: **Ek bilgi > Yine de çalıştır** deyin.
+- Dosyalar Windows'un kendi araçlarını (curl) kullanır; antivirüsü kapatmanız gerekmez.
+
 ## Bilinmesi gerekenler
 - Kilit ekranı, Windows giriş ekranı ve "Bu uygulamaya izin veriyor musunuz?" penceresi uzaktan görülemez ve tıklanamaz.
 - Yeniden başlatılan bilgisayar, Windows oturumu açılınca panele döner.

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-const V = "1.3.0"
+const V = "1.3.1"
 
 // Newer: a, b'den yeniyse true (1.10.0 > 1.9.0).
 func Newer(a, b string) bool {

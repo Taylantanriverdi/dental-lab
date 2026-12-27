@@ -13,6 +13,9 @@ import sys,json,hashlib,zipfile,datetime
 v,y,*notes=sys.argv[1:]
 b=open('cikti/UzakEkran-Merkez.exe','rb').read(); f=f'UzakEkran-Merkez-{v}.zip'
 with zipfile.ZipFile(f'{y}/{f}','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z: z.writestr('UzakEkran-Merkez.exe',b)
+import shutil
+shutil.copy('cikti/UzakEkran-Merkez.exe', f'{y}/UzakEkran-Merkez-son.exe')
+open(f'{y}/UzakEkran-Merkez-son.exe.sha256','w').write(hashlib.sha256(b).hexdigest())
 json.dump({'version':v,'date':str(datetime.date.today()),'file':f,'sha256':hashlib.sha256(b).hexdigest(),'notes':notes},open(f'{y}/surum.json','w'),ensure_ascii=False,indent=1)
 print(v,f,len(b))
 P

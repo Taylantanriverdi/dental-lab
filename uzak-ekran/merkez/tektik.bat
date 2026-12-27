@@ -8,34 +8,29 @@ echo   Kurulunca ekrani uzaktan gorulebilir ve kontrol edilebilir.
 echo   Saatin yanindaki simgeden duraklatilabilir veya kaldirilabilir.
 echo   Windows izin sorarsa "Evet" deyin.
 echo ============================================================
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8); $m='#'+'POWERSHELL'; iex $t.Substring($t.IndexOf($m)+$m.Length)"
-if errorlevel 1 ( echo. & pause )
-exit /b
-
-#POWERSHELL
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-$exe = Join-Path ([IO.Path]::GetTempPath()) ('UzakEkran-Kur-' + [Guid]::NewGuid().ToString('N') + '.exe')
-try {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  Write-Host ''
-  Write-Host 'Program indiriliyor, bekleyin...' -ForegroundColor Cyan
-  try {
-    Invoke-WebRequest -UseBasicParsing -Uri '__MERKEZ__/agent/kur' -Headers @{ 'X-Davet' = '__ANAHTAR__' } -OutFile $exe
-  } catch {
-    $k = 0
-    if ($_.Exception.Response) { $k = [int]$_.Exception.Response.StatusCode }
-    if ($k -eq 403) { throw 'Bu kurulum dosyasinin suresi dolmus veya iptal edilmis. Panelden yenisini indirin.' }
-    throw 'Merkeze ulasilamadi (__MERKEZ__). Merkez bilgisayar ve internet acik mi?'
-  }
-  Write-Host 'Kuruluyor...' -ForegroundColor Cyan
-  $p = Start-Process -FilePath $exe -ArgumentList '--tek-tik' -Wait -PassThru
-  if ($p.ExitCode -ne 0) { throw 'Kurulum tamamlanmadi.' }
-  Write-Host 'Tamam. Bu bilgisayar panelde gorunecek.' -ForegroundColor Green
-  Start-Sleep -Seconds 3
-} catch {
-  Write-Host ('[HATA] ' + $_.Exception.Message) -ForegroundColor Red
-  exit 1
-} finally {
-  Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue
-}
+echo.
+set "EXE=%TEMP%\UzakEkran-Kur-%RANDOM%%RANDOM%.exe"
+echo Program indiriliyor, bekleyin...
+curl -fSL -H "X-Davet: __ANAHTAR__" -o "%EXE%" "__MERKEZ__/agent/kur"
+if errorlevel 1 (
+  echo.
+  echo [HATA] Merkeze ulasilamadi veya kurulum dosyasinin suresi dolmus.
+  echo Merkez bilgisayar ve internet acik mi? Panelden yeni dosya indirin.
+  echo.
+  pause
+  exit /b 1
+)
+echo Kuruluyor...
+"%EXE%" --tek-tik
+set "RC=%ERRORLEVEL%"
+del "%EXE%" >nul 2>&1
+if not "%RC%"=="0" (
+  echo [HATA] Kurulum tamamlanmadi.
+  echo.
+  pause
+  exit /b 1
+)
+echo.
+echo Tamam. Bu bilgisayar panelde gorunecek.
+timeout /t 4 >nul
+exit /b 0
