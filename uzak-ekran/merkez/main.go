@@ -60,6 +60,7 @@ func main() {
 		fatal("Veri dosyası okunamadı: " + err.Error())
 	}
 	s := newServer(st)
+	s.port = port
 	start := local
 	if !st.hasPassword() {
 		// İlk şifreyi yalnız bu bilgisayarın başındaki kişi belirleyebilir.
@@ -128,10 +129,8 @@ func (s *server) routes() http.Handler {
 	a("POST /api/pc/add", s.hAdd)
 	a("GET /api/pc/installer", s.hInstaller)
 	a("POST /api/pc/edit", s.hEdit)
-	a("POST /api/bulk/new", s.hBulk)
-	a("GET /api/bulk", s.hBulkInfo)
-	a("POST /api/bulk/revoke", s.hBulkInfo)
-	a("GET /api/bulk/bat", s.hBulkBat)
+	a("GET /api/join", s.hJoin)
+	a("POST /api/join", s.hJoin)
 	a("POST /api/pc/delete", s.hDelete)
 	a("POST /api/ask", s.hAsk)
 	a("GET /api/fs/get", s.hDownload)
@@ -143,6 +142,8 @@ func (s *server) routes() http.Handler {
 	m.HandleFunc("POST /agent/pair", s.hPair)
 	m.HandleFunc("GET /ws/agent", s.wsAgent)
 	m.HandleFunc("GET /agent/kur", s.hKur)
+	m.HandleFunc("GET /k/{code}", s.hJoinPage)
+	m.HandleFunc("GET /k/{code}/UzakEkran-Kur.exe", s.hJoinExe)
 	m.HandleFunc("GET /agent/program", s.hAgentExe)
 	m.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {
 		if h, _, _ := net.SplitHostPort(r.RemoteAddr); r.Header.Get("X-Forwarded-For") != "" || !net.ParseIP(h).IsLoopback() {

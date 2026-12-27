@@ -111,9 +111,9 @@ func loadConfig(dir string) (*config, error) {
 
 func firstRun(exe string, c *config, oneClick bool) {
 	u, _ := url.Parse(c.URL)
-	q := fmt.Sprintf("Bu bilgisayar \"%s\" adıyla şu merkeze bağlanacak:\n%s\n\n"+
-		"Merkez şifresini bilen kişi bu ekranı istediği an görebilir, fareyi ve klavyeyi kullanabilir, dosyalara erişebilir. "+
-		"Program açıkken saatin yanında simgesi durur; oradan duraklatabilir veya kaldırabilirsiniz.\n\nKurulsun mu?", c.Name, u.Host)
+	q := fmt.Sprintf("Bu bilgisayar Uzak Ekran'a eklensin mi?\n\n"+
+		"%s merkezinin sahibi bu ekranı istediği an görebilir, fareyi ve klavyeyi kullanabilir, dosyalara erişebilir.\n\n"+
+		"Saatin yanındaki simgeden istediğiniz zaman duraklatabilir veya kaldırabilirsiniz.", u.Host)
 	// .bat ile gelindiğinde bilgilendirme orada yapıldı; Windows yönetici onayı yine sorulur.
 	if !oneClick && tepsi.Message(title+" kurulumu", q, 0x24) != 6 {
 		return
@@ -154,6 +154,11 @@ func privateHost(h string) bool {
 	}
 	ip := net.ParseIP(h)
 	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
+}
+
+func isLoop(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")
 }
 
 func checkURL(s string) error {
@@ -219,7 +224,7 @@ func install(exe, who string, admin bool) error {
 		c.Name = host
 	}
 	pair := map[string]string{"token": c.Token, "host": host}
-	if old, e := loadConfig(dir); e == nil && old.URL == c.URL { // yeniden kurulum: panelde eski kayıt kalmasın
+	if old, e := loadConfig(dir); e == nil && (old.URL == c.URL || isLoop(old.URL)) { // yeniden kurulum: panelde eski kayıt kalmasın
 		pair["oldId"], pair["oldKey"] = old.ID, old.Key
 	}
 	b, _ := json.Marshal(pair)

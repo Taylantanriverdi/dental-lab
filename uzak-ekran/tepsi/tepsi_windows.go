@@ -102,6 +102,12 @@ func Open(u string) {
 	pExec.Call(0, uintptr(unsafe.Pointer(w("open"))), uintptr(unsafe.Pointer(w(u))), 0, 0, 1)
 }
 
+// Run programı başlatır; bulunamazsa false döner.
+func Run(exe, args string) bool {
+	r, _, _ := pExec.Call(0, uintptr(unsafe.Pointer(w("open"))), uintptr(unsafe.Pointer(w(exe))), uintptr(unsafe.Pointer(w(args))), 0, 1)
+	return r > 32
+}
+
 func makeIcon(c color.RGBA) uintptr {
 	m := image.NewNRGBA(image.Rect(0, 0, 32, 32))
 	fill := func(x0, y0, x1, y1 int, c color.RGBA) {

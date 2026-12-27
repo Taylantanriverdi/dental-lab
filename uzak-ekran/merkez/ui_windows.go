@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,9 +13,32 @@ import (
 
 const runKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
 
-func defaultDir() string   { return filepath.Join(os.Getenv("LOCALAPPDATA"), "UzakEkranMerkez") }
-func fatal(m string)       { tepsi.Message("Uzak Ekran Merkez", m, 0x10); os.Exit(1) }
-func openBrowser(u string) { tepsi.Open(u) }
+func defaultDir() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "UzakEkranMerkez") }
+func fatal(m string)     { tepsi.Message("Uzak Ekran Merkez", m, 0x10); os.Exit(1) }
+
+// openBrowser paneli sekme yerine kendi penceresinde açar; Edge yoksa varsayılan tarayıcıyı kullanır.
+func openBrowser(u string) {
+	if !tepsi.Run("msedge.exe", "--app="+u) {
+		tepsi.Open(u)
+	}
+}
+
+// publicURL Tailscale'in bu merkeze verdiği internet adresini sorar.
+func publicURL(port string) string {
+	c := exec.Command(filepath.Join(os.Getenv("ProgramFiles"), "Tailscale", "tailscale.exe"), "funnel", "status", "--json")
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	b, err := c.Output()
+	var v struct{ AllowFunnel map[string]bool }
+	if err != nil || json.Unmarshal(b, &v) != nil || !strings.Contains(string(b), ":"+port) {
+		return ""
+	}
+	for h, on := range v.AllowFunnel {
+		if n, ok := strings.CutSuffix(h, ":443"); on && ok {
+			return "https://" + n
+		}
+	}
+	return ""
+}
 
 func reg(a ...string) ([]byte, error) {
 	c := exec.Command("reg", a...)

@@ -92,3 +92,27 @@ header{padding-top:max(14px,env(safe-area-inset-top))}
 @media(orientation:landscape) and (max-height:480px){.touch nav{padding-block:3px}.touch nav button,.touch #altbar button{min-height:38px}}
 .touch #toast{bottom:calc(130px + env(safe-area-inset-bottom));width:max-content}
 @media(orientation:landscape){.touch nav.acik>#vMon:not([hidden]),.touch nav.acik>#vQ,.touch nav.acik>#vFiles,.touch nav.acik>#vClip,.touch nav.acik>#vMore,.touch nav.acik>#vStrip{flex-basis:17%}}
+
+/* sade arayüz */
+header{flex-wrap:nowrap;padding-inline:22px}#search{width:190px}
+.pc .scr{cursor:pointer}.bag{position:absolute;inset:auto 0 0;padding:26px 12px 11px;text-align:center;font-weight:600;background:linear-gradient(#0000,#000c);opacity:0;transition:opacity .12s}
+.scr:hover .bag,.scr:focus-visible .bag{opacity:1}.scr:disabled .bag,.touch .bag{display:none}
+.cap b{font-size:16px}
+.arti{display:grid;place-content:center;gap:4px;width:100%;aspect-ratio:16/9;border:2px dashed var(--line);background:none;color:var(--mut);white-space:normal;font-size:16px}.arti:hover{border-color:var(--act);color:var(--tx);background:none}.arti b{font-size:30px;font-weight:400;line-height:1}
+#guv{display:flex;align-items:center;gap:8px;background:var(--pan2);padding:9px 22px}#guv span{flex:1}#guv button{padding:5px 12px}
+.menu hr{width:100%;border:0;border-top:1px solid var(--line);margin:5px 0}.menu .tel{display:none}.touch .menu .tel{display:block}
+.menu label{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:4px 12px}.menu #vStat{padding:2px 12px;font-size:13px}
+.menu>div{max-height:calc(100dvh - 90px);overflow:auto;min-width:220px}
+.touch nav #vFiles{display:none}.touch nav>#vMore,.touch nav>#vMon:not([hidden]){display:block;flex:none}
+.touch .menu div button{min-height:44px}
+.link{display:flex;gap:8px}.link input{flex:1;min-width:0;font-size:15px}
+.buyuk{padding:14px 20px;font-size:17px;display:block;text-align:center}
+.genis{width:min(430px,100%)}.genis h1{font-size:28px;line-height:1.2}.genis b{color:var(--tx)}.genis details{border-top:1px solid var(--line);padding-top:12px}.genis summary{background:none;border:0;padding:0;color:var(--mut)}.genis details p{margin-top:8px;font-size:14px}
+.adim{color:var(--tx);font-size:16px;gap:8px}
+.bekle{display:flex;align-items:center;gap:10px;color:var(--mut)}.bekle::before{content:"";width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--act);border-radius:50%;animation:don 1s linear infinite}@keyframes don{to{transform:rotate(1turn)}}
+.satir{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px}.satir div{min-width:0}.satir p{font-size:14px}.satir input{width:150px;padding:0;accent-color:var(--act)}
+dialog a.btn2{background:var(--pan2);border:1px solid var(--line);border-radius:6px;padding:7px 13px;color:var(--tx);text-decoration:none;text-align:center}
+@media(max-width:700px){header{flex-wrap:wrap}#count{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.bekle::before{animation-duration:4s}}
+#win:not([hidden]),#tel:not([hidden]){display:grid;gap:18px}#tel .buyuk{width:100%}
+@media(max-width:700px){#btnAdd{display:none}header{flex-wrap:nowrap}#guv:not([hidden])+#kur{display:none}}

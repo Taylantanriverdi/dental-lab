@@ -36,6 +36,8 @@ type store struct {
 		Pass string         `json:"pass"`
 		Totp string         `json:"totp"`
 		PCs  map[string]*PC `json:"pcs"`
+		Base string         `json:"base,omitempty"` // merkezin internet adresi
+		Join string         `json:"join,omitempty"` // geçerli ekleme linkinin kodu
 		// Açık oturumlar (çerezin özeti -> bitiş); merkez güncellenince yeniden giriş istenmesin.
 		Sessions map[string]time.Time `json:"sessions,omitempty"`
 		// Kurulum davetleri; anahtar, belirtecin özetidir. Merkez yeniden başlasa da geçerli kalır.

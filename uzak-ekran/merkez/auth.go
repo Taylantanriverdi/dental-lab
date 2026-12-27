@@ -84,6 +84,7 @@ func (s *server) auth(h http.HandlerFunc) http.HandlerFunc {
 			fail(w, 401, "Oturum açın")
 			return
 		}
+		s.learnBase(r)
 		h(w, r)
 	}
 }

@@ -9,25 +9,26 @@ Hep açık duran bir Windows 10/11 bilgisayar seçin.
 ## 2. Merkeze internet adresi (yalnız merkezde, bir kez)
 1. `UzakEkran-Internet-Adresi.bat` dosyasına çift tıklayın, yönetici iznini onaylayın. Tailscale kurulur, tarayıcıda hesabınızla giriş yaparsınız.
 2. Ekrana yazılan `https://....ts.net` adresi panelinizin adresidir. Çalışmaya başlaması 10 dakikayı bulabilir.
-3. Panele bu adresten girip **Ayarlar > İki adımlı giriş** bölümünden telefon kodunu açın.
+3. Panele bu adresten girip **Ayarlar > Telefon kodu** bölümünden telefon kodunu açın.
 
 Adres herkese açık olduğu için uzun ve başka yerde kullanmadığınız bir şifre seçin.
 
-## 3. Diğer bilgisayarlar (tek tık)
-1. Panele `https://....ts.net` adresinden girin, **Bilgisayar ekle > Tek tık dosyasını indir (.bat)** deyin.
-2. İnen `UzakEkran-Bilgisayar-Ekle.bat` dosyasını eklenecek her bilgisayarda çift tıklayın, Windows izin sorunca **Evet** deyin.
-3. Bilgisayar kendi Windows adıyla listede görünür. Adını ve yerini `⋯` düğmesinden değiştirebilirsiniz.
+## 3. Diğer bilgisayarlar
+1. Panelde **+ Bilgisayar ekle** deyin, çıkan linki kopyalayın veya WhatsApp'tan gönderin.
+2. Eklenecek bilgisayarda linki açıp **İndir ve kur** deyin, inen dosyayı açın ve sorulara **Evet** deyin.
+3. Bilgisayar panele kendiliğinden düşer. Bağlanmak için ekranına tıklayın.
 
-Aynı dosya, seçtiğiniz süre boyunca bütün bilgisayarlarda geçerlidir. Aynı pencereden iptal edilebilir; eklenmiş bilgisayarlar bundan etkilenmez.
+Aynı link bütün bilgisayarlarda çalışır, 7 gün geçerlidir. **Linki yenile** eski linki iptal eder.
+Uzak ekranda Ctrl+C ve Ctrl+V iki bilgisayar arasında metin taşır.
 
 ## 4. Telefon uygulaması
-1. Bilgisayarda paneli `https://....ts.net` adresinden açıp **Telefon uygulaması** düğmesine basın, kareyi telefonla okutun.
+1. Bilgisayarda panelde **Ayarlar > Telefon uygulaması > Kur** deyin, kareyi telefonla okutun.
 2. iPhone: Safari'de **Paylaş > Ana Ekrana Ekle**. Android: Chrome'da **⋮ > Ana ekrana ekle**.
 3. Ana ekrandaki simgeden açıp giriş yapın.
 
 Parmak hareketleri (fare modu): kaydır = imleç, dokun = tıkla, iki parmakla dokun = sağ tık, iki parmakla kaydır = sayfa kaydır, iki parmağı aç = yakınlaştır, çift dokunup sürükle = taşı.
 
-Telefon kaybolursa: **Ayarlar > Diğer bütün cihazlardan çıkış yap**, sonra şifreyi değiştirin.
+Telefon kaybolursa: **Ayarlar > Diğer cihazlar > Çıkış yaptır**, sonra şifreyi değiştirin.
 
 ## Otomatik güncelleme
 - Merkez 30 dakikada bir GitHub'a bakar ve yeni sürümü kendisi kurar. Diğer bilgisayarlar programı merkezden alır.
@@ -37,8 +38,8 @@ Telefon kaybolursa: **Ayarlar > Diğer bütün cihazlardan çıkış yap**, sonr
 - Merkez güncellemeleri bu GitHub hesabından geldiği için hesapta iki adımlı doğrulama açık olmalıdır.
 
 ## Antivirüs uyarısı çıkarsa
-- İnternetten inen .bat ve imzasız .exe için Windows "Windows bilgisayarınızı korudu" (SmartScreen) uyarısı verebilir: **Ek bilgi > Yine de çalıştır** deyin.
-- Dosyalar Windows'un kendi araçlarını (curl) kullanır; antivirüsü kapatmanız gerekmez.
+- İnternetten inen imzasız .exe için Windows "Windows bilgisayarınızı korudu" (SmartScreen) uyarısı verebilir: **Ek bilgi > Yine de çalıştır** deyin.
+- Antivirüs dosyayı engellerse kapatmayın; uyarının adını ve ekran görüntüsünü geliştiriciye gönderin.
 
 ## Bilinmesi gerekenler
 - Kilit ekranı, Windows giriş ekranı ve "Bu uygulamaya izin veriyor musunuz?" penceresi uzaktan görülemez ve tıklanamaz.

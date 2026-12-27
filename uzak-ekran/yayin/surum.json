@@ -1,10 +1,12 @@
 {
- "version": "1.3.1",
+ "version": "1.4.0",
  "date": "2026-12-27",
- "file": "UzakEkran-Merkez-1.3.1.zip",
- "sha256": "3fe69b1e7259fb1746745f64d0b6a798eed17cffc1a1bb127e93dabeb1ebbd1c",
+ "file": "UzakEkran-Merkez-1.4.0.zip",
+ "sha256": "e65e347c8be320fedc54bd2fcd96c8a64ca8eb4fc94561f33dde27aa41464201",
  "notes": [
-  "Kurulum dosyaları antivirüse takılmayacak biçimde yeniden yazıldı (curl)",
-  "Başlatma dosyası programı doğrudan indirip doğrular"
+  "Çok daha basit arayüz: ekrana tıkla, bağlan",
+  "Bilgisayar eklemek için tek link",
+  "Ctrl+C / Ctrl+V iki bilgisayar arasında çalışır",
+  "Panel kendi penceresinde açılır"
  ]
 }

@@ -31,6 +31,7 @@ type server struct {
 	panels    map[*client]bool
 	xfers     map[string]*xfer
 	nextSid   uint32
+	port      string
 	up        *updater
 	quit      func()
 }

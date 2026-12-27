@@ -1,19 +1,18 @@
 package main
 
 import (
-	_ "embed"
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"math/big"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 )
-
-//go:embed tektik.bat
-var batTpl string
 
 var hostRE = regexp.MustCompile(`^[A-Za-z0-9.\-:\[\]]+$`)
 
@@ -50,61 +49,105 @@ func (s *server) findInvite(t string) *invite {
 	return nil
 }
 
-func (s *server) hBulk(w http.ResponseWriter, r *http.Request) {
-	var q struct {
-		Place, URL string
-		Days       int
+const joinLife = 7 * 24 * time.Hour
+
+// joinCode paylaşılan kısa linkin kodu (yaklaşık 59 bit, tahmin edilemez).
+func joinCode() string {
+	const abc = "abcdefghjkmnpqrstuvwxyz23456789"
+	o := make([]byte, 12)
+	for i := range o {
+		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(abc))))
+		o[i] = abc[n.Int64()]
 	}
-	if !readJSON(w, r, &q) {
-		return
-	}
-	base, err := parseBase(q.URL)
-	if err != nil {
-		fail(w, 400, err.Error())
-		return
-	}
-	t, err := s.addInvite(&invite{Place: clean(q.Place, 60), URL: base, Exp: time.Now().Add(time.Duration(min(max(q.Days, 1), 30)) * 24 * time.Hour), Multi: true})
-	if err != nil {
-		fail(w, 500, err.Error())
-		return
-	}
-	reply(w, 200, map[string]any{"token": t})
+	return string(o)
 }
 
-func (s *server) hBulkInfo(w http.ResponseWriter, r *http.Request) {
+// learnBase: panel internet linkinden açıldığında merkezin adresini kendiliğinden öğrenir.
+func (s *server) learnBase(r *http.Request) {
+	h, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if ip := net.ParseIP(h); ip == nil || !ip.IsLoopback() || r.Header.Get("X-Forwarded-Proto") != "https" {
+		return
+	}
+	s.setBase("https://" + r.Host)
+}
+
+func (s *server) setBase(u string) {
+	b, err := parseBase(u)
+	if err != nil {
+		return
+	}
 	s.st.mu.Lock()
 	defer s.st.mu.Unlock()
-	n := 0
-	for k, v := range s.st.d.Invites {
-		if !v.Multi || time.Now().After(v.Exp) {
-			continue
-		}
-		if r.Method == "POST" {
-			delete(s.st.d.Invites, k)
-		} else {
-			n++
-		}
-	}
-	if r.Method == "POST" {
+	if s.st.d.Base != b {
+		s.st.d.Base = b
 		s.st.save()
 	}
-	reply(w, 200, map[string]any{"active": n})
 }
 
-func (s *server) hBulkBat(w http.ResponseWriter, r *http.Request) {
-	t := r.URL.Query().Get("token")
-	v := s.findInvite(t)
-	if v == nil || !v.Multi {
-		fail(w, 404, "Dosyanın süresi dolmuş, yeniden oluşturun")
+// hJoin geçerli ekleme linkini verir; POST eski linkleri iptal edip yenisini üretir.
+func (s *server) hJoin(w http.ResponseWriter, r *http.Request) {
+	s.st.mu.Lock()
+	base := s.st.d.Base
+	s.st.mu.Unlock()
+	if base == "" {
+		if u := publicURL(s.port); u != "" {
+			s.setBase(u)
+			base = u
+		}
+	}
+	if base == "" {
+		reply(w, 200, map[string]any{"link": ""})
 		return
 	}
-	b := strings.NewReplacer("\r\n", "\r\n", "\n", "\r\n", "__MERKEZ__", v.URL, "__ANAHTAR__", t).Replace(batTpl)
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="UzakEkran-Bilgisayar-Ekle.bat"`)
-	w.Write([]byte(b))
+	s.st.mu.Lock()
+	defer s.st.mu.Unlock()
+	code := s.st.d.Join
+	v := s.st.d.Invites[sha(code)]
+	if r.Method == "POST" {
+		for k, o := range s.st.d.Invites {
+			if o.Multi {
+				delete(s.st.d.Invites, k)
+			}
+		}
+		v = nil
+	}
+	if v == nil || v.URL != base || time.Until(v.Exp) < 24*time.Hour {
+		code = joinCode()
+		s.st.d.Join = code
+		s.st.d.Invites[sha(code)] = &invite{URL: base, Exp: time.Now().Add(joinLife), Multi: true}
+		if err := s.st.save(); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+	}
+	reply(w, 200, map[string]any{"link": base + "/k/" + code, "exp": s.st.d.Invites[sha(code)].Exp.Unix()})
 }
 
-// hKur .bat dosyasının indirdiği kurulum programı.
+// hJoinPage eklenecek bilgisayarda açılan sayfa; giriş istemez, yalnız kurulum programını verir.
+func (s *server) hJoinPage(w http.ResponseWriter, r *http.Request) {
+	name := "web/ekle.html"
+	if v := s.findInvite(r.PathValue("code")); v == nil || !v.Multi {
+		name = "web/gecersiz.html"
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(404)
+	}
+	b, _ := webFS.ReadFile(name)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(b)
+}
+
+func (s *server) hJoinExe(w http.ResponseWriter, r *http.Request) {
+	t := r.PathValue("code")
+	v := s.findInvite(t)
+	if v == nil || !v.Multi {
+		s.hJoinPage(w, r)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="UzakEkran-Kur.exe"`)
+	writeInstaller(w, v, t)
+}
+
+// hKur 1.2-1.3 sürümlerinde indirilmiş .bat dosyaları süreleri dolana dek çalışsın diye durur.
 func (s *server) hKur(w http.ResponseWriter, r *http.Request) {
 	t := r.Header.Get("X-Davet")
 	v := s.findInvite(t)

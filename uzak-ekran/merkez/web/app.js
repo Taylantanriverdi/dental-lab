@@ -28,7 +28,7 @@ async function boot() {
   if (st.auth) return start(st);
   $('#gate').hidden = false;
   $('#gPass2L').hidden = !st.setup; $('#gCodeL').hidden = !st.totp || st.setup;
-  $('#gLongL').hidden = st.setup; $('#gLong').checked = touch;
+  $('#gLongL').hidden = st.setup; $('#gLong').checked = true;
   $('#gPass').autocomplete = st.setup ? 'new-password' : 'current-password';
   if (st.setup) {
     $('#gateText').textContent = setupCode ? 'Bu paneli açmak için kullanacağınız şifreyi belirleyin. En az 10 karakter olmalı; bu şifre bütün bilgisayarlarınıza erişim verir.'
@@ -50,20 +50,20 @@ async function boot() {
 
 /* ---- ana ekran ---- */
 let pcs = [], totp = false; const thumbs = new Map(), cards = new Map(), minis = new Map();
+const setSize = v => { document.documentElement.style.setProperty('--w', v + 'px'); store.set('boy', v); };
 function start(st) {
-  totp = st.totp; $('#home').hidden = false;
-  const s = $('#size'); s.value = store.get('boy', 300);
-  const f = () => { document.documentElement.style.setProperty('--w', s.value + 'px'); store.set('boy', s.value); };
-  s.oninput = f; f();
-  $('#search').oninput = draw; $('#btnAdd').onclick = addDlg; $('#btnSet').onclick = settings; $('#btnTel').onclick = phoneDlg; banner();
-  panel(); setInterval(draw, 60000);
+  totp = st.totp; $('#home').hidden = false; setSize(store.get('boy', 300));
+  $('#search').oninput = draw; $('#btnAdd').onclick = addDlg; $('#btnSet').onclick = settings;
+  $('#guvBtn').onclick = guard(totpOn); $('#guvX').onclick = () => { store.set('guvKapat', '1'); warn(); };
+  warn(); banner(); panel(); setInterval(draw, 60000);
 }
+const warn = () => { $('#guv').hidden = totp || !!store.get('guvKapat', ''); };
 let backoff = 1000, panelWs = null;
 function panel() {
   const ws = panelWs = new WebSocket(wsURL('/ws/panel')); ws.binaryType = 'arraybuffer';
   ws.onopen = () => { backoff = 1000; $('#conn').hidden = true; };
   ws.onmessage = e => {
-    if (typeof e.data === 'string') { pcs = JSON.parse(e.data).pcs; draw(); if (view) viewState(); return; }
+    if (typeof e.data === 'string') { const old = pcs; pcs = JSON.parse(e.data).pcs; draw(); joined(old); if (view) viewState(); return; }
     const b = new Uint8Array(e.data), n = b[0], id = String.fromCharCode(...b.subarray(1, 1 + n));
     const old = thumbs.get(id), u = URL.createObjectURL(new Blob([b.subarray(1 + n)], { type: 'image/jpeg' }));
     thumbs.set(id, u);
@@ -83,7 +83,7 @@ function ago(t) {
 function card(map, p) {
   let c = map.get(p.id);
   if (!c) {
-    const img = el('img', { alt: '', hidden: true }), over = el('i'), scr = el('button', { className: 'scr' }, img, over);
+    const img = el('img', { alt: '', hidden: true }), over = el('i'), scr = el('button', { className: 'scr' }, img, over, el('span', { className: 'bag', textContent: 'Bağlan' }));
     const name = el('b'), info = el('small'), ed = el('button', { textContent: '⋯', title: 'Düzenle' });
     c = { root: el('div', { className: 'pc' }, scr, el('div', { className: 'cap' }, el('span', { className: 'dot' }), name, info, ed)), img, over, scr, name, info };
     scr.onclick = () => openView(p.id); ed.onclick = () => editDlg(p.id);
@@ -92,9 +92,9 @@ function card(map, p) {
     map.set(p.id, c);
   }
   c.root.classList.toggle('off', !p.online); c.root.classList.toggle('cur', !!view && view.id === p.id);
-  c.name.textContent = p.name; c.scr.setAttribute('aria-label', p.name + ' ekranını aç'); c.name.title = p.name + (p.host ? ' (' + p.host + ')' : '') + (p.ver ? ', sürüm ' + p.ver : '');
+  c.name.textContent = p.name; c.scr.setAttribute('aria-label', p.name + ' bilgisayarına bağlan'); c.name.title = p.name + (p.host ? ' (' + p.host + ')' : '') + (p.ver ? ', sürüm ' + p.ver : '');
   c.info.textContent = p.online ? '' : ago(p.seen); c.scr.disabled = !p.online;
-  const t = !p.online ? 'Kapalı veya internete bağlı değil' : p.paused ? 'Erişim duraklatıldı' : p.locked ? 'Ekran kilitli' : '';
+  const t = !p.online ? 'Kapalı' : p.paused ? 'Erişim duraklatıldı' : p.locked ? 'Ekran kilitli' : '';
   c.over.textContent = t; c.over.hidden = !t;
   return c.root;
 }
@@ -103,20 +103,17 @@ function draw() {
   const on = pcs.filter(p => p.online).length;
   $('#count').textContent = pcs.length ? `${pcs.length} bilgisayar, ${on} açık` : '';
   for (const id of cards.keys()) if (!pcs.some(p => p.id === id)) { cards.delete(id); minis.delete(id); }
-  if (!pcs.length) {
-    g.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Henüz bilgisayar yok' }),
-      el('p', { textContent: 'Kurulum dosyasını indirin ve izlemek istediğiniz her bilgisayarda çift tıklayın.' }), el('br'),
-      el('button', { className: 'main', textContent: 'Bilgisayar ekle', onclick: addDlg })));
-    return;
-  }
+  $('#search').hidden = pcs.length < 9 && !q;
+  const plus = () => el('div', { className: 'pc' }, el('button', { className: 'arti', onclick: addDlg }, el('b', { textContent: '+' }), 'Bilgisayar ekle'));
   const list = pcs.filter(p => !q || (p.name + ' ' + p.place + ' ' + p.host).toLocaleLowerCase('tr').includes(q))
     .sort((a, b) => a.place.localeCompare(b.place, 'tr') || a.name.localeCompare(b.name, 'tr', { numeric: true }));
   const by = new Map(); for (const p of list) by.set(p.place, [...(by.get(p.place) || []), p]);
   const out = [];
   for (const [place, ps] of by) {
-    out.push(el('h2', {}, place || 'Yeri belirtilmemiş', el('span', { textContent: `${ps.filter(p => p.online).length}/${ps.length} açık` })), el('div', { className: 'row' }, ...ps.map(p => card(cards, p))));
+    out.push(by.size === 1 && !place ? el('br') : el('h2', {}, place || 'Diğer', el('span', { textContent: `${ps.filter(p => p.online).length}/${ps.length} açık` })), el('div', { className: 'row' }, ...ps.map(p => card(cards, p))));
   }
-  if (!list.length) out.push(el('p', { textContent: 'Aramaya uyan bilgisayar yok.' }));
+  if (!q && list.length) out.at(-1).append(plus()); else if (!pcs.length) out.push(el('br'), el('div', { className: 'row' }, plus()));
+  else if (!list.length) out.push(el('p', { textContent: 'Aramaya uyan bilgisayar yok.' }));
   const foc = document.activeElement; g.replaceChildren(...out); if (g.contains(foc)) foc.focus({ preventScroll: true });
   $('#strip').replaceChildren(...list.map(p => card(minis, p)));
 }
@@ -129,7 +126,7 @@ function dialog(title, ...body) {
 const closeB = (t = 'Vazgeç') => el('button', { type: 'button', textContent: t, onclick: () => $('#dlg').close() });
 const field = (t, p = {}) => { const i = el('input', p), l = el('label', {}, t, i); l.input = i; return l; };
 function placeField(v = '') {
-  const l = field('Yer', { value: v, placeholder: 'Örnek: Ankara laboratuvar', maxLength: 60 }), dl = el('datalist', { id: 'yerler' });
+  const l = field('Yeri (isteğe bağlı)', { value: v, placeholder: 'Örnek: Laboratuvar', maxLength: 60 }), dl = el('datalist', { id: 'yerler' });
   new Set(pcs.map(p => p.place).filter(Boolean)).forEach(x => dl.append(el('option', { value: x }))); l.input.setAttribute('list', 'yerler'); l.append(dl); return l;
 }
 function submit(f, fn) {
@@ -137,46 +134,35 @@ function submit(f, fn) {
   f.onsubmit = async e => { e.preventDefault(); err.textContent = ''; const b = f.querySelector('button.main'); b.disabled = true; try { await fn(); } catch (x) { err.textContent = x.message; } b.disabled = false; };
 }
 const isLocal = u => /^https?:\/\/(localhost|127\.|\[::1\])/.test(u);
-function urlField() {
-  const u = field('Merkezin internet adresi', { required: true, type: 'url', placeholder: 'https://….ts.net', value: isLocal(location.origin) ? store.get('adres', '') : location.origin });
-  return u;
+/* bilgisayar ekleme: tek link, açılan bilgisayar kendiliğinden listeye düşer */
+let adding = false;
+$('#dlg').addEventListener('close', () => { adding = false; });
+async function addDlg() {
+  let j; try { j = await api('join'); } catch (e) { return toast(e.message); }
+  if (!j.link) return dialog('Önce merkeze internet adresi verin', el('p', { textContent: 'Diğer bilgisayarlar bu merkeze internetten bağlanır. Merkez bilgisayarda UzakEkran-Internet-Adresi.bat dosyasını bir kez çalıştırın, sonra buraya yeniden basın.' }), el('div', { className: 'btns' }, closeB('Tamam')));
+  showAdd(j.link);
 }
-function addDlg() {
-  const p = placeField(), u = urlField(), d = el('select', {}, ...[[1, '1 gün'], [7, '7 gün'], [30, '30 gün']].map(([v, t]) => el('option', { value: v, textContent: t }))); d.value = 7;
-  const act = el('p');
-  const f = dialog('Bilgisayar ekle', el('p', { textContent: 'Tek bir dosya iner ve bütün bilgisayarlarda kullanılır. Çift tıklanan bilgisayar kendi Windows adıyla listeye eklenir, adını sonra değiştirebilirsiniz.' }),
-    p, u, el('label', {}, 'Dosya ne kadar geçerli olsun ', d), act, el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Tek bilgisayar için .exe', onclick: addOne }), closeB(), el('button', { className: 'main', textContent: 'Tek tık dosyasını indir (.bat)' })));
-  const info = r => { act.replaceChildren(...(r.active ? [`Geçerli ${r.active} kurulum dosyası var. `, el('button', { type: 'button', className: 'danger', textContent: 'Hepsini iptal et', onclick: guard(async () => { info(await api('bulk/revoke', {})); toast('Eski dosyalarla artık bilgisayar eklenemez'); }) })] : [])); };
-  api('bulk').then(info, () => {});
-  submit(f, async () => {
-    const url = new URL(u.input.value).origin;
-    if (isLocal(url)) throw new Error('127.0.0.1 yalnız bu bilgisayarda çalışır. Merkezin https://… internet adresini yazın.');
-    const { token } = await api('bulk/new', { place: p.input.value, url, days: +d.value });
-    store.set('adres', url); el('a', { href: '/api/bulk/bat?token=' + token, download: '' }).click();
-    dialog('Kurulum dosyası indiriliyor', el('ol', {}, ...['UzakEkran-Bilgisayar-Ekle.bat dosyasını eklenecek bilgisayarlara taşıyın.', 'Her birinde çift tıklayın ve Windows izin sorunca "Evet" deyin.', 'Bilgisayar birkaç saniyede burada görünür.'].map(t => el('li', { textContent: t }))),
-      el('p', { textContent: 'Dosyayı yalnız güvendiğiniz kişilere verin: ona sahip olan kişi listenize bilgisayar ekleyebilir, ama panelinizi açamaz.' }), el('div', { className: 'btns' }, closeB('Tamam')));
-  });
+function showAdd(link) {
+  const box = el('input', { readOnly: true, value: link, ariaLabel: 'Ekleme linki', onclick: e => e.target.select() });
+  const copy = el('button', { type: 'button', className: 'main', textContent: 'Kopyala', onclick: async () => { try { await navigator.clipboard.writeText(link); } catch { box.select(); document.execCommand('copy'); } copy.textContent = 'Kopyalandı'; setTimeout(() => { copy.textContent = 'Kopyala'; }, 2000); } });
+  dialog('Bilgisayar ekle', el('p', { textContent: 'Eklemek istediğiniz bilgisayarda bu linki açın ve "İndir ve kur" deyin.' }), el('div', { className: 'link' }, box, copy),
+    el('a', { className: 'btn2', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(link), textContent: "WhatsApp'tan gönder" }),
+    el('div', { className: 'bekle', textContent: 'Bilgisayar bekleniyor, eklenince burada görünür' }),
+    el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Linki yenile', title: 'Eski link çalışmaz olur', onclick: guard(async () => { showAdd((await api('join', {})).link); toast('Eski link artık çalışmaz'); }) }), closeB('Kapat')));
+  adding = true;
 }
-function addOne() {
-  const n = field('Bilgisayarın adı', { required: true, maxLength: 60, placeholder: 'Örnek: Freze bilgisayarı' }), p = placeField();
-  const loc = /^(localhost|127\.|\[::1\])/.test(location.host);
-  const u = field('Merkezin adresi', { required: true, type: 'url', value: store.get('adres', '') || location.origin });
-  const note = el('p', { textContent: loc ? 'Başka yerlerdeki bilgisayarlar için buraya merkezin internet adresini (https://…) yazın. 127.0.0.1 yalnız bu bilgisayarda çalışır.' : 'Kurulan program bu adrese bağlanır.' });
-  const f = dialog('Bilgisayar ekle', n, p, u, note, el('div', { className: 'btns' }, closeB(), el('button', { className: 'main', textContent: 'Kurulum dosyasını indir' })));
-  submit(f, async () => {
-    const url = new URL(u.input.value).origin;
-    const { token } = await api('pc/add', { name: n.input.value, place: p.input.value, url });
-    if (!loc || url !== location.origin) store.set('adres', url);
-    el('a', { href: '/api/pc/installer?token=' + token, download: '' }).click();
-    dialog('Kurulum dosyası indiriliyor', el('ol', {}, ...['Dosyayı USB bellek, e-posta veya bulut ile o bilgisayara taşıyın.', 'Çift tıklayın. Windows "bilinmeyen yayımcı" uyarısı verirse "Ek bilgi", sonra "Yine de çalıştır" deyin.', 'Kurulumu ve yönetici iznini onaylayın. Bilgisayar birkaç saniyede burada görünür.'].map(t => el('li', { textContent: t }))),
-      el('p', { textContent: 'Dosya 24 saat geçerlidir ve yalnız bir bilgisayarda kullanılabilir.' }), el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Bir tane daha ekle', onclick: addOne }), closeB('Tamam')));
-  });
+function joined(old) {
+  if (!adding) return; const p = pcs.find(x => x.online && !old.some(o => o.id === x.id && o.online)); if (!p) return;
+  const n = field('Adı', { required: true, maxLength: 60, value: p.name }), y = placeField(p.place);
+  const f = dialog('Bilgisayar eklendi', el('p', { textContent: 'İsterseniz tanıyacağınız bir ad verin.' }), n, y, el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Bir tane daha', onclick: guard(async () => { await save(); await addDlg(); }) }), el('button', { className: 'main', textContent: 'Tamam' })));
+  const save = () => api('pc/edit', { id: p.id, name: n.input.value || p.name, place: y.input.value });
+  adding = false; submit(f, async () => { await save(); $('#dlg').close(); }); n.input.select();
 }
 function editDlg(id) {
   const c = pcs.find(p => p.id === id); if (!c) return;
   const n = field('Bilgisayarın adı', { required: true, maxLength: 60, value: c.name }), p = placeField(c.place);
   const f = dialog('Bilgisayarı düzenle', n, p, el('div', { className: 'btns' },
-    el('button', { type: 'button', className: 'danger', textContent: 'Listeden sil', onclick: () => confirmDlg(`${c.name} listeden silinsin mi?`, 'Bağlantısı hemen kesilir. Yeniden eklemek için yeni kurulum dosyası gerekir.', 'Sil', () => api('pc/delete', { id })) }), closeB(), el('button', { className: 'main', textContent: 'Kaydet' })));
+    el('button', { type: 'button', className: 'danger', textContent: 'Sil', onclick: () => confirmDlg(`${c.name} listeden silinsin mi?`, 'Bağlantısı hemen kesilir. Yeniden eklemek için ekleme linkini o bilgisayarda açın.', 'Sil', () => api('pc/delete', { id })) }), closeB(), el('button', { className: 'main', textContent: 'Kaydet' })));
   submit(f, async () => { await api('pc/edit', { id, name: n.input.value, place: p.input.value }); $('#dlg').close(); });
 }
 function confirmDlg(t, text, yes, fn) {
@@ -188,26 +174,28 @@ function settings() {
   const show = r => { ver.textContent = `${r.version}. ` + (r.msg ? r.msg : r.latest && r.latest !== r.version ? `${r.latest} kuruluyor; uzak kontrol açıksa bitmesi beklenir.` : 'Güncel. Yeni sürümler kendiliğinden kurulur.'); };
   chk.onclick = async () => { chk.disabled = true; ver.textContent = 'Denetleniyor…'; try { show(await api('update', {})); } catch { ver.textContent = 'Merkez yeniden başlıyor, birkaç saniye bekleyin.'; } chk.disabled = false; };
   api('update').then(show, () => {});
+  const row = (t, d, b) => el('div', { className: 'satir' }, el('div', {}, el('h3', { textContent: t }), typeof d === 'string' ? el('p', { textContent: d }) : d), b);
+  const btn = (t, f, c = '') => el('button', { type: 'button', textContent: t, className: c, onclick: f });
+  chk.textContent = 'Denetle';
   dialog('Ayarlar',
-    el('h3', { textContent: 'İki adımlı giriş' }),
-    el('p', { textContent: totp ? 'Açık. Girişte telefonunuzdaki kod da isteniyor.' : 'Kapalı. Merkez internete açıksa mutlaka açın: şifreniz ele geçse bile giriş yapılamaz.' }),
-    el('button', { type: 'button', textContent: totp ? 'Kapat' : 'Telefonla kur', className: totp ? '' : 'main', onclick: guard(totp ? totpOff : totpOn) }),
-    el('h3', { textContent: 'Sürüm' }), ver, chk,
-    el('h3', { textContent: 'Oturum' }),
-    el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Şifreyi değiştir', onclick: passDlg }), el('button', { type: 'button', textContent: 'Çıkış yap', onclick: guard(async () => { await api('logout', {}); location.reload(); }) }), closeB('Kapat')),
-    el('button', { type: 'button', textContent: 'Diğer bütün cihazlardan çıkış yap', onclick: guard(async () => { await api('logout-all', {}); $('#dlg').close(); toast('Diğer cihazlardaki oturumlar kapatıldı'); }) }),
-    ...(standalone ? [] : [el('button', { type: 'button', textContent: 'Telefon uygulaması', onclick: touch ? phoneSteps : phoneDlg })]));
+    row('Telefon kodu', totp ? 'Açık' : 'Kapalı. Şifreniz ele geçse bile girişi engeller.', btn(totp ? 'Kapat' : 'Aç', guard(totp ? totpOff : totpOn), totp ? '' : 'main')),
+    ...(standalone ? [] : [row('Telefon uygulaması', 'Bilgisayarlara telefonunuzdan bağlanın.', btn('Kur', touch ? phoneSteps : phoneDlg))]),
+    ...(touch ? [] : [row('Mini ekran boyutu', '', el('input', { type: 'range', min: 170, max: 560, step: 10, value: store.get('boy', 300), ariaLabel: 'Mini ekran boyutu', oninput: e => setSize(e.target.value) }))]),
+    row('Şifre', '', btn('Değiştir', passDlg)),
+    row('Sürüm', ver, chk),
+    row('Diğer cihazlar', 'Telefon veya bilgisayar kaybolursa oturumlarını kapatın.', btn('Çıkış yaptır', guard(async () => { await api('logout-all', {}); $('#dlg').close(); toast('Diğer cihazlardaki oturumlar kapatıldı'); }))),
+    el('div', { className: 'btns' }, btn('Çıkış yap', guard(async () => { await api('logout', {}); location.reload(); })), closeB('Kapat')));
 }
 async function totpOn() {
   const r = await api('totp/begin', {}), c = field('Uygulamada görünen 6 haneli kod', { required: true, inputMode: 'numeric', maxLength: 6 });
-  const f = dialog('İki adımlı giriş', el('p', { textContent: 'Google Authenticator veya Microsoft Authenticator ile bu kareyi okutun.' }), el('img', { src: r.qr, alt: 'Kurulum karekodu', width: 220 }),
+  const f = dialog('Telefon kodu', el('p', { textContent: 'Google Authenticator veya Microsoft Authenticator ile bu kareyi okutun.' }), el('img', { src: r.qr, alt: 'Kurulum karekodu', width: 220 }),
     el('p', {}, 'Okutamıyorsanız anahtarı elle girin: ', el('code', { textContent: r.secret })), c, el('div', { className: 'btns' }, closeB(), el('button', { className: 'main', textContent: 'Aç' })));
-  submit(f, async () => { await api('totp/enable', { code: c.input.value }); totp = true; $('#dlg').close(); toast('İki adımlı giriş açıldı'); });
+  submit(f, async () => { await api('totp/enable', { code: c.input.value }); totp = true; warn(); $('#dlg').close(); toast('Telefon kodu açıldı'); });
 }
 function totpOff() {
   const p = field('Şifreniz', { type: 'password', required: true });
-  const f = dialog('İki adımlı girişi kapat', p, el('div', { className: 'btns' }, closeB(), el('button', { className: 'main', textContent: 'Kapat' })));
-  submit(f, async () => { await api('totp/disable', { pass: p.input.value }); totp = false; $('#dlg').close(); });
+  const f = dialog('Telefon kodunu kapat', p, el('div', { className: 'btns' }, closeB(), el('button', { className: 'main', textContent: 'Kapat' })));
+  submit(f, async () => { await api('totp/disable', { pass: p.input.value }); totp = false; warn(); $('#dlg').close(); });
 }
 function passDlg() {
   const o = field('Şu anki şifre', { type: 'password', required: true }), n = field('Yeni şifre (en az 10 karakter)', { type: 'password', required: true, autocomplete: 'new-password' });
@@ -284,7 +272,7 @@ window.addEventListener('popstate', () => closeView());
 $('#vBack').onclick = () => history.back();
 $('#vQ').onchange = () => { store.set('kalite', $('#vQ').value); begin(); cv.focus(); };
 $('#vMon').onchange = () => { view.mon = +$('#vMon').value; begin(); cv.focus(); };
-$('#vStrip').onclick = () => { const s = $('#strip'); s.hidden = !s.hidden; $('#vStrip').setAttribute('aria-pressed', !s.hidden); };
+$('#vStrip').onclick = () => { const s = $('#strip'); s.hidden = !s.hidden; };
 $('#vFull').onclick = async () => {
   if (document.fullscreenElement) return document.exitFullscreen();
   await $('#view').requestFullscreen(); try { await navigator.keyboard.lock(); } catch {} cv.focus();
@@ -337,7 +325,7 @@ const G = { n: 0 }; const st = $('#stage');
 const mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) });
 const ptDrop = () => { if (G.drag) { btnAt(cr, 0, false); G.drag = false; } clearTimeout(G.long); };
 st.addEventListener('touchstart', e => {
-  if (!view || e.target.closest('textarea')) return; e.preventDefault(); $('#vMore').open = false; $('nav').classList.remove('acik'); $('#vMenu').setAttribute('aria-expanded', 'false');
+  if (!view || e.target.closest('textarea')) return; e.preventDefault(); $('#vMore').open = false;
   const t = e.touches;
   if (t.length === 1) {
     Object.assign(G, { n: 1, sx: t[0].clientX, sy: t[0].clientY, lx: t[0].clientX, ly: t[0].clientY, t: Date.now(), moved: false, used: false, arm: false });
@@ -394,9 +382,6 @@ document.querySelectorAll('[data-m]').forEach(b => tapped(b, () => {
 document.querySelectorAll('[data-k]').forEach(b => tapped(b, () => { tapKeys([b.dataset.k]); dropMods(); }));
 const kbOpen = o => { document.body.classList.toggle('klavye', o); $('#tuslar').hidden = !o; $('#aKb').setAttribute('aria-pressed', o); if (!o) dropMods(); };
 tapped($('#aKb'), () => { const k = $('#kb'); if (document.activeElement === k) k.blur(); else k.focus(); });
-$('#vMenu').onclick = () => $('#vMenu').setAttribute('aria-expanded', $('nav').classList.toggle('acik'));
-['vFiles', 'vClip', 'vStrip'].forEach(i => $('#' + i).addEventListener('click', () => { $('nav').classList.remove('acik'); $('#vMenu').setAttribute('aria-expanded', 'false'); }));
-$('#vMore').addEventListener('click', e => { if (e.target.closest('div button')) $('nav').classList.remove('acik'); });
 if (window.visualViewport && touch) {
   const v = visualViewport, f = () => { const d = document.documentElement.style; d.setProperty('--vh', v.height + 'px'); d.setProperty('--vy', v.offsetTop + 'px'); };
   v.addEventListener('resize', f); v.addEventListener('scroll', f); f();
@@ -424,9 +409,10 @@ function banner() {
 const stepsIOS = ['Bu sayfayı Safari ile açın.', 'Paylaş düğmesine (yukarı oklu kare) basın.', '"Ana Ekrana Ekle" deyin ve Ekle\'ye basın.'], stepsAnd = ['Bu sayfayı Chrome ile açın.', 'Sağ üstteki üç noktaya basın.', '"Ana ekrana ekle" veya "Uygulamayı yükle" deyin.'];
 const ol = a => el('ol', {}, ...a.map(t => el('li', { textContent: t })));
 function phoneSteps() { dialog('Telefona kur', ol(ios ? stepsIOS : stepsAnd), el('p', { textContent: 'Sonra ana ekrandaki Uzak Ekran simgesinden açıp bir kez giriş yapın.' }), el('div', { className: 'btns' }, closeB('Tamam'))); }
-function phoneDlg() {
-  const u = isLocal(location.origin) ? store.get('adres', '') : location.origin;
-  if (!u || isLocal(u)) return dialog('Telefon uygulaması', el('p', { textContent: 'Telefon merkeze internet adresinden bağlanır. Önce merkezde UzakEkran-Internet-Adresi.bat dosyasını çalıştırın, sonra paneli çıkan https://….ts.net adresinden açıp buraya yeniden basın.' }), el('div', { className: 'btns' }, closeB('Tamam')));
+async function phoneDlg() {
+  let u = location.origin;
+  if (isLocal(u)) { try { const l = (await api('join')).link; u = l && new URL(l).origin; } catch (e) { return toast(e.message); } }
+  if (!u) return addDlg();
   dialog('Telefon uygulaması', el('p', { textContent: 'Telefonun kamerasıyla bu kareyi okutun, açılan sayfayı ana ekrana ekleyin.' }), el('img', { src: '/api/qr?u=' + encodeURIComponent(u), alt: 'Panel adresinin karekodu', width: 220 }), el('p', {}, el('code', { textContent: u })),
     el('h3', { textContent: 'iPhone' }), ol(stepsIOS), el('h3', { textContent: 'Android' }), ol(stepsAnd), el('div', { className: 'btns' }, closeB('Tamam')));
 }
@@ -436,14 +422,30 @@ let altgr = false;
 cv.addEventListener('keydown', e => {
   if (e.isComposing) return; e.preventDefault(); e.stopPropagation();
   if (e.key === 'AltGraph') { if (!altgr) tx({ t: 'k', c: 'ControlLeft', d: false }); altgr = true; return; }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !altgr && navigator.clipboard?.readText) {
+    if (e.code === 'KeyV') { if (!e.repeat) paste(); return; }
+    if ((e.code === 'KeyC' || e.code === 'KeyX') && !e.repeat) copyBack();
+  }
   if (e.key === 'Dead' || e.key === 'Process' || e.code === 'CapsLock' || e.code === 'NumLock') return;
   if ((altgr || e.getModifierState('AltGraph')) && [...e.key].length === 1) return tx({ t: 'x', s: e.key });
   tx({ t: 'k', c: e.code, k: e.key, d: true });
 });
 cv.addEventListener('keyup', e => { e.preventDefault(); if (e.key === 'AltGraph' || e.code === 'AltRight') { altgr = false; return; } tx({ t: 'k', c: e.code, k: e.key, d: false }); });
-function releaseAll() { altgr = false; downB.clear(); mods.clear(); markMods(); tx({ t: 'up' }); }
+// Ctrl+C / Ctrl+V iki bilgisayar arasında kendiliğinden çalışır (yalnız metin).
+let lastClip = null, ctl = false;
+for (const t of ['keydown', 'keyup']) cv.addEventListener(t, e => { ctl = e.ctrlKey; }, true);
+async function paste() {
+  const v = view;
+  try { const t = await navigator.clipboard.readText(); if (t && t !== lastClip && v === view) { await ask('clipset', { text: t }); lastClip = t; } } catch {}
+  if (v !== view) return;
+  tapKeys(['ControlLeft', 'KeyV']); if (ctl) tx({ t: 'k', c: 'ControlLeft', k: '', d: true }); // Ctrl hâlâ basılıysa sonraki kısayol da çalışsın
+}
+function copyBack() {
+  const v = view;
+  setTimeout(async () => { try { if (v !== view) return; const t = (await ask('clipget')).text; if (t && t !== lastClip && v === view) { await navigator.clipboard.writeText(t); lastClip = t; } } catch {} }, 350);
+}
+function releaseAll() { altgr = ctl = false; downB.clear(); mods.clear(); markMods(); tx({ t: 'up' }); }
 cv.addEventListener('blur', releaseAll); window.addEventListener('blur', releaseAll);
-$('#vKb').onclick = () => $('#kb').focus();
 // Telefon klavyesi harfleri tek tek bildirmez; kutudaki farka bakılır.
 const KB0 = '\u00a0\u00a0'; let kbv = KB0;
 $('#kb').addEventListener('input', e => {
@@ -466,6 +468,8 @@ $('#vMore').addEventListener('toggle', () => { if ($('#vMore').open) { const r =
 const ask = (op, o = {}) => api('ask', { pc: view.id, op, ...o });
 $('#vMore').onclick = guard(async e => {
   const b = e.target.closest('div button'); if (!b) return; $('#vMore').open = false;
+  if (b.dataset.git) return $('#' + b.dataset.git).click();
+  if (!b.dataset.keys && !b.dataset.op) return;
   if (b.dataset.keys) { tapKeys(b.dataset.keys.split('+')); cv.focus(); return; }
   const n = $('#vName').textContent;
   if (b.dataset.op === 'lock') return confirmDlg(`${n} kilitlensin mi?`, 'Kilitlenen ekran uzaktan açılamaz; Windows şifresi o bilgisayarın başında girilmelidir.', 'Kilitle', () => ask('lock'));
@@ -474,8 +478,8 @@ $('#vMore').onclick = guard(async e => {
 });
 $('#vClip').onclick = guard(async () => {
   const t = el('textarea', { ariaLabel: 'Metin' });
-  const f = dialog('Pano', el('p', { textContent: 'Aşağıdaki metin uzak bilgisayarda kopyalanmış olan metindir. Değiştirip geri gönderebilirsiniz.' }), t,
-    el('div', { className: 'btns' }, closeB('Kapat'), el('button', { type: 'button', textContent: 'Bana kopyala', onclick: guard(async () => { await navigator.clipboard.writeText(t.value); toast('Kopyalandı'); }) }), el('button', { className: 'main', textContent: 'Uzak panoya gönder' })));
+  const f = dialog('Kopyalanan metin', el('p', { textContent: 'Uzak bilgisayarda en son kopyalanan metin.' }), t,
+    el('div', { className: 'btns' }, closeB('Kapat'), el('button', { type: 'button', textContent: 'Bana kopyala', onclick: guard(async () => { await navigator.clipboard.writeText(t.value); toast('Kopyalandı'); }) }), el('button', { className: 'main', textContent: 'Uzak bilgisayara gönder' })));
   submit(f, async () => { await ask('clipset', { text: t.value }); $('#dlg').close(); toast('Gönderildi. Uzak bilgisayarda Ctrl+V ile yapıştırın.'); cv.focus(); });
   t.value = (await ask('clipget')).text;
 });
