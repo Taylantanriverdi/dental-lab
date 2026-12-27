@@ -13,10 +13,12 @@ Hep açık duran bir Windows 10/11 bilgisayar seçin.
 
 Adres herkese açık olduğu için uzun ve başka yerde kullanmadığınız bir şifre seçin.
 
-## 3. Diğer bilgisayarlar
-1. Panele `https://....ts.net` adresinden girin, **Bilgisayar ekle** deyin, ad ve yer yazıp dosyayı indirin.
-2. Dosyayı o bilgisayarda çalıştırın, kurulumu ve yönetici iznini onaylayın.
-3. Her bilgisayar için ayrı dosya indirin; dosya tek kullanımlıktır ve 24 saat geçerlidir.
+## 3. Diğer bilgisayarlar (tek tık)
+1. Panele `https://....ts.net` adresinden girin, **Bilgisayar ekle > Tek tık dosyasını indir (.bat)** deyin.
+2. İnen `UzakEkran-Bilgisayar-Ekle.bat` dosyasını eklenecek her bilgisayarda çift tıklayın, Windows izin sorunca **Evet** deyin.
+3. Bilgisayar kendi Windows adıyla listede görünür. Adını ve yerini `⋯` düğmesinden değiştirebilirsiniz.
+
+Aynı dosya, seçtiğiniz süre boyunca bütün bilgisayarlarda geçerlidir. Aynı pencereden iptal edilebilir; eklenmiş bilgisayarlar bundan etkilenmez.
 
 ## Otomatik güncelleme
 - Merkez 30 dakikada bir GitHub'a bakar ve yeni sürümü kendisi kurar. Diğer bilgisayarlar programı merkezden alır.

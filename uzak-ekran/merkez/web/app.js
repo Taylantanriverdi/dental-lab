@@ -104,7 +104,7 @@ function draw() {
   for (const id of cards.keys()) if (!pcs.some(p => p.id === id)) { cards.delete(id); minis.delete(id); }
   if (!pcs.length) {
     g.replaceChildren(el('div', { className: 'empty' }, el('h2', { textContent: 'Henüz bilgisayar yok' }),
-      el('p', { textContent: 'İzlemek istediğiniz her bilgisayar için bir kurulum dosyası indirin ve o bilgisayarda çalıştırın.' }), el('br'),
+      el('p', { textContent: 'Kurulum dosyasını indirin ve izlemek istediğiniz her bilgisayarda çift tıklayın.' }), el('br'),
       el('button', { className: 'main', textContent: 'Bilgisayar ekle', onclick: addDlg })));
     return;
   }
@@ -135,7 +135,28 @@ function submit(f, fn) {
   const err = el('p', { className: 'err' }); f.insertBefore(err, f.querySelector('.btns'));
   f.onsubmit = async e => { e.preventDefault(); err.textContent = ''; const b = f.querySelector('button.main'); b.disabled = true; try { await fn(); } catch (x) { err.textContent = x.message; } b.disabled = false; };
 }
+const isLocal = u => /^https?:\/\/(localhost|127\.|\[::1\])/.test(u);
+function urlField() {
+  const u = field('Merkezin internet adresi', { required: true, type: 'url', placeholder: 'https://….ts.net', value: isLocal(location.origin) ? store.get('adres', '') : location.origin });
+  return u;
+}
 function addDlg() {
+  const p = placeField(), u = urlField(), d = el('select', {}, ...[[1, '1 gün'], [7, '7 gün'], [30, '30 gün']].map(([v, t]) => el('option', { value: v, textContent: t }))); d.value = 7;
+  const act = el('p');
+  const f = dialog('Bilgisayar ekle', el('p', { textContent: 'Tek bir dosya iner ve bütün bilgisayarlarda kullanılır. Çift tıklanan bilgisayar kendi Windows adıyla listeye eklenir, adını sonra değiştirebilirsiniz.' }),
+    p, u, el('label', {}, 'Dosya ne kadar geçerli olsun ', d), act, el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Tek bilgisayar için .exe', onclick: addOne }), closeB(), el('button', { className: 'main', textContent: 'Tek tık dosyasını indir (.bat)' })));
+  const info = r => { act.replaceChildren(...(r.active ? [`Geçerli ${r.active} kurulum dosyası var. `, el('button', { type: 'button', className: 'danger', textContent: 'Hepsini iptal et', onclick: guard(async () => { info(await api('bulk/revoke', {})); toast('Eski dosyalarla artık bilgisayar eklenemez'); }) })] : [])); };
+  api('bulk').then(info, () => {});
+  submit(f, async () => {
+    const url = new URL(u.input.value).origin;
+    if (isLocal(url)) throw new Error('127.0.0.1 yalnız bu bilgisayarda çalışır. Merkezin https://… internet adresini yazın.');
+    const { token } = await api('bulk/new', { place: p.input.value, url, days: +d.value });
+    store.set('adres', url); el('a', { href: '/api/bulk/bat?token=' + token, download: '' }).click();
+    dialog('Kurulum dosyası indiriliyor', el('ol', {}, ...['UzakEkran-Bilgisayar-Ekle.bat dosyasını eklenecek bilgisayarlara taşıyın.', 'Her birinde çift tıklayın ve Windows izin sorunca "Evet" deyin.', 'Bilgisayar birkaç saniyede burada görünür.'].map(t => el('li', { textContent: t }))),
+      el('p', { textContent: 'Dosyayı yalnız güvendiğiniz kişilere verin: ona sahip olan kişi listenize bilgisayar ekleyebilir, ama panelinizi açamaz.' }), el('div', { className: 'btns' }, closeB('Tamam')));
+  });
+}
+function addOne() {
   const n = field('Bilgisayarın adı', { required: true, maxLength: 60, placeholder: 'Örnek: Freze bilgisayarı' }), p = placeField();
   const loc = /^(localhost|127\.|\[::1\])/.test(location.host);
   const u = field('Merkezin adresi', { required: true, type: 'url', value: store.get('adres', '') || location.origin });
@@ -147,7 +168,7 @@ function addDlg() {
     if (!loc || url !== location.origin) store.set('adres', url);
     el('a', { href: '/api/pc/installer?token=' + token, download: '' }).click();
     dialog('Kurulum dosyası indiriliyor', el('ol', {}, ...['Dosyayı USB bellek, e-posta veya bulut ile o bilgisayara taşıyın.', 'Çift tıklayın. Windows "bilinmeyen yayımcı" uyarısı verirse "Ek bilgi", sonra "Yine de çalıştır" deyin.', 'Kurulumu ve yönetici iznini onaylayın. Bilgisayar birkaç saniyede burada görünür.'].map(t => el('li', { textContent: t }))),
-      el('p', { textContent: 'Dosya 24 saat geçerlidir ve yalnız bir bilgisayarda kullanılabilir.' }), el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Bir tane daha ekle', onclick: addDlg }), closeB('Tamam')));
+      el('p', { textContent: 'Dosya 24 saat geçerlidir ve yalnız bir bilgisayarda kullanılabilir.' }), el('div', { className: 'btns' }, el('button', { type: 'button', textContent: 'Bir tane daha ekle', onclick: addOne }), closeB('Tamam')));
   });
 }
 function editDlg(id) {

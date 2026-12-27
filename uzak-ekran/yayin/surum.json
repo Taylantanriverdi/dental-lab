@@ -1,11 +1,10 @@
 {
- "version": "1.1.0",
+ "version": "1.2.0",
  "date": "2026-12-27",
- "file": "UzakEkran-Merkez-1.1.0.zip",
- "sha256": "632c6e4b798fc094bd69edfaf4981f40eddb5c56a40739ebcaad4d7e0480fa6a",
+ "file": "UzakEkran-Merkez-1.2.0.zip",
+ "sha256": "d7cb26cb44711a7afcd0ff1ea3bf0cb9b0362ba80e3b45981bc2b0ebdc8b0a2a",
  "notes": [
-  "GitHub üzerinden otomatik güncelleme",
-  "Yeni sürüm açılmazsa eskisine dönüş",
-  "Tek tıkla başlatma dosyaları"
+  "Bütün bilgisayarlar için tek tık kurulum dosyası (.bat)",
+  "Bilgisayarlar kendi Windows adıyla eklenir"
  ]
 }

@@ -56,7 +56,7 @@ func main() {
 		return
 	}
 	if t, _, err := readTrailer(exe); err == nil && t != nil {
-		firstRun(exe, t)
+		firstRun(exe, t, arg == "--tek-tik")
 		return
 	}
 	cfg, err := loadConfig(filepath.Dir(exe))
@@ -109,12 +109,13 @@ func loadConfig(dir string) (*config, error) {
 	return &c, err
 }
 
-func firstRun(exe string, c *config) {
+func firstRun(exe string, c *config, oneClick bool) {
 	u, _ := url.Parse(c.URL)
 	q := fmt.Sprintf("Bu bilgisayar \"%s\" adıyla şu merkeze bağlanacak:\n%s\n\n"+
 		"Merkez şifresini bilen kişi bu ekranı istediği an görebilir, fareyi ve klavyeyi kullanabilir, dosyalara erişebilir. "+
 		"Program açıkken saatin yanında simgesi durur; oradan duraklatabilir veya kaldırabilirsiniz.\n\nKurulsun mu?", c.Name, u.Host)
-	if tepsi.Message(title+" kurulumu", q, 0x24) != 6 {
+	// .bat ile gelindiğinde bilgilendirme orada yapıldı; Windows yönetici onayı yine sorulur.
+	if !oneClick && tepsi.Message(title+" kurulumu", q, 0x24) != 6 {
 		return
 	}
 	who := ""
@@ -130,11 +131,13 @@ func firstRun(exe string, c *config) {
 		return
 	}
 	if err == nil { // kurulum hatası zaten gösterildi
-		return
+		os.Exit(1)
 	}
 	if tepsi.Message(title, "Yönetici izni verilmedi.\n\nYine de yalnız bu kullanıcı için kurulabilir; ancak yönetici olarak açılmış pencereler uzaktan kontrol edilemez. Devam edilsin mi?", 0x24) == 6 {
 		finish(install(exe, who, false))
+		return
 	}
+	os.Exit(1)
 }
 
 func finish(err error) {
@@ -142,7 +145,7 @@ func finish(err error) {
 		tepsi.Message(title, "Kurulamadı: "+err.Error(), 0x10)
 		os.Exit(1)
 	}
-	tepsi.Message(title, "Kuruldu. Bu bilgisayar birkaç saniye içinde panelde görünecek.", 0x40)
+	tepsi.Message(title, "Kuruldu. Bu bilgisayar birkaç saniye içinde panelde görünecek ve uzaktan kontrol edilebilecek.\n\nSaatin yanındaki simgeden duraklatabilir veya kaldırabilirsiniz.", 0x40)
 }
 
 func privateHost(h string) bool {
@@ -212,6 +215,9 @@ func install(exe, who string, admin bool) error {
 	}
 
 	host, _ := os.Hostname()
+	if c.Name == "" {
+		c.Name = host
+	}
 	pair := map[string]string{"token": c.Token, "host": host}
 	if old, e := loadConfig(dir); e == nil && old.URL == c.URL { // yeniden kurulum: panelde eski kayıt kalmasın
 		pair["oldId"], pair["oldKey"] = old.ID, old.Key
@@ -220,6 +226,7 @@ func install(exe, who string, admin bool) error {
 	cl := http.Client{Timeout: 30 * time.Second}
 	r, err := cl.Post(c.URL+"/agent/pair", "application/json", bytes.NewReader(b))
 	if err != nil {
+		hidden("schtasks", "/Run", "/TN", "UzakEkran") // önceki kurulum varsa çalışmayı sürdürsün
 		return fmt.Errorf("merkeze ulaşılamadı (%s)", err)
 	}
 	defer r.Body.Close()
@@ -228,6 +235,7 @@ func install(exe, who string, admin bool) error {
 		return fmt.Errorf("merkez beklenmeyen yanıt verdi (%s)", r.Status)
 	}
 	if p.Error != "" {
+		hidden("schtasks", "/Run", "/TN", "UzakEkran")
 		return errors.New(p.Error)
 	}
 	c.Token, c.ID, c.Key = "", p.ID, p.Key

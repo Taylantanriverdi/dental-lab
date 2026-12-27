@@ -39,6 +39,7 @@ type invite struct {
 	Place string    `json:"place"`
 	URL   string    `json:"url"`
 	Exp   time.Time `json:"exp"`
+	Multi bool      `json:"multi,omitempty"` // .bat: süresi dolana dek birçok bilgisayarda geçerli
 }
 
 // client: tek yazıcı goroutine'li websocket.
@@ -438,9 +439,9 @@ func (s *server) hAdd(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &q) {
 		return
 	}
-	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(q.URL), "/"))
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		fail(w, 400, "Merkez adresi https:// ile başlamalı")
+	base, err := parseBase(q.URL)
+	if err != nil {
+		fail(w, 400, err.Error())
 		return
 	}
 	q.Name = clean(q.Name, 60)
@@ -448,16 +449,7 @@ func (s *server) hAdd(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Bilgisayara bir ad verin")
 		return
 	}
-	t := randHex(24)
-	s.st.mu.Lock()
-	for k, v := range s.st.d.Invites {
-		if time.Now().After(v.Exp) {
-			delete(s.st.d.Invites, k)
-		}
-	}
-	s.st.d.Invites[sha(t)] = &invite{q.Name, clean(q.Place, 60), u.Scheme + "://" + u.Host, time.Now().Add(24 * time.Hour)}
-	err = s.st.save()
-	s.st.mu.Unlock()
+	t, err := s.addInvite(&invite{Name: q.Name, Place: clean(q.Place, 60), URL: base, Exp: time.Now().Add(24 * time.Hour)})
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -467,23 +459,13 @@ func (s *server) hAdd(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) hInstaller(w http.ResponseWriter, r *http.Request) {
 	t := r.URL.Query().Get("token")
-	s.st.mu.Lock()
-	v := s.st.d.Invites[sha(t)]
-	s.st.mu.Unlock()
-	if v == nil || time.Now().After(v.Exp) {
+	v := s.findInvite(t)
+	if v == nil || v.Multi {
 		fail(w, 404, "Kurulum dosyasının süresi dolmuş, yeniden ekleyin")
 		return
 	}
-	cfg, _ := json.Marshal(map[string]string{"url": v.URL, "token": t, "name": v.Name})
-	var n [4]byte
-	binary.BigEndian.PutUint32(n[:], uint32(len(cfg)))
-	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "UzakEkran-Kur-" + slug(v.Name) + ".exe"}))
-	w.Header().Set("Content-Length", fmt.Sprint(len(agentExe)+len(cfg)+12))
-	w.Write(agentExe)
-	w.Write(cfg)
-	w.Write(n[:])
-	w.Write([]byte("UZEKRAN1"))
+	writeInstaller(w, v, t)
 }
 
 func slug(s string) string {
@@ -504,8 +486,10 @@ func (s *server) hPair(w http.ResponseWriter, r *http.Request) {
 	}
 	s.st.mu.Lock()
 	v := s.st.d.Invites[sha(q.Token)]
-	delete(s.st.d.Invites, sha(q.Token)) // tek kullanımlık
-	s.st.save()
+	if v != nil && !v.Multi { // .exe tek kullanımlık
+		delete(s.st.d.Invites, sha(q.Token))
+		s.st.save()
+	}
 	s.st.mu.Unlock()
 	if v == nil || time.Now().After(v.Exp) {
 		fail(w, 403, "Bu kurulum dosyası kullanılmış veya süresi dolmuş. Panelden yenisini indirin.")
@@ -513,17 +497,29 @@ func (s *server) hPair(w http.ResponseWriter, r *http.Request) {
 	}
 	id, key := randHex(6), randHex(32)
 	s.st.mu.Lock()
+	name, place := v.Name, v.Place
 	if old := s.st.d.PCs[q.OldID]; old != nil && eq(old.KeyHash, sha(q.OldKey)) {
 		delete(s.st.d.PCs, q.OldID)
+		if v.Multi { // yeniden kurulumda panelde verilen ad ve yer korunur
+			name, place = old.Name, old.Place
+		}
 	}
-	s.st.d.PCs[id] = &PC{ID: id, KeyHash: sha(key), Name: v.Name, Place: v.Place, Host: clean(q.Host, 60), Seen: time.Now().Unix()}
+	if name == "" {
+		name = s.st.freePCName(clean(q.Host, 50))
+	}
+	if len(s.st.d.PCs) >= maxPCs {
+		s.st.mu.Unlock()
+		fail(w, 403, "Bilgisayar sayısı sınırına ulaşıldı")
+		return
+	}
+	s.st.d.PCs[id] = &PC{ID: id, KeyHash: sha(key), Name: name, Place: place, Host: clean(q.Host, 60), Seen: time.Now().Unix()}
 	err := s.st.save()
 	s.st.mu.Unlock()
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
-	log.Printf("bilgisayar eklendi: %s (%s)", v.Name, id)
+	log.Printf("bilgisayar eklendi: %s (%s)", name, id)
 	s.broadcastList()
 	reply(w, 200, map[string]any{"id": id, "key": key})
 }
