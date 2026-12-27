@@ -119,6 +119,8 @@ func (s *server) routes() http.Handler {
 	m.HandleFunc("POST /api/login", s.hLogin)
 	a := func(p string, h http.HandlerFunc) { m.HandleFunc(p, s.auth(h)) }
 	a("POST /api/logout", s.hLogout)
+	a("POST /api/logout-all", s.hLogoutAll)
+	a("GET /api/qr", s.hQR)
 	a("POST /api/password", s.hPassword)
 	a("POST /api/totp/begin", s.hTotpBegin)
 	a("POST /api/totp/enable", s.hTotpEnable)

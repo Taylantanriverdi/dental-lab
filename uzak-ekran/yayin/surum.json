@@ -1,10 +1,11 @@
 {
- "version": "1.2.0",
+ "version": "1.3.0",
  "date": "2026-12-27",
- "file": "UzakEkran-Merkez-1.2.0.zip",
- "sha256": "d7cb26cb44711a7afcd0ff1ea3bf0cb9b0362ba80e3b45981bc2b0ebdc8b0a2a",
+ "file": "UzakEkran-Merkez-1.3.0.zip",
+ "sha256": "ce50ccd19e62b82f8d156344b6a60be289a280341abbc0a71caf23630e993ace",
  "notes": [
-  "Bütün bilgisayarlar için tek tık kurulum dosyası (.bat)",
-  "Bilgisayarlar kendi Windows adıyla eklenir"
+  "Telefon uygulaması: ana ekrana kurulur, parmakla fare, yakınlaştırma, klavye ve özel tuşlar",
+  "Bu cihazda 30 gün açık kalma ve bütün cihazlardan çıkış",
+  "Merkez güncellenince yeniden giriş istenmez"
  ]
 }

@@ -15,7 +15,10 @@ import (
 )
 
 const cookieName = "uzakekran"
-const sessionLife = 12 * time.Hour
+const (
+	sessionLife = 12 * time.Hour
+	longLife    = 30 * 24 * time.Hour // "bu cihazda açık kalsın"
+)
 
 type session struct {
 	exp   time.Time
@@ -85,7 +88,25 @@ func (s *server) auth(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *server) newSession(w http.ResponseWriter, r *http.Request) {
+// keepSessions açık oturumları diske yazar.
+func (s *server) keepSessions() {
+	m := map[string]time.Time{}
+	s.mu.Lock()
+	for k, v := range s.sessions {
+		m[k] = v.exp
+	}
+	s.mu.Unlock()
+	s.st.mu.Lock()
+	s.st.d.Sessions = m
+	s.st.save()
+	s.st.mu.Unlock()
+}
+
+func (s *server) newSession(w http.ResponseWriter, r *http.Request, long bool) {
+	life := sessionLife
+	if long {
+		life = longLife
+	}
 	t := randHex(32)
 	s.mu.Lock()
 	for k, v := range s.sessions {
@@ -94,15 +115,17 @@ func (s *server) newSession(w http.ResponseWriter, r *http.Request) {
 			delete(s.sessions, k)
 		}
 	}
-	x := &session{time.Now().Add(sessionLife), make(chan struct{})}
+	x := &session{time.Now().Add(life), make(chan struct{})}
 	s.sessions[sha(t)] = x
 	s.mu.Unlock()
+	s.keepSessions()
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: t, Path: "/", HttpOnly: true,
 		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
-		MaxAge: int(sessionLife.Seconds())})
+		MaxAge: int(life.Seconds())})
 }
 
 func (s *server) dropSessions(only string) {
+	defer s.keepSessions()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, v := range s.sessions {
@@ -153,7 +176,7 @@ func (s *server) hSetup(w http.ResponseWriter, r *http.Request) {
 	s.setupCode = ""
 	s.onSetup()
 	log.Printf("ilk şifre belirlendi")
-	s.newSession(w, r)
+	s.newSession(w, r, false)
 	reply(w, 200, map[string]any{"ok": true})
 }
 
@@ -162,7 +185,10 @@ func (s *server) hLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "İzin verilmeyen kaynak")
 		return
 	}
-	var q struct{ Pass, Code string }
+	var q struct {
+		Pass, Code string
+		Long       bool
+	}
 	if !readJSON(w, r, &q) {
 		return
 	}
@@ -206,7 +232,7 @@ func (s *server) hLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	delete(s.tries, ip)
 	log.Printf("giriş yapıldı: %s", ip)
-	s.newSession(w, r)
+	s.newSession(w, r, q.Long)
 	reply(w, 200, map[string]any{"ok": true})
 }
 
@@ -215,6 +241,28 @@ func (s *server) hLogout(w http.ResponseWriter, r *http.Request) {
 		s.dropSessions(sha(c.Value))
 	}
 	reply(w, 200, map[string]any{"ok": true})
+}
+
+// hLogoutAll telefon kaybolursa: bütün cihazlardaki oturumları kapatır, bu cihazı açık bırakır.
+func (s *server) hLogoutAll(w http.ResponseWriter, r *http.Request) {
+	s.dropSessions("")
+	s.newSession(w, r, false)
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+func (s *server) hQR(w http.ResponseWriter, r *http.Request) {
+	base, err := parseBase(r.URL.Query().Get("u"))
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	png, err := qrcode.Encode(base+"/", qrcode.Medium, 240)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Write(png)
 }
 
 func (s *server) hPassword(w http.ResponseWriter, r *http.Request) {
@@ -235,7 +283,7 @@ func (s *server) hPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.dropSessions("")
-	s.newSession(w, r)
+	s.newSession(w, r, false)
 	reply(w, 200, map[string]any{"ok": true})
 }
 

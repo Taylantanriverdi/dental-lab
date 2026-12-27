@@ -20,9 +20,18 @@ Adres herkese açık olduğu için uzun ve başka yerde kullanmadığınız bir 
 
 Aynı dosya, seçtiğiniz süre boyunca bütün bilgisayarlarda geçerlidir. Aynı pencereden iptal edilebilir; eklenmiş bilgisayarlar bundan etkilenmez.
 
+## 4. Telefon uygulaması
+1. Bilgisayarda paneli `https://....ts.net` adresinden açıp **Telefon uygulaması** düğmesine basın, kareyi telefonla okutun.
+2. iPhone: Safari'de **Paylaş > Ana Ekrana Ekle**. Android: Chrome'da **⋮ > Ana ekrana ekle**.
+3. Ana ekrandaki simgeden açıp giriş yapın.
+
+Parmak hareketleri (fare modu): kaydır = imleç, dokun = tıkla, iki parmakla dokun = sağ tık, iki parmakla kaydır = sayfa kaydır, iki parmağı aç = yakınlaştır, çift dokunup sürükle = taşı.
+
+Telefon kaybolursa: **Ayarlar > Diğer bütün cihazlardan çıkış yap**, sonra şifreyi değiştirin.
+
 ## Otomatik güncelleme
 - Merkez 30 dakikada bir GitHub'a bakar ve yeni sürümü kendisi kurar. Diğer bilgisayarlar programı merkezden alır.
-- Uzak kontrol veya dosya aktarımı sürerken güncelleme bekler. Güncellemeden sonra panele yeniden giriş yapılır.
+- Uzak kontrol veya dosya aktarımı sürerken güncelleme bekler.
 - Yeni sürüm açılmaz veya merkeze bağlanamazsa eski sürüme dönülür.
 - Yönetici yetkisi olmayan bir Windows hesabında kurulu ajan kendini güncelleyemez; yeni kurulum dosyası gerekir.
 - Merkez güncellemeleri bu GitHub hesabından geldiği için hesapta iki adımlı doğrulama açık olmalıdır.

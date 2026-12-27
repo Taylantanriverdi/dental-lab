@@ -119,8 +119,14 @@ type xfer struct {
 }
 
 func newServer(st *store) *server {
-	return &server{st: st, onSetup: func() {}, quit: func() {}, sessions: map[string]*session{}, tries: map[string]*attempts{},
+	s := &server{st: st, onSetup: func() {}, quit: func() {}, sessions: map[string]*session{}, tries: map[string]*attempts{},
 		agents: map[string]*agent{}, panels: map[*client]bool{}, xfers: map[string]*xfer{}}
+	for k, exp := range st.d.Sessions {
+		if time.Now().Before(exp) {
+			s.sessions[k] = &session{exp, make(chan struct{})}
+		}
+	}
+	return s
 }
 
 var up = websocket.Upgrader{ReadBufferSize: 8192, WriteBufferSize: 65536, CheckOrigin: sameOrigin}
