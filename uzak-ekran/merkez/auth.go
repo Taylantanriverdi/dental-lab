@@ -1,0 +1,290 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/base32"
+	"encoding/base64"
+	"encoding/json"
+	"log"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/skip2/go-qrcode"
+)
+
+const cookieName = "uzakekran"
+const sessionLife = 12 * time.Hour
+
+type session struct {
+	exp   time.Time
+	alive chan struct{} // kapatılınca bu oturumun canlı bağlantıları da düşer
+}
+type attempts struct {
+	n     int
+	until time.Time
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
+	if json.NewDecoder(r.Body).Decode(v) != nil {
+		fail(w, 400, "Geçersiz istek")
+		return false
+	}
+	return true
+}
+func fail(w http.ResponseWriter, code int, msg string) { reply(w, code, map[string]any{"error": msg}) }
+func reply(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func clientIP(r *http.Request) string {
+	h, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+		// Yalnız yerel vekil (Tailscale vb.) üzerinden gelen başlığa güven; en sondaki değeri o vekil yazmıştır.
+		if f := r.Header.Get("X-Forwarded-For"); f != "" {
+			p := strings.Split(f, ",")
+			return strings.TrimSpace(p[len(p)-1])
+		}
+	}
+	return h
+}
+
+func (s *server) session(r *http.Request) *session {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	x := s.sessions[sha(c.Value)]
+	if x == nil || time.Now().After(x.exp) {
+		return nil
+	}
+	return x
+}
+
+func csrfOK(r *http.Request) bool {
+	return sameOrigin(r) && (r.Method == "GET" || r.Header.Get("X-Uzak") == "1")
+}
+
+func (s *server) auth(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !csrfOK(r) {
+			fail(w, 403, "İzin verilmeyen kaynak")
+			return
+		}
+		if s.session(r) == nil {
+			fail(w, 401, "Oturum açın")
+			return
+		}
+		h(w, r)
+	}
+}
+
+func (s *server) newSession(w http.ResponseWriter, r *http.Request) {
+	t := randHex(32)
+	s.mu.Lock()
+	for k, v := range s.sessions {
+		if time.Now().After(v.exp) {
+			close(v.alive)
+			delete(s.sessions, k)
+		}
+	}
+	x := &session{time.Now().Add(sessionLife), make(chan struct{})}
+	s.sessions[sha(t)] = x
+	s.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: t, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		MaxAge: int(sessionLife.Seconds())})
+}
+
+func (s *server) dropSessions(only string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, v := range s.sessions {
+		if only == "" || k == only {
+			close(v.alive)
+			delete(s.sessions, k)
+		}
+	}
+}
+
+func (s *server) hState(w http.ResponseWriter, r *http.Request) {
+	s.st.mu.Lock()
+	setup, totp := s.st.d.Pass == "", s.st.d.Totp != ""
+	s.st.mu.Unlock()
+	reply(w, 200, map[string]any{"setup": setup, "auth": s.session(r) != nil, "totp": totp})
+}
+
+func checkNewPass(p string) string {
+	if len([]rune(p)) < 10 {
+		return "Şifre en az 10 karakter olmalı"
+	}
+	return ""
+}
+
+func (s *server) hSetup(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Code, Pass string }
+	if !csrfOK(r) {
+		fail(w, 403, "İzin verilmeyen kaynak")
+		return
+	}
+	if !readJSON(w, r, &q) {
+		return
+	}
+	if e := checkNewPass(q.Pass); e != "" {
+		fail(w, 400, e)
+		return
+	}
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+	if s.st.hasPassword() || s.setupCode == "" || !eq(q.Code, s.setupCode) {
+		fail(w, 403, "Kurulum kodu geçersiz. Paneli merkez bilgisayardaki simgeden açın.")
+		return
+	}
+	if err := s.st.setPassword(q.Pass); err != nil {
+		fail(w, 500, "Şifre kaydedilemedi: "+err.Error())
+		return
+	}
+	s.setupCode = ""
+	s.onSetup()
+	log.Printf("ilk şifre belirlendi")
+	s.newSession(w, r)
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+func (s *server) hLogin(w http.ResponseWriter, r *http.Request) {
+	if !csrfOK(r) {
+		fail(w, 403, "İzin verilmeyen kaynak")
+		return
+	}
+	var q struct{ Pass, Code string }
+	if !readJSON(w, r, &q) {
+		return
+	}
+	ip := clientIP(r)
+	// Denemeler sırayla işlenir: eşzamanlı istekle sınır aşılamaz.
+	s.loginMu.Lock()
+	defer s.loginMu.Unlock()
+	a := s.tries[ip]
+	if a != nil && a.n >= 5 && time.Now().Before(a.until) {
+		fail(w, 429, "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.")
+		return
+	}
+	if a == nil || time.Now().After(a.until) {
+		if len(s.tries) > 10000 {
+			s.tries = map[string]*attempts{}
+		}
+		a = &attempts{}
+		s.tries[ip] = a
+	}
+	ok := s.st.checkPassword(q.Pass)
+	s.st.mu.Lock()
+	secret := s.st.d.Totp
+	s.st.mu.Unlock()
+	if ok && secret != "" {
+		step := totpStep(secret, strings.ReplaceAll(q.Code, " ", ""))
+		ok = step > s.lastTotp // aynı kod ikinci kez kullanılamaz
+		if ok {
+			s.lastTotp = step
+		}
+	}
+	if !ok {
+		a.n++
+		a.until = time.Now().Add(15 * time.Minute)
+		log.Printf("hatalı giriş: %s", ip)
+		msg := "Şifre hatalı"
+		if secret != "" {
+			msg = "Şifre veya doğrulama kodu hatalı"
+		}
+		fail(w, 401, msg)
+		return
+	}
+	delete(s.tries, ip)
+	log.Printf("giriş yapıldı: %s", ip)
+	s.newSession(w, r)
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+func (s *server) hLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		s.dropSessions(sha(c.Value))
+	}
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+func (s *server) hPassword(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Old, New string }
+	if !readJSON(w, r, &q) {
+		return
+	}
+	if !s.st.checkPassword(q.Old) {
+		fail(w, 403, "Şu anki şifre hatalı")
+		return
+	}
+	if e := checkNewPass(q.New); e != "" {
+		fail(w, 400, e)
+		return
+	}
+	if err := s.st.setPassword(q.New); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	s.dropSessions("")
+	s.newSession(w, r)
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+func (s *server) hTotpBegin(w http.ResponseWriter, r *http.Request) {
+	b := make([]byte, 20)
+	rand.Read(b)
+	sec := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
+	s.mu.Lock()
+	s.pendTotp = sec
+	s.mu.Unlock()
+	png, _ := qrcode.Encode("otpauth://totp/Uzak%20Ekran?secret="+sec+"&issuer=Uzak%20Ekran", qrcode.Medium, 220)
+	reply(w, 200, map[string]any{"secret": sec, "qr": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)})
+}
+
+func (s *server) hTotpEnable(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Code string }
+	if !readJSON(w, r, &q) {
+		return
+	}
+	s.mu.Lock()
+	sec := s.pendTotp
+	s.mu.Unlock()
+	if sec == "" || totpStep(sec, q.Code) == 0 {
+		fail(w, 400, "Kod tutmadı. Telefondaki güncel kodu yazın.")
+		return
+	}
+	s.st.mu.Lock()
+	s.st.d.Totp = sec
+	err := s.st.save()
+	s.st.mu.Unlock()
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	reply(w, 200, map[string]any{"ok": true})
+}
+
+func (s *server) hTotpDisable(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Pass string }
+	if !readJSON(w, r, &q) {
+		return
+	}
+	if !s.st.checkPassword(q.Pass) {
+		fail(w, 403, "Şifre hatalı")
+		return
+	}
+	s.st.mu.Lock()
+	s.st.d.Totp = ""
+	s.st.save()
+	s.st.mu.Unlock()
+	reply(w, 200, map[string]any{"ok": true})
+}

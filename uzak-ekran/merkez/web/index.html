@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Uzak Ekran</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="gate" hidden>
+  <form id="gateForm" class="gate">
+    <img src="icon.svg" alt="" width="44" height="44">
+    <h1>Uzak Ekran</h1>
+    <p id="gateText"></p>
+    <label>Şifre<input id="gPass" type="password" required></label>
+    <label id="gPass2L" hidden>Şifre (tekrar)<input id="gPass2" type="password" autocomplete="new-password"></label>
+    <label id="gCodeL" hidden>Telefondaki 6 haneli kod<input id="gCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+    <button class="main" id="gBtn">Giriş yap</button>
+    <p class="err" id="gErr" role="alert"></p>
+  </form>
+</main>
+
+<div id="home" hidden>
+  <header>
+    <h1>Uzak Ekran</h1><span id="count"></span>
+    <input id="search" type="search" placeholder="Bilgisayar veya yer ara" aria-label="Ara">
+    <label class="size">Ekran boyutu<input id="size" type="range" min="170" max="560" step="10"></label>
+    <button id="btnSet">Ayarlar</button>
+    <button id="btnAdd" class="main">Bilgisayar ekle</button>
+  </header>
+  <div id="conn" hidden>Merkezle bağlantı koptu, yeniden bağlanılıyor…</div>
+  <div id="grid"></div>
+</div>
+
+<div id="view" hidden>
+  <nav>
+    <button id="vBack">← Tüm ekranlar</button>
+    <strong id="vName"></strong><span id="vStat"></span>
+    <span class="gap"></span>
+    <select id="vMon" aria-label="Ekran seç" hidden></select>
+    <select id="vQ" aria-label="Görüntü kalitesi">
+      <option value="hizli">Hızlı (yavaş internet)</option><option value="denge">Dengeli</option><option value="net">En net</option>
+    </select>
+    <button id="vFiles">Dosyalar</button>
+    <button id="vClip">Pano</button>
+    <button id="vKb" title="Telefonda klavyeyi açar">Klavye</button>
+    <details class="menu" id="vMore"><summary>Komutlar</summary><div>
+      <button data-keys="MetaLeft">Başlat menüsü</button>
+      <button data-keys="MetaLeft+KeyD">Masaüstünü göster</button>
+      <button data-keys="AltLeft+Tab">Alt + Tab</button>
+      <button data-keys="ControlLeft+ShiftLeft+Escape">Görev Yöneticisi</button>
+      <button data-op="lock">Ekranı kilitle</button>
+      <button data-op="restart" class="danger">Yeniden başlat</button>
+      <button data-op="shutdown" class="danger">Bilgisayarı kapat</button>
+    </div></details>
+    <button id="vStrip" aria-pressed="false">Diğer ekranlar</button>
+    <button id="vFull">Tam ekran</button>
+  </nav>
+  <div id="stage"><canvas id="cv" tabindex="0" aria-label="Uzak ekran"></canvas>
+    <div id="vMsg"></div>
+    <textarea id="kb" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Klavye girişi"></textarea>
+  </div>
+  <aside id="files" hidden>
+    <div class="fhead"><strong>Dosyalar</strong><button id="fClose" aria-label="Kapat">✕</button></div>
+    <div class="fbar"><button id="fHome">Başlangıç</button><button id="fUp">Üst klasör</button><button id="fNew">Yeni klasör</button><button id="fPut" class="main">Dosya gönder</button><input type="file" id="fIn" multiple hidden></div>
+    <div id="fPath"></div><div id="fList"></div><div id="fJobs"></div>
+  </aside>
+  <div id="strip" hidden></div>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgF"></form></dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body></html>

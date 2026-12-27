@@ -1,0 +1,5 @@
+cikti/
+merkez/gomulu/
+*.syso
+kaynak/*.rc
+kaynak/*.manifest
