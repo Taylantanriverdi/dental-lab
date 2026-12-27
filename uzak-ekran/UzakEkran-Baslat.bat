@@ -32,11 +32,14 @@ if /i not "%GOT%"=="%WANT%" (
 )
 move /y "%DIR%\yeni.exe" "%EXE%" >nul
 
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v UzakEkranMerkez /t REG_SZ /d "\"%EXE%\" -sessiz" /f >nul
 powershell -NoProfile -Command "$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'),'Uzak Ekran.lnk'));$s.TargetPath=$env:EXE;$s.WorkingDirectory=$env:DIR;$s.Save()" >nul 2>&1
 echo Kuruldu. Masaustune "Uzak Ekran" kisayolu kondu.
 
 :run
+rem Baska klasorden acilmis eski kopya varsa kapat; sifre ve bilgisayar listesi korunur.
+taskkill /F /IM UzakEkran-Merkez.exe >nul 2>&1
+ping -n 3 127.0.0.1 >nul
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v UzakEkranMerkez /t REG_SZ /d "\"%EXE%\" -sessiz" /f >nul
 start "" "%EXE%"
 timeout /t 2 >nul
 exit /b 0
