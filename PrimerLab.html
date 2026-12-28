@@ -193,6 +193,14 @@ select.inp{cursor:pointer}
 .dash-stats .stat-value{font-size:26px;line-height:1.15;margin-top:6px}
 .dash-stats .stat-value.mono{font-size:18px;line-height:1.3}
 .dash-stats .stat-sub{margin-top:auto;padding-top:6px}
+.inc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.inc{border:1px solid var(--border);border-radius:12px;padding:13px 16px;background:#fff;min-width:0}
+.inc.now{border-color:var(--primary);background:#F1F8F6}
+.inc-l{font-size:12.5px;font-weight:700;color:var(--text)}.inc-l small{font-weight:500;color:var(--text-soft);margin-left:4px;white-space:nowrap}
+.inc-v{font-size:21px;font-weight:700;color:var(--primary);margin-top:5px;line-height:1.25;font-variant-numeric:tabular-nums}
+.inc-s{font-size:12px;color:var(--text-soft);margin-top:4px}
+.inc-h{font-size:13px;font-weight:700;margin:16px 0 8px}
+.inc.w .inc-v{font-size:17px}.inc.later{opacity:.55}
 .stage-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin-bottom:14px}
 .stage-tab{border:1.5px solid var(--border);background:#fff;border-radius:10px;padding:8px 6px;cursor:pointer;font:inherit;font-size:12px;font-weight:700;color:var(--text-soft);display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .15s}
 .stage-tab b{font-size:18px;color:var(--text);font-family:'JetBrains Mono',monospace}
@@ -1490,6 +1498,7 @@ body{background:var(--bg)}
         <div class="stat-box" style="border-top:3px solid #ef4444"><div class="stat-label">Bu Ay Gider</div><div class="stat-value mono" id="stat-exp-month" style="color:var(--danger)">₺0</div><div class="stat-sub" id="stat-exp-month-label">—</div></div>
         <div class="stat-box" style="border-top:3px solid #5E6F70"><div class="stat-label">Toplam Gider</div><div class="stat-value mono" id="stat-exp-total" style="color:var(--text)">₺0</div><div class="stat-sub">Tüm zamanlar</div></div>
       </div>
+      <div class="card" id="dash-income"></div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
           <div class="card-title" style="margin:0">📋 İşlerin durumu <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">yalnız izleme · son gelen iş en üstte</span></div>
@@ -5273,6 +5282,7 @@ function renderDash() {
   jobArr().forEach(j => { if(!j.deleted && j.status==='Tamamlandı' && !j.closureId) debtSums[j.currency||'TRY'] += (Number(j.price)||0)*qtyOf(j); });
   payArr().forEach(p => { if(!p.closureId) debtSums[p.currency||'TRY'] -= (Number(p.amount)||0); });
   document.getElementById('stat-debt').innerHTML = mny(formatMultiHtml(debtSums));
+  renderDashIncome(active);
 
   // Gider özetleri
   const expMonthSums = {TRY:0, USD:0, EUR:0};
@@ -5308,7 +5318,7 @@ function renderDash() {
 // (Tasarım · Kazıma · Makyaj · Bitiş) bitti / şu an / bekliyor olarak gösterilir.
 function jobProgressHtml(j) {
   const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
-  const day = v => { try { return v ? new Date(v).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }) : ''; } catch (e) { return ''; } };
+  const day = v => { try { return v ? new Date(v).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }).replace('/', '.') : ''; } catch (e) { return ''; } };
   const st = j.status || 'Bekliyor';
   const order = ['Bekliyor', 'Tasarımda', 'Üretimde', 'Makyajda', 'Tamamlama Onayı', 'Tamamlandı'];
   const idx = Math.max(0, order.indexOf(st));
@@ -5356,6 +5366,32 @@ function _daysUntil(d) {
   const a = new Date(today() + 'T00:00:00'), b = new Date(String(d).slice(0, 10) + 'T00:00:00');
   if (isNaN(b)) return null;
   return Math.round((b - a) / 86400000);
+}
+// ── Gelen işler ve ciro ── geliş zamanı = kaydın açıldığı an (iş no); tutar = fiyat × adet, bitmemiş işler dahil
+function jobArrivalDate(j) {
+  const n = Number(j.id); if (n > 1262304000000 && n < 4102444800000) return localDateOf(new Date(n));
+  const d = j.approvedAt ? new Date(j.approvedAt) : null; return d && !isNaN(d) ? localDateOf(d) : '';
+}
+// Ay 4 eşit haftaya bölünür: 31 gün → 8+8+8+7, 30 → 8+8+7+7, 28 → 7+7+7+7
+function monthQuarters(y, m) {
+  const n = new Date(y, m + 1, 0).getDate(), out = []; let a = 1;
+  for (let i = 0; i < 4; i++) { const len = Math.floor(n / 4) + (i < n % 4 ? 1 : 0); out.push([a, a + len - 1]); a += len; }
+  return out;
+}
+function renderDashIncome(all) {
+  const el = document.getElementById('dash-income'); if (!el) return;
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), t = today(), D = d => localDateOf(new Date(y, m, d));
+  const Q = monthQuarters(y, m), cq = Q.findIndex(q => now.getDate() <= q[1]), last = Q[3][1], mon = now.toLocaleDateString('tr-TR', { month: 'long' });
+  const from15 = D(now.getDate() - 14), min = from15 < D(1) ? from15 : D(1);
+  const L = all.filter(j => !j.isCarryForward).map(j => [jobArrivalDate(j), j]).filter(x => x[0] >= min && x[0] <= D(last));
+  const sum = (a, b) => { const o = { n: 0, u: 0, z: 0, s: { TRY: 0, USD: 0, EUR: 0 } }; L.forEach(([d, j]) => { if (d < a || d > b) return; const v = (Number(j.price) || 0) * qtyOf(j); o.n++; o.u += qtyOf(j); if (!v) o.z++; o.s[j.currency || 'TRY'] = (o.s[j.currency || 'TRY'] || 0) + v; }); return o; };
+  const box = (l, sub, o, cls) => `<div class="inc ${cls || ''}"><div class="inc-l">${l}<small>${sub}</small></div><div class="inc-v">${mny(formatMultiHtml(o.s))}</div><div class="inc-s">${o.n} iş · ${o.u} üye${o.z ? ` · <span style="color:var(--danger)" title="Bu işlerin fiyatı 0; ciroya eklenmedi">${o.z} işin fiyatı yok</span>` : ''}</div></div>`;
+  const qs = Q.map(q => sum(D(q[0]), D(q[1])));
+  const h = `<div class="card-title" style="margin-bottom:12px">📈 Gelen işler ve ciro <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">işin geldiği güne göre · bitmemiş işler dahil</span></div>
+    <div class="inc-grid">${box('Bugün', fmtDate(t), sum(t, t))}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, qs[cq])}${box('Son 15 gün', `${fmtDate(from15).slice(0, 5)}–${fmtDate(t).slice(0, 5)}`, sum(from15, t))}${box('Bu ay', `${mon} ${y}`, sum(D(1), D(last)))}</div>
+    <div class="inc-h">${mon} ayı hafta hafta</div>
+    <div class="inc-grid">${Q.map((q, i) => i > cq ? `<div class="inc w later"><div class="inc-l">${i + 1}. hafta<small>${q[0]}–${q[1]} ${mon}</small></div><div class="inc-s" style="margin-top:9px">Henüz gelmedi</div></div>` : box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, qs[i], 'w' + (i === cq ? ' now' : ''))).join('')}</div>`;
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
 }
 function renderDashBoard(all) {
   const tabsEl = document.getElementById('dash-stage-tabs');
@@ -15990,6 +16026,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.43.0", "d": "28.12.2026", "t": "Gelen işler ve ciro", "items": ["Genel Bakış ekranında bugün, bu hafta, son 15 gün ve bu ay gelen işlerin sayısı, üyesi ve cirosu görünür.", "Ay 4 eşit haftaya bölünür, her haftanın cirosu ayrı yazar.", "Fiyatı girilmemiş iş varsa kaç tane olduğu belirtilir."]},
   {"v": "2.42.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama tasarım ya da kazıma onayı atlanmış işler Genel Bakış ve Onay Bekleyen sayfasında kırmızı olarak görünür: nerede takıldığı, şimdi kimde olduğu yazar.", "Tüm eksikleri tamamla düğmesi ile kalan onayları siz kapatabilirsiniz.", "Bu ay hangi adımın kaç kez atlandığı, tasarımda teknisyen adıyla birlikte yazar."]},
   {"v": "2.41.1", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Devam Eden İşler listesinde Sinterde olarak, kazındığı günle birlikte görünür."]},
   {"v": "2.41.0", "d": "24.12.2026", "t": "Teknisyene göre süzme", "items": ["Devam Eden İşler ve Tamamlanan İşler listelerinde hekim seçiminin yanına teknisyen seçimi eklendi; teknisyeni atanmamış işler de ayrıca seçilebilir.", "PDF raporu seçili teknisyene göre çıkar."]},
