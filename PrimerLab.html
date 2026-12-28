@@ -5346,12 +5346,12 @@ function jobProgressHtml(j) {
   else if (st === 'Tasarımda') s1 = ['now', (tech && tech.type === 'dis' && !j.acceptedByTech) ? 'Kabul bekleniyor' : 'Tasarlanıyor'];
   else s1 = ['now', 'Sırada'];
   // 2) Kazıma
-  let s2;
+  let s2, _fire = false;
   if (idx >= 3) s2 = ['done', 'Kazındı' + (m.doneAt ? ' ' + day(m.doneAt) : '') + (m.doneBy ? ' · ' + m.doneBy : '')];
   else if (st === 'Üretimde') {
     const _sin = m.state === 'machine' || m.state === 'sinter', _sinT = m.sinterAt || m.startedAt;   // kazındı, sinterde
     if (m.issues && m.lastIssue && !_sin) s2 = ['bad', 'Sorun: ' + String(m.lastIssue.reason || '').slice(0, 40)];
-    else if (_sin) s2 = ['now', 'Sinterde' + (m.machine ? ' · ' + m.machine : '') + (_sinT ? ' · ' + day(_sinT) : '')];
+    else if (_sin) _fire = true, s2 = ['now', 'Sinterde' + (m.machine ? ' · ' + m.machine : '') + (_sinT ? ' · ' + day(_sinT) : '')];
     else s2 = ['now', 'Sırada'];
   } else s2 = ['', 'Bekliyor'];
   // 3) Makyaj
@@ -5365,7 +5365,7 @@ function jobProgressHtml(j) {
   else if (st === 'Tamamlama Onayı') s4 = ['warn', 'Onayınızı bekliyor'];
   else s4 = ['', 'Bekliyor'];
   const cell = (ic, label, x) => `<div class="pg ${x[0]}"><div class="pg-t">${x[0] === 'done' ? '✓' : ic} ${label}</div><div class="pg-s">${escHtml(x[1])}</div></div>`;
-  return `<div class="prog">${cell('🎨', 'Tasarım', s1)}${cell('⚙️', 'Kazıma', s2)}${cell('💄', 'Makyaj', s3)}${cell('🏁', 'Bitiş', s4)}</div>`;
+  return `<div class="prog">${cell('🎨', 'Tasarım', s1)}${_fire ? cell('🔥', 'Sinter', s2) : cell('⚙️', 'Kazıma', s2)}${cell('💄', 'Makyaj', s3)}${cell('🏁', 'Bitiş', s4)}</div>`;
 }
 // v2.21 — Genel Bakış: tüm açık işler tek ekranda. Aşama sekmeleri (eşit
 // genişlikte, sayılı), teslim tarihine göre sıralı; geciken / bugün / yakın
@@ -16054,6 +16054,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.44.1", "d": "28.12.2026", "t": "Sinterdeki işte alev simgesi", "items": ["Genel Bakış iş durumunda sinterde olan iş çark yerine alev simgesi ve Sinter başlığıyla görünür; kazıma sırası bekleyen işte çark kalır."]},
   {"v": "2.44.0", "d": "28.12.2026", "t": "Fiyatı olmayan işler tek tıkla", "items": ["Genel Bakış ekranındaki kırmızı işin fiyatı yok yazısına tıklayınca yalnız o kutunun fiyatsız işleri listelenir.", "Listedeki Fiyat gir düğmesi işi açar; fiyat kaydedilince iş listeden düşer ve ciroya eklenir."]},
   {"v": "2.43.0", "d": "28.12.2026", "t": "Gelen işler ve ciro", "items": ["Genel Bakış ekranında bugün, bu hafta, son 15 gün ve bu ay gelen işlerin sayısı, üyesi ve cirosu görünür.", "Ay 4 eşit haftaya bölünür, her haftanın cirosu ayrı yazar.", "Fiyatı girilmemiş iş varsa kaç tane olduğu belirtilir."]},
   {"v": "2.42.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama tasarım ya da kazıma onayı atlanmış işler Genel Bakış ve Onay Bekleyen sayfasında kırmızı olarak görünür: nerede takıldığı, şimdi kimde olduğu yazar.", "Tüm eksikleri tamamla düğmesi ile kalan onayları siz kapatabilirsiniz.", "Bu ay hangi adımın kaç kez atlandığı, tasarımda teknisyen adıyla birlikte yazar."]},
