@@ -199,6 +199,11 @@ select.inp{cursor:pointer}
 .inc-l{font-size:12.5px;font-weight:700;color:var(--text)}.inc-l small{font-weight:500;color:var(--text-soft);margin-left:4px;white-space:nowrap}
 .inc-v{font-size:21px;font-weight:700;color:var(--primary);margin-top:5px;line-height:1.25;font-variant-numeric:tabular-nums}
 .inc-s{font-size:12px;color:var(--text-soft);margin-top:4px}
+.inc-z{border:0;background:none;padding:4px 0;margin:-4px 0;font:inherit;font-weight:600;color:var(--danger);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.npr{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px}.npr:last-child{border-bottom:0}
+.npr small{display:block;font-size:11.5px;font-weight:500;color:var(--text-soft);margin-top:2px}
+.npr-d{white-space:nowrap;min-width:66px;color:var(--text-soft);font-size:12px}.npr-w,.npr-t{flex:1;min-width:0;overflow-wrap:anywhere}.npr .btn{flex:none}
+@media(max-width:560px){.npr{flex-wrap:wrap;gap:6px 12px}.npr-d{width:100%}}
 .inc-h{font-size:13px;font-weight:700;margin:16px 0 8px}
 .inc.w .inc-v{font-size:17px}.inc.later{opacity:.55}
 .stage-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin-bottom:14px}
@@ -1328,6 +1333,13 @@ body{background:var(--bg)}
       <button class="btn btn-outline" onclick="closePaymentModal()">İptal</button>
       <button class="btn btn-success" id="pay-save-btn" onclick="savePayment()">💾 Kaydet</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="noprice-modal">
+  <div class="modal-box" style="max-width:760px">
+    <div class="modal-header"><div><h3>Fiyatı girilmemiş işler</h3><div id="noprice-sub" style="font-size:12px;color:var(--text-soft);margin-top:3px"></div></div><button class="btn btn-outline btn-sm" onclick="closeNoPrice()">✕</button></div>
+    <div id="noprice-list" style="padding:6px 22px 16px;max-height:66vh;overflow-y:auto"></div>
   </div>
 </div>
 
@@ -5385,13 +5397,29 @@ function renderDashIncome(all) {
   const from15 = D(now.getDate() - 14), min = from15 < D(1) ? from15 : D(1);
   const L = all.filter(j => !j.isCarryForward).map(j => [jobArrivalDate(j), j]).filter(x => x[0] >= min && x[0] <= D(last));
   const sum = (a, b) => { const o = { n: 0, u: 0, z: 0, s: { TRY: 0, USD: 0, EUR: 0 } }; L.forEach(([d, j]) => { if (d < a || d > b) return; const v = (Number(j.price) || 0) * qtyOf(j); o.n++; o.u += qtyOf(j); if (!v) o.z++; o.s[j.currency || 'TRY'] = (o.s[j.currency || 'TRY'] || 0) + v; }); return o; };
-  const box = (l, sub, o, cls) => `<div class="inc ${cls || ''}"><div class="inc-l">${l}<small>${sub}</small></div><div class="inc-v">${mny(formatMultiHtml(o.s))}</div><div class="inc-s">${o.n} iş · ${o.u} üye${o.z ? ` · <span style="color:var(--danger)" title="Bu işlerin fiyatı 0; ciroya eklenmedi">${o.z} işin fiyatı yok</span>` : ''}</div></div>`;
+  const box = (l, sub, o, cls, a, b) => `<div class="inc ${cls || ''}"><div class="inc-l">${l}<small>${sub}</small></div><div class="inc-v">${mny(formatMultiHtml(o.s))}</div><div class="inc-s">${o.n} iş · ${o.u} üye${o.z ? ` · <button type="button" class="inc-z" title="Bu işleri göster" onclick="openNoPrice('${a}','${b}','${l} · ${sub}')">${o.z} işin fiyatı yok</button>` : ''}</div></div>`;
   const qs = Q.map(q => sum(D(q[0]), D(q[1])));
   const h = `<div class="card-title" style="margin-bottom:12px">📈 Gelen işler ve ciro <span style="font-size:11.5px;font-weight:500;color:var(--text-soft)">işin geldiği güne göre · bitmemiş işler dahil</span></div>
-    <div class="inc-grid">${box('Bugün', fmtDate(t), sum(t, t))}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, qs[cq])}${box('Son 15 gün', `${fmtDate(from15).slice(0, 5)}–${fmtDate(t).slice(0, 5)}`, sum(from15, t))}${box('Bu ay', `${mon} ${y}`, sum(D(1), D(last)))}</div>
+    <div class="inc-grid">${box('Bugün', fmtDate(t), sum(t, t), '', t, t)}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, qs[cq], '', D(Q[cq][0]), D(Q[cq][1]))}${box('Son 15 gün', `${fmtDate(from15).slice(0, 5)}–${fmtDate(t).slice(0, 5)}`, sum(from15, t), '', from15, t)}${box('Bu ay', `${mon} ${y}`, sum(D(1), D(last)), '', D(1), D(last))}</div>
     <div class="inc-h">${mon} ayı hafta hafta</div>
-    <div class="inc-grid">${Q.map((q, i) => i > cq ? `<div class="inc w later"><div class="inc-l">${i + 1}. hafta<small>${q[0]}–${q[1]} ${mon}</small></div><div class="inc-s" style="margin-top:9px">Henüz gelmedi</div></div>` : box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, qs[i], 'w' + (i === cq ? ' now' : ''))).join('')}</div>`;
+    <div class="inc-grid">${Q.map((q, i) => i > cq ? `<div class="inc w later"><div class="inc-l">${i + 1}. hafta<small>${q[0]}–${q[1]} ${mon}</small></div><div class="inc-s" style="margin-top:9px">Henüz gelmedi</div></div>` : box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, qs[i], 'w' + (i === cq ? ' now' : ''), D(q[0]), D(q[1]))).join('')}</div>`;
   if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  if (_noPrice) renderNoPrice();
+}
+// Fiyatı girilmemiş işler — yalnız tıklanan kutunun tarih aralığı
+let _noPrice = null;
+function openNoPrice(a, b, title) { _noPrice = { a, b, title }; renderNoPrice(); openModal('noprice-modal'); }
+function closeNoPrice() { _noPrice = null; closeModal('noprice-modal'); }
+function renderNoPrice() {
+  const { a, b, title } = _noPrice, box = document.getElementById('noprice-list');
+  const L = jobArr().filter(j => { if (j.deleted || j.isCarryForward || (Number(j.price) || 0) * qtyOf(j)) return false; const d = jobArrivalDate(j); return d >= a && d <= b; }).sort((x, y) => y.id - x.id);
+  document.getElementById('noprice-sub').textContent = `${title} · ${L.length} iş`;
+  const h = L.length ? L.map(j => `<div class="npr"><div class="npr-d">${fmtDate(jobArrivalDate(j))}</div><div class="npr-w"><b>${escHtml(j.drName || '—')}</b><small>${escHtml(j.patient || '-')}</small></div><div class="npr-t">${escHtml(j.type || 'İş türü yok')}<small>${qtyOf(j)} üye · ${escHtml(j.status || 'Bekliyor')}</small></div><button type="button" class="btn btn-primary btn-sm" onclick="noPriceEdit(${Number(j.id)})">Fiyat gir</button></div>`).join('') : emptyState('✅', 'Fiyatı eksik iş kalmadı', '');
+  if (box._h !== h) { box._h = h; box.innerHTML = h; }
+}
+function noPriceEdit(id) {
+  openJobEditModal(id);
+  setTimeout(() => { const i = document.getElementById('edit-price'); if (i) { i.focus(); i.select(); i.scrollIntoView({ block: 'center' }); } }, 80);
 }
 function renderDashBoard(all) {
   const tabsEl = document.getElementById('dash-stage-tabs');
@@ -16026,6 +16054,7 @@ const APP_INFO = {
  "mount": "#sidebar .sidebar-footer > div",
  "block": true,
  "versions": [
+  {"v": "2.44.0", "d": "28.12.2026", "t": "Fiyatı olmayan işler tek tıkla", "items": ["Genel Bakış ekranındaki kırmızı işin fiyatı yok yazısına tıklayınca yalnız o kutunun fiyatsız işleri listelenir.", "Listedeki Fiyat gir düğmesi işi açar; fiyat kaydedilince iş listeden düşer ve ciroya eklenir."]},
   {"v": "2.43.0", "d": "28.12.2026", "t": "Gelen işler ve ciro", "items": ["Genel Bakış ekranında bugün, bu hafta, son 15 gün ve bu ay gelen işlerin sayısı, üyesi ve cirosu görünür.", "Ay 4 eşit haftaya bölünür, her haftanın cirosu ayrı yazar.", "Fiyatı girilmemiş iş varsa kaç tane olduğu belirtilir."]},
   {"v": "2.42.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama tasarım ya da kazıma onayı atlanmış işler Genel Bakış ve Onay Bekleyen sayfasında kırmızı olarak görünür: nerede takıldığı, şimdi kimde olduğu yazar.", "Tüm eksikleri tamamla düğmesi ile kalan onayları siz kapatabilirsiniz.", "Bu ay hangi adımın kaç kez atlandığı, tasarımda teknisyen adıyla birlikte yazar."]},
   {"v": "2.41.1", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Devam Eden İşler listesinde Sinterde olarak, kazındığı günle birlikte görünür."]},
