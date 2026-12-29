@@ -1702,7 +1702,7 @@ async function njShow(title, body, tag, id) {
   } catch (e) { console.warn('Bildirim gösterilemedi:', e); return false; }
 }
 function njNative(s) {
-  if (!njWide()) return;
+  if (!njWide() || njExt()) return;
   const i = njInfo(s);
   njShow(`${i.re ? '🔁 Yeniden yapım' : '📨 Yeni iş'}: ${i.pt}`, [i.dr, i.type + (i.color ? ', renk ' + i.color : ''), [i.due && 'Teslim ' + i.due, i.files ? i.files + ' dosya' : 'Dosya yok'].filter(Boolean).join(', ')].join('\n'), 'sub-' + s.id, String(s.id));
 }
@@ -1719,7 +1719,9 @@ async function njSetup() {
   const ok = await njShow('📨 Deneme: yeni iş uyarısı', 'Hekim iş gönderince burada hasta, hekim ve iş bilgisi yazar.\nKapatana kadar ekranda kalır.', 'nj-test');
   toast(ok ? 'Deneme uyarısı gönderildi, ekranın sağ altına bakın. Görünmüyorsa Windows\'ta Rahatsız Etmeyin açık olabilir.' : 'Uyarı gösterilemedi, sayfayı yenileyip tekrar deneyin', ok ? 'info' : 'error');
 }
-function njHash() { const m = location.hash.match(/^#sub=(\d+)$/); if (!m || !submissions.length) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} njGo(m[1]); }
+// Arka plan uyarı programı (DIGICAD-Yeni-Is-Uyarisi-Kur.bat) kuruluysa aynı iş için ikinci Windows uyarısı açılmaz
+const njExt = () => { try { return Date.now() - Number(localStorage.getItem('gip_nj_ext') || 0) < 30 * 864e5; } catch (e) { return false; } };
+function njHash() { const m = location.hash.match(/^#sub=(\d+)(&u=1)?$/); if (m && m[2]) { try { localStorage.setItem('gip_nj_ext', Date.now()); } catch (e) {} } if (!m || !submissions.length) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} njGo(m[1]); }
 window.addEventListener('hashchange', njHash);
 window.addEventListener('storage', e => { if (e.key === 'gip_nj_open' && _njOpen) { _njOpen = NJ.get('open') || []; njDraw(); } });
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
@@ -4899,6 +4901,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.30.0", "d": "29.12.2026", "t": "Panel kapalıyken de uyarı", "items": ["DIGICAD-Yeni-Is-Uyarisi-Kur.bat ile kurulan küçük program, panel ve tarayıcı kapalıyken de yeni işi ekranın sağ altında gösterir; siz kapatana kadar kalır."]},
   {"v": "2.29.0", "d": "29.12.2026", "t": "Yeni iş uyarısı", "items": ["Hekim iş gönderince bilgisayarda Windows ekranının sağ alt köşesinde uyarı açılır ve siz kapatana kadar kalır.", "Panelin sağ alt köşesinde de hasta, hekim, iş, dişler, renk, teslim tarihi ve notu gösteren kart çıkar; İşi aç düğmesi talebi açar.", "Panel kapalıyken gelen işler panel açılınca kart olarak görünür.", "Üstteki Yeni iş uyarısı düğmesi izni açar ve deneme uyarısı gösterir."]},
   {"v": "2.28.7", "d": "26.12.2026", "t": "Onayı eksik paket uyarısı", "items": ["Teslim kipinde makyaja gelmemiş iş okutulunca QR Teslim uygulamasına yönlendirir."]},
   {"v": "2.28.6", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Sinterde olarak, kazındığı günle birlikte görünür."]},
