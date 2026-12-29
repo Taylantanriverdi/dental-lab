@@ -189,6 +189,15 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 .mon{display:flex;align-items:center;gap:8px;margin-bottom:12px}.mon b{flex:1;text-align:center;font-size:18px}.mon .b{min-width:48px}
 .bub img{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-top:4px}
 .sf .att{flex:none;width:48px;padding:0}
+.tt b,.tt small{overflow:hidden;text-overflow:ellipsis}.top .tt b,.top .tt small{white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal button{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 0;min-height:74px;text-align:center}.cal span{display:block;font-size:12px;color:var(--mut)}.cal b{display:block;font-size:20px;line-height:1.25;font-variant-numeric:tabular-nums}.cal small{font-size:11.5px;color:var(--mut)}.cal .nil b{color:#9AA9A7;font-weight:500}.cal .now{border-color:var(--pri);background:var(--pri2)}
+.inc{background:#fff;border:1px solid var(--line);border-radius:14px;min-width:0;display:flex;flex-direction:column}.inc button{text-align:left;padding:11px 13px;flex:1;width:100%}.inc span{display:block;font-size:13.5px;color:var(--mut)}.inc small{margin-left:5px;font-size:12px}.inc b{display:block;font-size:19px;color:var(--pri);line-height:1.25;margin:2px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.inc .z{flex:none;border-top:1px solid #EAF0EE;color:var(--bad);font-weight:600;font-size:13.5px;min-height:44px;padding:8px 13px}.inc.on{border-color:var(--pri);background:#F1F8F6}
+.more{margin-top:10px}.more summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--pri);padding:0 4px;cursor:pointer;list-style:none}.more summary::-webkit-details-marker{display:none}.more summary::after{content:'⌄';font-size:20px;line-height:1}.more[open] summary::after{transform:rotate(180deg)}
+.sum{display:flex;gap:18px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:10px}.sum b{display:block;font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.sum span{font-size:13px;color:var(--mut)}.sum .w{flex:1;min-width:0;text-align:right}
+.lt{font-style:normal;font-size:13px;font-weight:600;color:var(--bad);background:var(--bad2);border-radius:7px;padding:2px 7px;white-space:nowrap}
+.sm{display:block;font-size:13px;color:var(--mut)}button.row span,.row .sm{overflow-wrap:anywhere}button.row span[style]{color:var(--ink)}
+.tl>div{position:relative;padding:0 0 14px 20px;border-left:2px solid var(--line);margin-left:5px}.tl>div:last-child{border-color:transparent;padding-bottom:0}.tl>div::before{content:'';position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--pri);border:2px solid #fff}.tl small{display:block;font-size:12.5px;color:var(--mut)}.tl b{font-size:15px;font-weight:600}.tl span{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.tiles button{background:#fff;border:1px solid var(--line);border-radius:14px;min-height:84px;padding:12px;text-align:left;font-weight:600;font-size:15px;line-height:1.25}.tiles span{display:block;font-size:22px;margin-bottom:4px}
 
 </style>
 </head>
@@ -209,6 +218,7 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 <div id="app" hidden>
   <header class="top">
     <div class="tt"><b id="top-title">Özet</b><small id="top-sub"></small></div>
+    <button class="ib" onclick="openSearch()" aria-label="Ara">🔍</button>
     <button class="ib" onclick="openMessages()" aria-label="Mesajlar">💬<i id="bd-msg" class="bd" hidden></i></button>
     <button class="ib" onclick="openAsistan()" aria-label="Asistan">🤖</button>
     <button class="ib" onclick="openMenu()" aria-label="Menü">⋯</button>
@@ -231,6 +241,7 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 <script>
 const APP_INFO = {
  "versions": [
+  {"v": "1.3.0", "d": "29.12.2026", "t": "Her bilgiye tek dokunuş", "items": ["Üstteki büyüteçle her yerde arama: hasta, hekim, teknisyen, iş türü, renk, telefon, iş no.", "Özette 7 günlük teslim takvimi, gelen işler ve ciro (bugün, bu hafta, 15 gün, bu ay), kimde kaç iş olduğu.", "Sayılara dokununca o işlerin listesi açılır; fiyatı olmayan işlere listeden fiyat girilir.", "İş ayrıntısında geliş zamanı, dişler, işin geçmişi ve hastanın diğer işleri.", "Hekimde ay ay işler, bütün tahsilatlar, fiyat listesi, kapanan dönemler. Teknisyen ve tahsilat sayfaları eklendi.", "İşler listesinde teknisyene göre süzme."]},
   {"v": "1.2.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama bir onayı atlanmış işler Onaylar ekranının en üstünde görünür; kalan onayları buradan tamamlayabilirsiniz."]},
   {"v": "1.1.1", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Özetteki Makinede bölümü Sinterde oldu; en uzun bekleyen üstte."]},
   {"v": "1.1.0", "d": "24.12.2026", "t": "Ekran düzeltmesi, aylık rapor, giderler", "items": ["Alt çubuk ve başlık artık hep yerinde durur; klavye açılınca yazılan yer ve Kaydet düğmesi görünür kalır.", "Aylık rapor: biten iş, tutar, gider, kalan, tahsilat; hekimlere ve iş türlerine göre. Gider ekleme, düzeltme, silme.", "Biten ama teslim edilmeyen işler ayrı listede; tek dokunuşla teslim edildi yapılır.", "Tahsilat düzeltilebilir ve silinebilir. Hekim talebi silinebilir.", "Mesajlarda fotoğraf ve dosya gönderilir; yazarken gelen mesaj hemen görünür.", "Kaydedilmemiş formdan çıkarken sorar. İnternet yokken boş ekran yerine uyarı çıkar."]},
@@ -346,6 +357,15 @@ function getJobIncomeDate(j) {
   if (j.dateout) return j.dateout;
   if (j.id) { const d = new Date(j.id); return localDateOf(d); }
   return '';
+}
+function jobArrivalDate(j) {
+  const n = Number(j.id); if (n > 1262304000000 && n < 4102444800000) return localDateOf(new Date(n));
+  const d = j.approvedAt ? new Date(j.approvedAt) : null; return d && !isNaN(d) ? localDateOf(d) : '';
+}
+function monthQuarters(y, m) {
+  const n = new Date(y, m + 1, 0).getDate(), out = []; let a = 1;
+  for (let i = 0; i < 4; i++) { const len = Math.floor(n / 4) + (i < n % 4 ? 1 : 0); out.push([a, a + len - 1]); a += len; }
+  return out;
 }
 function jobStageInfo(j) {
   const t = ms => ms ? new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1879,7 +1899,7 @@ function ask(title, text, yes, opt) {
 }
 
 // ── Çizim ──
-let tab = 'ozet', jf = 'all', jq = '', jdr = '', jn = 40, hq = '', _dt = null;
+let tab = 'ozet', jf = 'all', jq = '', jdr = '', jtk = '', jn = 40, hq = '', _dt = null;
 const TITLES = { ozet: 'Özet', isler: 'İşler', onay: 'Onaylar', hekim: 'Hekimler' };
 function draw() { clearTimeout(_dt); _dt = setTimeout(drawNow, 30); }
 function drawNow() {
@@ -1898,7 +1918,7 @@ function drawNow() {
   else if (t && t.live && !(a && t.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) t.live(t);
 }
 function badge(id, n) { const e = $(id); e.hidden = !n; e.textContent = n > 99 ? '99+' : n; }
-function go(t, f) { tab = t; if (f) { jf = f; jq = ''; jdr = ''; } jn = 40; if (document.activeElement) document.activeElement.blur(); drawNow(); $('view').scrollTop = 0; }
+function go(t, f) { tab = t; if (f) { jf = f; jq = ''; jdr = ''; jtk = ''; } jn = 40; if (document.activeElement) document.activeElement.blur(); drawNow(); $('view').scrollTop = 0; }
 
 const isLate = j => j.status !== 'Tamamlandı' && j.dateout && j.dateout < today();
 function due(j) {
@@ -1919,6 +1939,10 @@ function card(j) {
     <div class="l2">${escHtml(j.drName || '—')}</div><div class="l2">${escHtml(j.type || 'Belirsiz')}${q !== 1 ? ' × ' + q : ''}${j.toothColor ? ', ' + escHtml(j.toothColor) : ''}</div>
     <div class="l3"><span class="st ${s[0]}">${escHtml(s[1])}</span>${j.techName && j.techId ? `<span class="st">🔧 ${escHtml(j.techName)}</span>` : ''}</div></button>`;
 }
+// Arama: yazılan her kelime işin herhangi bir bilgisinde geçmeli (hasta, hekim, iş, teknisyen, renk, makine, not, iş no)
+const _hay = new WeakMap();
+const hay = j => { let h = _hay.get(j); if (!h) { h = trl([j.patient, j.drName, j.type, j.techName, j.toothColor, (j.mill || {}).machine, j.note, j.id].filter(Boolean).join(' | ')); _hay.set(j, h); } return h; };
+const hits = (h, q) => trl(q).split(/\s+/).filter(Boolean).every(w => h.includes(w));
 const empty = (t, s) => `<div class="empty"><b>${t}</b>${s || ''}</div>`;
 
 // ── Özet ──
@@ -1940,43 +1964,152 @@ function vOzet(A) {
     <button class="kp ${A.n ? 'bad' : ''}" onclick="go('onay')"><b>${A.n}</b><span>Onayınızı bekleyen</span></button>
     <button class="kp ${late.length ? 'bad' : ''}" onclick="go('isler','late')"><b>${late.length}</b><span>Geciken</span></button>
     <button class="kp" onclick="go('isler','today')"><b>${dn.length}</b><span>Bugün teslim</span></button></div>
+  <h2>Teslim takvimi</h2><div class="cal">${[0, 1, 2, 3, 4, 5, 6].map(n => { const g = dayAdd(n), c = ac.filter(j => j.dateout === g).length; return `<button class="${c ? '' : 'nil'} ${n ? '' : 'now'}" onclick="${ol('due', g)}"><span>${n ? new Date(g + 'T12:00').toLocaleDateString('tr-TR', { weekday: 'short' }) : 'Bugün'}</span><b>${c}</b><small>${dmy(g).slice(0, 5)}</small></button>`; }).join('')}</div>
   <h2>İşler hangi aşamada?</h2><div class="box flow">${STAGES.slice(0, 5).map(s => `<button onclick="${s === 'Tamamlama Onayı' ? "go('onay')" : `go('isler','${s}')`}"><b>${cnt(s)}</b><span>${STAGE_TXT[s] || s}</span></button>`).join('')}</div>
-  <h2>Sinterde <em>${mach.length}</em></h2>${mach.length ? mach.map(card).join('') : '<div class="box" style="color:var(--mut)">Şu an sinterde iş yok.</div>'}
+  <h2>Sinterde <em>${mach.length}</em></h2>${mach.length ? mach.slice(0, 3).map(card).join('') + (mach.length > 3 ? `<button class="b w" onclick="${ol('sin')}">Sinterdeki ${mach.length} işin hepsi</button>` : '') : '<div class="box" style="color:var(--mut)">Şu an sinterde iş yok.</div>'}
+  ${incomeHtml()}
+  ${teamHtml(ac)}
   <h2>Hesap <button class="b s t" style="margin-left:auto" onclick="toggleMoney()">${hidden() ? 'Tutarları göster' : 'Tutarları gizle'}</button></h2>
-  <div class="box"><button class="row" onclick="go('hekim')"><span>Açık alacak</span><b>${sums(bal)}</b></button><button class="row" onclick="openReport()"><span>Bu ay biten</span><b>${mon.length} iş</b></button><button class="row" onclick="openReport()"><span>Bu ay iş tutarı</span><b>${sums(rev)}</b></button>
+  <div class="box"><button class="row" onclick="go('hekim')"><span>Açık alacak</span><b>${sums(bal)}</b></button><button class="row" onclick="${ol('mon', ym)}"><span>Bu ay biten</span><b>${mon.length} iş</b></button><button class="row" onclick="openReport()"><span>Bu ay iş tutarı</span><b>${sums(rev)}</b></button><button class="row" onclick="openPays()"><span>Bu ay tahsil edilen</span><b>${sums(cSum(payArr().filter(p => String(p.date || '').startsWith(ym)).map(p => [p.currency, Number(p.amount) || 0])))}</b></button>
   <button class="row" onclick="go('isler','undel')"><span>Biten, teslim edilmeyen (14 gün)</span><b>${undel.length} iş</b></button></div>
-  <h2>Son gelen işler</h2>${ac.sort(newest).slice(0, 5).map(card).join('') || empty('Devam eden iş yok')}`;
+  <h2>Son gelen işler</h2>${ac.sort(newest).slice(0, 5).map(card).join('') || empty('Devam eden iş yok')}${ac.length > 5 ? `<button class="b w" onclick="go('isler','all')">Devam eden ${ac.length} işin hepsi</button>` : ''}`;
 }
 async function toggleMoney() {
   const v = !hidden(); DB.settings = Object.assign({}, DB.settings, { moneyHidden: v }); drawNow();
   rtdb.ref(dbPath('settings/moneyHidden')).set(v).catch(e => toast('Kaydedilemedi: ' + e.message, 'error'));
 }
 
+// ── Bilgiye ulaşma: her sayı kendi iş listesini açar ──
+const amt = j => (Number(j.price) || 0) * qtyOf(j);
+const dayAdd = n => { const d = new Date(); return localDateOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+const cSum = A => A.reduce((o, [c, v]) => { o[c || 'TRY'] = (o[c || 'TRY'] || 0) + v; return o; }, {});
+const jSum = L => cSum(L.map(j => [j.currency, amt(j)]));
+const units = L => L.reduce((n, j) => n + qtyOf(j), 0);
+const ol = (...a) => escHtml(`openList(${JSON.stringify(a).slice(1, -1)})`);
+const isSin = j => j.status === 'Üretimde' && j.mill && (j.mill.state === 'machine' || j.mill.state === 'sinter');
+const sinAt = j => j.mill.sinterAt || j.mill.startedAt || 0;
+const isDone = j => j.status === 'Tamamlandı';
+const monTxt = ym => new Date(ym + '-15T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+const byDone = (a, b) => doneKey(b).localeCompare(doneKey(a));
+const inArr = (j, a, b) => { const d = jobArrivalDate(j); return !!d && d >= a && d <= b; };
+// ad: (…bilgi) → [başlık, süzgeç, sıralama]
+const LISTS = {
+  due: g => [g === today() ? 'Bugün teslim' : dmy(g) + ' teslim', j => !isDone(j) && j.dateout === g, newest],
+  sin: () => ['Sinterdeki işler', isSin, (a, b) => sinAt(a) - sinAt(b)],
+  inc: (a, b, t) => [t + ' gelen işler', j => inArr(j, a, b), newest],
+  nop: (a, b, t) => ['Fiyatı girilmemiş işler', j => !amt(j) && inArr(j, a, b), newest, t],
+  mon: ym => [monTxt(ym) + ' biten işler', j => isDone(j) && getJobIncomeDate(j).startsWith(ym), byDone],
+  type: (ym, t) => [t, j => isDone(j) && getJobIncomeDate(j).startsWith(ym) && trl(j.type || 'Belirsiz') === trl(t), byDone, monTxt(ym) + ' biten'],
+  dr: (id, ym) => [(DB.doctors[id] || {}).name || 'Hekim', j => Number(j.drId) === id && isDone(j) && (!ym || getJobIncomeDate(j).startsWith(ym)), byDone, ym ? monTxt(ym) + ' biten' : 'Biten işlerin hepsi'],
+  drOpen: id => [(DB.doctors[id] || {}).name || 'Hekim', j => Number(j.drId) === id && isDone(j) && !j.closureId, byDone, 'Açık dönemdeki işler'],
+  tk: (id, ym) => [(techArr().find(t => Number(t.id) === id) || {}).name || 'Teknisyen', j => Number(j.techId) === id && isDone(j) && getJobIncomeDate(j).startsWith(ym), byDone, monTxt(ym) + ' biten'],
+  tkLate: id => [(techArr().find(t => Number(t.id) === id) || {}).name || 'Teknisyen', j => Number(j.techId) === id && isLate(j), (a, b) => String(a.dateout).localeCompare(String(b.dateout)), 'Geciken işleri']
+};
+function openList(kind, ...a) { const o = sheet('', '', '', '', listSheet); o.lk = [kind, a]; o.q = ''; o.n = 40; listSheet(o); }
+function listSheet(o) {
+  const [t, f, srt, sub] = LISTS[o.lk[0]](...o.lk[1]), L = live().filter(f).sort(srt); o.L = L; const z = L.filter(j => !amt(j)).length;
+  o.set(t, sub || '', L.length ? `<div class="sum"><div><b>${L.length}</b><span>iş</span></div><div><b>${units(L)}</b><span>üye</span></div>${o.lk[0] === 'nop' ? '' : `<div class="w"><b>${sums(jSum(L))}</b><span>tutar${z ? `, ${z} işin fiyatı yok` : ''}</span></div>`}</div>
+    ${L.length > 8 ? `<div class="srch"><input type="search" enterkeyhint="search" onkeydown="if(event.key==='Enter')this.blur()" placeholder="Bu listede ara" value="${escHtml(o.q)}" oninput="lsq(this.value)" aria-label="Bu listede ara"></div>` : ''}<div class="ls">${lsRows(o)}</div>` : empty('Bu listede iş yok'));
+}
+function lsRows(o) {
+  const L = o.q ? o.L.filter(j => hits(hay(j), o.q)) : o.L, c = o.lk[0] === 'nop' ? j => actCard(j, `${qtyOf(j)} üye, ${escHtml(stage(j)[1])}`, `<button class="b p" onclick="priceEdit(${Number(j.id)})">Fiyat gir</button>`) : card;
+  return L.length ? L.slice(0, o.n).map(c).join('') + (L.length > o.n ? `<button class="b w" onclick="lsMore()">Daha fazla göster (${L.length - o.n})</button>` : '') : empty('Sonuç bulunamadı');
+}
+function lsDraw(o) { o.el.querySelector('.ls').innerHTML = lsRows(o); o.el.children[1]._h = null; }
+function lsq(v) { const o = topSheet(); o.q = v.trim(); o.n = 40; lsDraw(o); }
+function lsMore() { const o = topSheet(); o.n += 60; lsDraw(o); }
+function priceEdit(id) { openEdit(id, 'jobs'); const e = $('e-pr'); if (e) { e.focus(); e.select(); e.scrollIntoView({ block: 'center' }); } }
+
+// Gelen işler ve ciro: Yönetim Sistemi → Genel Bakış ile aynı hesap (işin geldiği gün, bitmemişler dahil)
+function incomeHtml() {
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = d => localDateOf(new Date(y, m, d)), Q = monthQuarters(y, m), cq = Q.findIndex(q => n.getDate() <= q[1]), mon = n.toLocaleDateString('tr-TR', { month: 'long' });
+  const A = live(), box = (l, sub, a, b, c) => { const L = A.filter(j => inArr(j, a, b)), z = L.filter(j => !amt(j)).length, t = c ? l + ' (' + sub + ')' : l; return `<div class="inc ${c || ''}"><button onclick="${ol('inc', a, b, t)}"><span>${l}<small>${sub}</small></span><b>${sums(jSum(L))}</b><span>${L.length} iş, ${units(L)} üye</span></button>${z ? `<button class="z" onclick="${ol('nop', a, b, t)}">${z} işin fiyatı yok</button>` : ''}</div>`; };
+  const t = today(), f = D(n.getDate() - 14);
+  return `<h2>Gelen işler ve ciro</h2><div class="k4">${box('Bugün', dmy(t).slice(0, 5), t, t)}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, D(Q[cq][0]), D(Q[cq][1]))}${box('Son 15 gün', `${dmy(f).slice(0, 5)}–${dmy(t).slice(0, 5)}`, f, t)}${box('Bu ay', mon, D(1), D(Q[3][1]))}</div>
+    <details class="more" ${_wk ? 'open' : ''} ontoggle="_wk=this.open"><summary>${mon} ayı hafta hafta</summary><div class="k4">${Q.slice(0, cq + 1).map((q, i) => box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, D(q[0]), D(q[1]), i === cq ? 'on' : 'pw')).join('')}</div></details>`;
+}
+let _wk = false;
+
+// ── Teknisyenler ──
+const techRows = ac => techArr().map(t => { const L = ac.filter(j => Number(j.techId) === Number(t.id)); return { t, n: L.length, u: units(L), late: L.filter(isLate).length }; }).sort((a, b) => b.n - a.n || String(a.t.name).localeCompare(String(b.t.name), 'tr'));
+const techRow = x => `<button class="row" onclick="openTech(${Number(x.t.id)})"><span style="flex:1">${escHtml(x.t.name || '—')}${x.t.type === 'dis' ? ' (dış)' : ''}${x.late ? ` <i class="lt">${x.late} geciken</i>` : ''}</span><b>${x.n} iş</b></button>`;
+function teamHtml(ac) { const R = techRows(ac), B = R.filter(x => x.n).slice(0, 5); return R.length ? `<h2>Kimde kaç iş var?</h2><div class="box">${B.map(techRow).join('')}<button class="row" onclick="openTechs()"><span style="flex:1">Bütün teknisyenler</span><b>${R.length}</b></button></div>` : ''; }
+function openTechs() { const f = o => o.set('Teknisyenler', 'Üzerindeki devam eden işler', techArr().length ? `<div class="box">${techRows(active()).map(techRow).join('')}</div>` : empty('Kayıtlı teknisyen yok')); f(sheet('Teknisyenler', '', '', '', f)); }
+function openTech(id) { const f = o => techSheet(o, id); f(sheet('', '', '', '', f)); }
+function techSheet(o, id) {
+  const t = techArr().find(x => Number(x.id) === id); if (!t) return o.set('Teknisyen bulunamadı', '', empty('Kayıt artık yok'));
+  const A = live().filter(j => Number(j.techId) === id), ac = A.filter(j => !isDone(j)).sort((a, b) => String(a.dateout || '9').localeCompare(String(b.dateout || '9')) || newest(a, b)), late = ac.filter(isLate), ph = phone(t.phone);
+  o.set(t.name || '—', [t.spec, t.type === 'dis' ? 'dış teknisyen' : ''].filter(Boolean).join(', '), `<div class="k4"><div class="kp now"><b>${ac.length}</b><span>Devam eden, ${units(ac)} üye</span></div><button class="kp ${late.length ? 'bad' : ''}" onclick="${ol('tkLate', id)}"><b>${late.length}</b><span>Geciken</span></button></div>
+    <div class="acts">${contact(ph)}<button class="b" onclick="openChat('tech_${id}')">💬 Yazış</button></div>
+    <h2>Bitirdiği işler</h2><div class="box">${lastMonths(4).map(ym => { const L = A.filter(j => isDone(j) && getJobIncomeDate(j).startsWith(ym)); return `<button class="row" onclick="${ol('tk', id, ym)}"><span style="flex:1">${monTxt(ym)}</span><b>${L.length} iş, ${units(L)} üye</b></button>`; }).join('')}</div>
+    <h2>Üzerindeki işler <em>${ac.length}</em></h2>${ac.map(card).join('') || '<div class="box" style="color:var(--mut)">Devam eden işi yok.</div>'}`);
+}
+const lastMonths = n => { const d = new Date(); return Array.from({ length: n }, (_, i) => localDateOf(new Date(d.getFullYear(), d.getMonth() - i, 15)).slice(0, 7)); };
+const contact = ph => ph ? `<a class="b" href="tel:+${ph}">📞 Ara</a><a class="b" href="https://wa.me/${ph}" target="_blank" rel="noopener">WhatsApp</a>` : '';
+
+// ── Her yerde ara: iş, hekim, teknisyen, hekim siparişi ──
+function openSearch() { const o = sheet('Ara', '', `<div class="srch"><input type="search" id="s-in" enterkeyhint="search" autocomplete="off" onkeydown="if(event.key==='Enter')this.blur()" placeholder="Hasta, hekim, teknisyen, iş no…" oninput="srch()" aria-label="Her yerde ara"></div><div id="s-res"></div>`, '', srch); o.srch = 1; srch(); $('s-in').focus(); }
+let _sn = 30;
+function srch(more) {
+  const e = $('s-res'); if (!e) return; const q = $('s-in').value.trim(); _sn = more === 1 ? _sn + 40 : typeof more === 'object' ? _sn : 30; let h = '';
+  if (!q) { const R = recent().map(i => DB.jobs[i]).filter(j => j && !j.deleted); h = R.length ? `<h2>Son açtıklarınız</h2>${R.map(card).join('')}` : empty('Aramaya başlayın', 'Hasta adı, hekim, teknisyen, iş türü, renk, telefon ya da iş numarası yazın. İki kelime birlikte de olur: "ayşe zirkon".'); }
+  else {
+    const b = balances(), tel = q.replace(/\D/g, ''), T = x => (tel.length > 3 && phone(x.phone).includes(tel.replace(/^0/, ''))) || hits(trl([x.name, x.email].filter(Boolean).join(' ')), q);
+    const D = drArr().filter(d => !d.deleted && T(d)).slice(0, 8), K = techArr().filter(T).slice(0, 6), J = live().filter(j => hits(hay(j), q)).sort(newest);
+    const W = pendingArr().filter(p => p.status !== 'Reddedildi').concat(approvals().sub).filter(s => hits(trl([s.patient, s.drName || s.doctorName, s.type || subType(s)].join(' ')), q)).slice(0, 6);
+    h = (D.length ? `<h2>Hekimler <em>${D.length}</em></h2><div class="box">${D.map(d => `<button class="row" onclick="openDoctor(${Number(d.id)})"><span style="flex:1">${escHtml(d.name)}</span><b>${sums(b[d.id] || {})}</b></button>`).join('')}</div>` : '')
+      + (K.length ? `<h2>Teknisyenler <em>${K.length}</em></h2><div class="box">${K.map(t => techRow({ t, n: active().filter(j => Number(j.techId) === Number(t.id)).length, late: 0 })).join('')}</div>` : '')
+      + (W.length ? `<h2>Onay bekleyen <em>${W.length}</em></h2>${W.map(s => `<button class="jc" onclick="toOnay()"><div class="l1"><b>${escHtml(s.patient || 'İsimsiz')}</b><span class="st warn">Onaylara git</span></div><div class="l2">${escHtml(s.drName || s.doctorName || '—')}</div></button>`).join('')}` : '')
+      + (J.length ? `<h2>İşler <em>${J.length}</em></h2>${J.slice(0, _sn).map(card).join('')}${J.length > _sn ? `<button class="b w" onclick="srch(1)">Daha fazla göster (${J.length - _sn})</button>` : ''}` : '');
+    if (!h) h = empty('Sonuç bulunamadı', 'Kelimeyi kısaltarak deneyin.');
+  }
+  if (e._h !== h) { e.innerHTML = h; e._h = h; }
+}
+function toOnay() { const n = _sh.length; go('onay'); if (n) { while (_sh.length) popSheet(); history.go(-n); } }
+const recent = () => { try { return JSON.parse(localStorage.getItem('ym_recent') || '[]').slice(0, 8); } catch (e) { return []; } };
+function remember(id) { try { localStorage.setItem('ym_recent', JSON.stringify([id].concat(recent().filter(x => x !== id)).slice(0, 8))); } catch (e) {} }
+
+// ── Tahsilatlar (ay ay, bütün hekimler) ──
+let pm = '';
+function openPays(ym) { pm = ym || today().slice(0, 7); paysSheet(sheet('Tahsilatlar', '', '', '', paysSheet)); }
+function payMonth(n) { const [y, m] = pm.split('-').map(Number); pm = localDateOf(new Date(y, m - 1 + n, 15)).slice(0, 7); const o = topSheet(); paysSheet(o); o.el.children[1].scrollTop = 0; }
+const payRow = (p, l) => { const c = !!p.closureId; return `<${c ? 'div' : `button onclick="openPay(${Number(p.drId)},${Number(p.id)})"`} class="row"><span style="flex:1">${l}</span><b>${m$(p.amount, p.currency)}</b></${c ? 'div' : 'button'}>`; };
+function paysSheet(o) {
+  const P = payArr().filter(p => String(p.date || '').startsWith(pm)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || newest(a, b));
+  o.set('Tahsilatlar', '', `<div class="mon"><button class="b" onclick="payMonth(-1)" aria-label="Önceki ay">‹</button><b>${monTxt(pm)}</b><button class="b" onclick="payMonth(1)" aria-label="Sonraki ay" ${pm >= today().slice(0, 7) ? 'disabled' : ''}>›</button></div>
+    ${P.length ? `<div class="sum"><div><b>${P.length}</b><span>tahsilat</span></div><div class="w"><b>${sums(cSum(P.map(p => [p.currency, Number(p.amount) || 0])))}</b><span>toplam</span></div></div><div class="box">${P.map(p => payRow(p, `${escHtml((DB.doctors[p.drId] || {}).name || p.drName || '—')}<small class="sm">${dmy(p.date)}${p.collectorName ? ', ' + escHtml(p.collectorName) : ''}${p.note ? ', ' + escHtml(p.note) : ''}</small>`)).join('')}</div>` : empty('Bu ay tahsilat yok')}`);
+}
+
 // ── İşler ──
 const FIL = {
   all: ['Tümü', j => j.status !== 'Tamamlandı'], late: ['Geciken', isLate], today: ['Bugün', j => j.status !== 'Tamamlandı' && j.dateout === today()],
+  week: ['7 gün içinde', j => j.status !== 'Tamamlandı' && j.dateout >= today() && j.dateout <= dayAdd(6)],
   free: ['Atanmamış', j => j.status !== 'Tamamlandı' && !j.techId && j.designSource !== 'doctor'],
   'Bekliyor': ['Bekliyor', j => (j.status || 'Bekliyor') === 'Bekliyor'], 'Tasarımda': ['Tasarımda', j => j.status === 'Tasarımda'], 'Üretimde': ['Üretimde', j => j.status === 'Üretimde'], 'Makyajda': ['Makyajda', j => j.status === 'Makyajda'],
   undel: ['Teslim edilmedi', j => j.status === 'Tamamlandı' && !j.deliveredAt && getJobIncomeDate(j) >= localDateOf(new Date(Date.now() - 14 * 864e5))],
+  nop: ['Fiyatsız', j => j.status !== 'Tamamlandı' && !amt(j)],
   done: ['Bitenler', j => j.status === 'Tamamlandı']
 };
 const doneKey = j => String(j.completionApprovedAt || j.completedAt || j.statusUpdatedAt || '');
 function vIsler() {
   const L = live(), drs = [...new Map(L.filter(FIL[jf][0] === 'Teslim edilmedi' || jf === 'done' ? FIL[jf][1] : FIL.all[1]).map(j => [String(j.drId), j.drName || '—']))].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
   if (jdr && !drs.some(d => d[0] === jdr)) jdr = '';
-  const C = jdr ? L.filter(j => String(j.drId) === jdr) : L;
-  return `<div class="srch"><input type="search" enterkeyhint="search" onkeydown="if(event.key==='Enter')this.blur()" placeholder="Hasta, hekim ya da iş no ara" value="${escHtml(jq)}" oninput="jq=this.value;jn=40;setList()" aria-label="Ara"></div>
+  const tks = [...new Map(L.filter(FIL[jf][0] === 'Teslim edilmedi' || jf === 'done' ? FIL[jf][1] : FIL.all[1]).filter(j => j.techId).map(j => [String(j.techId), j.techName || '—']))].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
+  if (jtk && !tks.some(d => d[0] === jtk)) jtk = '';
+  const C = L.filter(j => (!jdr || String(j.drId) === jdr) && (!jtk || String(j.techId || '') === jtk)), op = (A, v) => A.map(d => `<option value="${escHtml(d[0])}" ${d[0] === v ? 'selected' : ''}>${escHtml(d[1])}</option>`).join('');
+  return `<div class="srch"><input type="search" enterkeyhint="search" onkeydown="if(event.key==='Enter')this.blur()" placeholder="Hasta, hekim, iş türü, teknisyen, renk…" value="${escHtml(jq)}" oninput="jq=this.value;jn=40;setList()" aria-label="Ara"></div>
   <div class="chips">${Object.entries(FIL).map(([k, f]) => `<button class="chip ${jf === k ? 'on' : ''}" onclick="jf='${k}';jn=40;drawNow()">${f[0]}<b>${C.filter(f[1]).length}</b></button>`).join('')}</div>
-  <select style="margin-bottom:10px" onchange="jdr=this.value;jn=40;this.blur();drawNow()" aria-label="Hekime göre süz"><option value="">Tüm hekimler</option>${drs.map(d => `<option value="${escHtml(d[0])}" ${d[0] === jdr ? 'selected' : ''}>${escHtml(d[1])}</option>`).join('')}</select>
+  <div class="g2" style="margin-bottom:10px"><select onchange="jdr=this.value;jn=40;this.blur();drawNow()" aria-label="Hekime göre süz"><option value="">Tüm hekimler</option>${op(drs, jdr)}</select><select onchange="jtk=this.value;jn=40;this.blur();drawNow()" aria-label="Teknisyene göre süz"><option value="">Tüm teknisyenler</option>${op(tks, jtk)}</select></div>
   <div id="v-list">${jobsList()}</div>`;
 }
 function jobsList() {
   const q = trl(jq.trim());
   let L = live().filter(q ? () => true : FIL[jf][1]);   // arama yazınca bitenler dahil tüm işlerde arar
   if (jdr) L = L.filter(j => String(j.drId) === jdr);
-  if (q) L = L.filter(j => trl(j.patient).includes(q) || trl(j.drName).includes(q) || String(j.id).includes(q));
+  if (jtk) L = L.filter(j => String(j.techId || '') === jtk);
+  if (q) L = L.filter(j => hits(hay(j), q));
   L.sort((jf === 'done' || jf === 'undel') && !q ? (a, b) => doneKey(b).localeCompare(doneKey(a)) : newest);
-  if (!L.length) return empty(q ? 'Sonuç bulunamadı' : 'Bu listede iş yok', q ? 'Hasta ya da hekim adını kısaltarak deneyin.' : '');
+  if (!L.length) return empty(q ? 'Sonuç bulunamadı' : 'Bu listede iş yok', q ? 'Kelimeyi kısaltarak deneyin.' : '');
   return (q ? `<p style="color:var(--mut);margin:0 2px 8px">${L.length} sonuç, bitenler dahil</p>` : '') + L.slice(0, jn).map(jf === 'undel' && !q ? j => actCard(j, '', `<button class="b p" onclick="deliver(${Number(j.id)})">🚚 Teslim edildi</button>`) : card).join('') + (L.length > jn ? `<button class="b w" onclick="jn+=60;setList()">Daha fazla göster (${L.length - jn})</button>` : '');
 }
 
@@ -2052,7 +2185,7 @@ function _yes(fn) { const c = window.confirm; window.confirm = () => true; try {
 
 const can3D = f => !!(f && f.url && Viewer3D.isViewable(f.name));
 // ── İş ayrıntısı ──
-function openJob(id) { const j = DB.jobs[id]; if (!j) return toast('İş bulunamadı', 'error'); const o = sheet('', '', '', '', s => { const x = DB.jobs[id]; if (!x || x.deleted) return s.set('İş silindi', '', empty('Bu iş artık listede yok')); jobSheet(s, x); }); jobSheet(o, j); }
+function openJob(id) { const j = DB.jobs[id]; if (!j) return toast('İş bulunamadı', 'error'); const o = sheet('', '', '', '', s => { const x = DB.jobs[id]; if (!x || x.deleted) return s.set('İş silindi', '', empty('Bu iş artık listede yok')); jobSheet(s, x); }); remember(Number(id)); jobSheet(o, j); }
 function files(j, id) {
   const one = (a, t) => a.length ? `<div style="font-weight:700;margin-top:6px">${t}</div>` + a.map(f => `<div class="fl"><span>${escHtml(f.name || 'dosya')}</span>${safeUrl(f.url) ? `<a class="b s" href="${safeUrl(f.url)}" target="_blank" rel="noopener">Aç</a>` : ''}</div>`).join('') : '';
   const s = list(j.files), d = list(j.designFiles), v = v3dJobFiles(j).some(can3D);
@@ -2071,11 +2204,30 @@ function jobSheet(o, j) {
     <div class="box"><span class="st ${s[0]}" style="font-size:15.5px">${escHtml(s[1])}</span> <span style="float:right">${due(j)}</span></div>
     <h2>Durum</h2><div class="stg">${STAGES.map((x, i) => `<button class="${i === ix ? 'on' : i < ix ? 'done' : ''}" onclick="setSt(${id},'${x}')">${STAGE_TXT[x] || x}</button>`).join('')}</div>
     <h2>Teknisyen</h2><select onchange="setTech(${id},this)" aria-label="Teknisyen"><option value="">Atanmamış</option>${techArr().map(t => `<option value="${Number(t.id)}" ${Number(t.id) === Number(j.techId) ? 'selected' : ''}>${escHtml(t.name || '')}${t.type === 'dis' ? ' (dış)' : ''}</option>`).join('')}</select>
-    <h2>Bilgiler</h2><div class="box">${r('İş', escHtml(j.type || 'Belirsiz'))}${r('Adet', String(qtyOf(j)))}${r('Renk', escHtml(j.toothColor || ''))}${r('Teslim tarihi', j.dateout ? dmy(j.dateout) : '')}${r('Tutar', m$((Number(j.price) || 0) * qtyOf(j), j.currency) + (qtyOf(j) !== 1 && !hidden() ? ` (${money(j.price, j.currency)} × ${qtyOf(j)})` : ''))}${r('Makine', escHtml([m.machine, m.disk].filter(Boolean).join(', ')))}${r('İmplant', escHtml([j.implantBrand, typeof j.implantParts === 'string' ? j.implantParts : ''].filter(Boolean).join(', ')))}${r('Tamamlandı', j.completedAt ? dmy(getJobIncomeDate(j)) : '')}${r('Teslim eden', j.deliveredAt ? escHtml(j.deliveredBy || '') : '')}${r('İş no', String(id))}${j.note ? `<div style="padding-top:9px;white-space:pre-wrap;overflow-wrap:anywhere">${escHtml(j.note)}</div>` : ''}</div>
+    <h2>Bilgiler</h2><div class="box">${DB.doctors[j.drId] ? `<button class="row" onclick="openDoctor(${Number(j.drId)})"><span>Hekim</span><b>${escHtml(j.drName || '—')}</b></button>` : ''}${r('Geldi', Number(j.id) > 1262304000000 ? dayOf(Number(j.id)) : '')}${r('İş', escHtml(j.type || 'Belirsiz'))}${r('Adet', String(qtyOf(j)))}${r('Dişler', escHtml(Object.values((j.orderForm || {}).teeth || {}).join(', ')))}${r('Renk', escHtml(j.toothColor || ''))}${r('Teslim tarihi', j.dateout ? dmy(j.dateout) : '')}${r('Tutar', m$((Number(j.price) || 0) * qtyOf(j), j.currency) + (qtyOf(j) !== 1 && !hidden() ? ` (${money(j.price, j.currency)} × ${qtyOf(j)})` : ''))}${r('Makine', escHtml([m.machine, m.disk].filter(Boolean).join(', ')))}${r('İmplant', escHtml([j.implantBrand, typeof j.implantParts === 'string' ? j.implantParts : ''].filter(Boolean).join(', ')))}${r('Tamamlandı', j.completedAt ? dmy(getJobIncomeDate(j)) : '')}${r('Teslim eden', j.deliveredAt ? escHtml(j.deliveredBy || '') : '')}${r('İş no', String(id))}${j.note ? `<div style="padding-top:9px;white-space:pre-wrap;overflow-wrap:anywhere">${escHtml(j.note)}</div>` : ''}</div>
     ${files(j, `view3D(${id})`)}
+    ${history_(j)}${samePatient(j)}
     <div class="acts" style="margin-top:16px"><button class="b" onclick="openEdit(${id},'jobs')">✏️ Düzenle</button><button class="b" onclick="openChat('job_${id}')">💬 Yazış</button></div>
     ${ph ? `<div class="acts"><a class="b" href="tel:+${ph}">📞 Hekimi ara</a><a class="b" href="https://wa.me/${ph}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
     <button class="b d w" style="margin-top:18px" onclick="delJ(${id})">İşi sil</button>`, act);
+}
+// İşin başından geçenler, eskiden yeniye
+function history_(j) {
+  const H = [], add = (at, t, x) => { const ms = typeof at === 'number' ? at : Date.parse(at || ''); if (ms) H.push([ms, t, x || '']); }, log = o => Object.values((o || {}).log || {}).filter(e => e && e.at);
+  if (Number(j.id) > 1262304000000) add(Number(j.id), '📥 İş geldi');
+  if (j.acceptedAt) add(j.acceptedAt, '🔧 Teknisyen kabul etti', j.techName); if (j.techDeclinedAt) add(j.techDeclinedAt, '⛔ Teknisyen reddetti', j.techDeclinedReason);
+  add(j.designSubmittedAt, '🎨 Tasarım geldi'); add(j.designRevisionAt, '🔁 Revizyon istendi', j.designRevisionNote); add(j.designApprovedAt, '✓ Tasarım onaylandı');
+  log(j.mill).forEach(e => add(e.at, '⚙️ ' + (e.a || 'Kazıma'), [e.machine, e.disk, e.note, e.by].filter(Boolean).join(', '))); log(j.finish).forEach(e => add(e.at, '💄 ' + (e.a || 'Makyaj'), [e.note, e.by].filter(Boolean).join(', ')));
+  if (!log(j.mill).length && j.mill) { if (sinAt(j)) add(sinAt(j), '🔥 Kazındı, sintere girdi', j.mill.machine); add(j.mill.doneAt, '⚙️ Kazıma bitti', j.mill.doneBy); }
+  if (!log(j.finish).length && j.finish) add(j.finish.doneAt, '💄 Makyaj bitti', j.finish.doneBy);
+  add(j.submittedForApprovalAt, '📨 Onayınıza geldi'); add(j.completionApprovedAt || (String(j.completedAt || '').length > 10 ? j.completedAt : ''), '✅ Tamamlandı'); add(j.deliveredAt, '🚚 Teslim edildi', j.deliveredBy);
+  list(j.corrections).forEach(c => add(c.at, '✏️ Bittikten sonra düzeltildi', hidden() ? '' : `${money(c.oldTotal, c.oldCurrency)} → ${money(c.newTotal, c.newCurrency)}`));
+  H.sort((a, b) => a[0] - b[0]);
+  return H.length ? `<h2>İşin geçmişi</h2><div class="box tl">${H.map(h => `<div><small>${dayOf(h[0])}</small><b>${escHtml(h[1])}</b>${h[2] ? `<span>${escHtml(h[2])}</span>` : ''}</div>`).join('')}</div>` : '';
+}
+function samePatient(j) {
+  const p = trl(j.patient).trim(); if (!p) return ''; const L = live().filter(x => x.id !== j.id && Number(x.drId) === Number(j.drId) && trl(x.patient).trim() === p).sort(newest);
+  return L.length ? `<h2>Bu hastanın diğer işleri <em>${L.length}</em></h2>${L.slice(0, 6).map(card).join('')}` : '';
 }
 function phone(p) { let s = String(p || '').replace(/\D/g, ''); if (s.startsWith('00')) s = s.slice(2); if (s.length === 11 && s[0] === '0') s = '9' + s; if (s.length === 10 && s[0] === '5') s = '90' + s; return s.length >= 11 ? s : ''; }
 async function setSt(id, s) {
@@ -2215,16 +2367,22 @@ function doctorsList() {
   const L = drArr().filter(d => !d.deleted && (!q || trl(d.name).includes(q))).sort((x, y) => mx(y) - mx(x) || String(x.name).localeCompare(String(y.name), 'tr'));
   return L.map(d => { const o = b[d.id] || {}, owe = Object.values(o).some(v => v > 0.004); return `<button class="jc" onclick="openDoctor(${Number(d.id)})"><div class="l1"><b>${escHtml(d.name || '—')}</b><span class="due ${owe ? 'late' : ''}">${sums(o)}</span></div><div class="l2">${ac[d.id] ? ac[d.id] + ' devam eden iş' : 'Devam eden iş yok'}</div></button>`; }).join('') || empty('Hekim bulunamadı');
 }
-function openDoctor(id) { const o = sheet('', '', '', '', s => drSheet(s, id)); drSheet(o, id); }
+function openDoctor(id) { listen('statementClosures'); const o = sheet('', '', '', '', s => drSheet(s, id)); drSheet(o, id); }
 function drSheet(o, id) {
   const d = DB.doctors[id]; if (!d) return; const b = balances()[id] || {}, ph = phone(d.phone), L = live().filter(j => Number(j.drId) === id);
-  const ac = L.filter(j => j.status !== 'Tamamlandı').sort(newest), dn = L.filter(j => j.status === 'Tamamlandı').sort((x, y) => doneKey(y).localeCompare(doneKey(x))), P = payArr().filter(p => Number(p.drId) === id).sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || newest(x, y));
-  o.set(d.name || '—', d.phone || '', `<div class="box"><div class="row"><span>Kalan borç (açık dönem)</span><b style="font-size:20px">${sums(b)}</b></div></div>
-    <div class="acts">${ph ? `<a class="b" href="tel:+${ph}">📞 Ara</a><a class="b" href="https://wa.me/${ph}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="b" onclick="openChat('dr_${id}')">💬 Yazış</button></div>
-    <h2>Devam eden <em>${ac.length}</em></h2>${ac.map(card).join('') || '<div class="box" style="color:var(--mut)">Devam eden iş yok.</div>'}
-    <h2>Son tahsilatlar</h2><div class="box">${P.slice(0, 12).map(p => `<${p.closureId ? 'div' : `button onclick="openPay(${id},${Number(p.id)})"`} class="row"><span style="flex:1">${dmy(p.date)}${p.note ? ', ' + escHtml(p.note) : ''}</span><b>${m$(p.amount, p.currency)}</b></${p.closureId ? 'div' : 'button'}>`).join('') || '<span style="color:var(--mut)">Kayıtlı tahsilat yok.</span>'}</div>
-    <h2>Son bitenler <em>${dn.length}</em></h2>${dn.slice(0, 15).map(card).join('') || '<div class="box" style="color:var(--mut)">Biten iş yok.</div>'}`, `<button class="b p" onclick="openPay(${id})">＋ Tahsilat ekle</button>`);
+  const ac = L.filter(j => !isDone(j)).sort(newest), dn = L.filter(isDone).sort(byDone), late = ac.filter(isLate).length, P = payArr().filter(p => Number(p.drId) === id).sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || newest(x, y));
+  const op = dn.filter(j => !j.closureId), cf = jobArr().filter(j => Number(j.drId) === id && !j.deleted && j.isCarryForward && isDone(j) && !j.closureId), pr = list(d.prices).filter(p => p && p.name), C = toArr(DB.statementClosures).filter(c => Number(c.drId) === id).sort(newest);
+  const mut = t => `<span style="color:var(--mut)">${t}</span>`, all = o.all || {}, pl = all.p ? P : P.slice(0, 6), rw = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
+  o.set(d.name || '—', d.phone || '', `<div class="box"><button class="row" onclick="${ol('drOpen', id)}"><span>Açık dönem, ${op.length} iş</span><b>${sums(jSum(op))}</b></button>${cf.length ? rw('Önceki dönemden devreden', sums(jSum(cf))) : ''}${rw('Tahsil edilen', sums(cSum(P.filter(p => !p.closureId).map(p => [p.currency, Number(p.amount) || 0]))))}<div class="row"><span>Kalan borç</span><b style="font-size:20px">${sums(b)}</b></div></div>
+    <div class="acts">${contact(ph)}<button class="b" onclick="openChat('dr_${id}')">💬 Yazış</button></div>
+    <h2>Devam eden <em>${ac.length}</em>${late ? `<i class="lt">${late} geciken</i>` : ''}</h2>${(all.a ? ac : ac.slice(0, 5)).map(card).join('') || `<div class="box">${mut('Devam eden iş yok.')}</div>`}${ac.length > 5 && !all.a ? `<button class="b w" onclick="drAll('a')">Hepsini göster (${ac.length})</button>` : ''}
+    <h2>Ay ay biten işler</h2><div class="box">${lastMonths(6).map(ym => { const M = dn.filter(j => getJobIncomeDate(j).startsWith(ym)); return `<button class="row" onclick="${ol('dr', id, ym)}"><span style="flex:1">${monTxt(ym)}<small class="sm">${M.length} iş, ${units(M)} üye</small></span><b>${sums(jSum(M))}</b></button>`; }).join('')}<button class="row" onclick="${ol('dr', id)}"><span style="flex:1">Bugüne kadar hepsi</span><b>${dn.length} iş</b></button></div>
+    <h2>Tahsilatlar <em>${P.length}</em></h2><div class="box">${pl.map(p => payRow(p, dmy(p.date) + (p.note ? ', ' + escHtml(p.note) : ''))).join('') || mut('Kayıtlı tahsilat yok.')}${P.length > pl.length ? `<button class="b w s" style="margin-top:8px" onclick="drAll('p')">Hepsini göster (${P.length})</button>` : ''}</div>
+    ${C.length ? `<h2>Kapanan dönemler <em>${C.length}</em></h2><div class="box">${C.map(c => `<div class="row"><span style="flex:1">${dmy(localDateOf(new Date(c.closedAt || c.id)))}<small class="sm">${Object.keys(c.jobIds || {}).length} iş ${sums(c.jobTotal || {})}, tahsilat ${sums(c.paymentTotal || {})}</small></span><b>${sums(c.balance || {})}</b></div>`).join('')}</div>` : ''}
+    <h2>Fiyat listesi <em>${pr.length}</em></h2><div class="box">${pr.map(p => rw(escHtml(p.name), m$(p.price, p.currency))).join('') || mut('Fiyat girilmemiş.')}</div>
+    ${d.email || d.username || d.millOnly ? `<h2>Bilgiler</h2><div class="box">${d.email ? rw('E-posta', escHtml(d.email)) : ''}${d.username ? rw('Portal kullanıcı adı', escHtml(d.username)) : ''}${d.millOnly ? rw('Çalışma şekli', 'Yalnız kazıma') : ''}</div>` : ''}`, `<button class="b p" onclick="openPay(${id})">＋ Tahsilat ekle</button>`);
 }
+function drAll(k) { const o = topSheet(); o.all = Object.assign({}, o.all, { [k]: 1 }); o.live(o); }
 const collOpts = v => '<option value="">Belirtilmedi</option>' + techArr().map(t => `<option value="${Number(t.id)}" ${Number(t.id) === Number(v) ? 'selected' : ''}>${escHtml(t.name || '')}</option>`).join('');
 function openPay(id, pid) {
   const d = DB.doctors[id], e = pid ? DB.payments[pid] : null, b = balances()[id] || {}, c = e ? e.currency : Object.keys(b).find(k => b[k] > 0) || 'TRY'; if (!d || (pid && !e)) return;
@@ -2253,19 +2411,20 @@ const expArr = () => toArr(DB.expenses);
 function openReport() { rm = today().slice(0, 7); listen('expenses'); listen('sales'); reportSheet(sheet('Aylık rapor', '', '', '', reportSheet)); }
 function repMonth(n) { const [y, m] = rm.split('-').map(Number), d = new Date(y, m - 1 + n, 15); rm = localDateOf(d).slice(0, 7); const o = topSheet(); reportSheet(o); o.el.children[1].scrollTop = 0; }
 function reportSheet(o) {
-  const add = (t, c, v) => { t[c || 'TRY'] = (t[c || 'TRY'] || 0) + v; }, by = {}, ty = {}, inc = {}, sal = {}, exp = {}, pay = {}, net = {}; let unit = 0;
+  const add = (t, c, v) => { t[c || 'TRY'] = (t[c || 'TRY'] || 0) + v; }, by = {}, ty = {}, inc = {}, sal = {}, exp = {}, pay = {}, net = {}, tk = {}; let unit = 0;
   const J = live().filter(j => j.status === 'Tamamlandı' && getJobIncomeDate(j).startsWith(rm));
-  J.forEach(j => { const v = (Number(j.price) || 0) * qtyOf(j), k = String(j.drId), t = trl(j.type || 'Belirsiz'); add(inc, j.currency, v); unit += qtyOf(j); by[k] = by[k] || { id: j.drId, name: j.drName || '—', n: 0, s: {} }; by[k].n++; add(by[k].s, j.currency, v); ty[t] = ty[t] || { name: j.type || 'Belirsiz', q: 0 }; ty[t].q += qtyOf(j); });
+  J.forEach(j => { const v = (Number(j.price) || 0) * qtyOf(j), k = String(j.drId), t = trl(j.type || 'Belirsiz'); add(inc, j.currency, v); unit += qtyOf(j); by[k] = by[k] || { id: j.drId, name: j.drName || '—', n: 0, s: {} }; by[k].n++; add(by[k].s, j.currency, v); ty[t] = ty[t] || { name: j.type || 'Belirsiz', q: 0 }; ty[t].q += qtyOf(j); if (j.techId) { const e = tk[j.techId] = tk[j.techId] || { id: j.techId, name: j.techName || '—', n: 0, q: 0 }; e.n++; e.q += qtyOf(j); } });
   toArr(DB.sales).filter(x => x.status !== 'İptal' && String(x.date || '').startsWith(rm)).forEach(x => add(sal, x.currency, Number(x.total) || 0));
   const E = expArr().filter(e => String(e.date || '').startsWith(rm)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || newest(a, b)); E.forEach(e => add(exp, e.currency, Number(e.amount) || 0));
   payArr().filter(p => String(p.date || '').startsWith(rm)).forEach(p => add(pay, p.currency, Number(p.amount) || 0));
   [[inc, 1], [sal, 1], [exp, -1]].forEach(([t, k]) => Object.entries(t).forEach(([c, v]) => add(net, c, k * v)));
   const top = x => Math.max(...Object.values(x.s)), row = (k, v, w) => `<div class="row"><span>${k}</span><b ${w ? 'style="font-size:19px"' : ''}>${v}</b></div>`, ready = _got.expenses && _got.sales;
   o.set('Aylık rapor', '', `<div class="mon"><button class="b" onclick="repMonth(-1)" aria-label="Önceki ay">‹</button><b>${new Date(rm + '-15T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}</b><button class="b" onclick="repMonth(1)" aria-label="Sonraki ay" ${rm >= today().slice(0, 7) ? 'disabled' : ''}>›</button></div>
-    ${ready ? `<div class="box">${row('Biten iş', `${J.length} iş, ${unit} üye`)}${row('İş tutarı', sums(inc))}${Object.keys(sal).length ? row('Satış geliri', sums(sal)) : ''}${row('Gider', sums(exp))}${row('Kalan (gelir − gider)', sums(net), 1)}</div>
-    <div class="box" style="margin-top:10px">${row('Bu ay tahsil edilen', sums(pay))}</div>` : '<div class="sk"></div><div class="sk"></div>'}
-    <h2>Hekimlere göre <em>${Object.keys(by).length}</em></h2><div class="box">${Object.values(by).sort((a, b) => top(b) - top(a) || b.n - a.n).map(x => `<button class="row" onclick="openDoctor(${Number(x.id)})"><span style="flex:1">${escHtml(x.name)}, ${x.n} iş</span><b>${sums(x.s)}</b></button>`).join('') || '<span style="color:var(--mut)">Bu ay biten iş yok.</span>'}</div>
-    <h2>En çok yapılan işler</h2><div class="box">${Object.values(ty).sort((a, b) => b.q - a.q).slice(0, 8).map(x => row(escHtml(x.name), x.q + ' üye')).join('') || '<span style="color:var(--mut)">Bu ay biten iş yok.</span>'}</div>
+    ${ready ? `<div class="box">${`<button class="row" onclick="${ol('mon', rm)}"><span>Biten iş</span><b>${J.length} iş, ${unit} üye</b></button>`}${row('İş tutarı', sums(inc))}${Object.keys(sal).length ? row('Satış geliri', sums(sal)) : ''}${row('Gider', sums(exp))}${row('Kalan (gelir − gider)', sums(net), 1)}</div>
+    <div class="box" style="margin-top:10px"><button class="row" onclick="openPays('${rm}')"><span>Bu ay tahsil edilen</span><b>${sums(pay)}</b></button></div>` : '<div class="sk"></div><div class="sk"></div>'}
+    <h2>Hekimlere göre <em>${Object.keys(by).length}</em></h2><div class="box">${Object.values(by).sort((a, b) => top(b) - top(a) || b.n - a.n).map(x => `<button class="row" onclick="${ol('dr', Number(x.id), rm)}"><span style="flex:1">${escHtml(x.name)}, ${x.n} iş</span><b>${sums(x.s)}</b></button>`).join('') || '<span style="color:var(--mut)">Bu ay biten iş yok.</span>'}</div>
+    <h2>En çok yapılan işler</h2><div class="box">${Object.values(ty).sort((a, b) => b.q - a.q).slice(0, 12).map(x => `<button class="row" onclick="${ol('type', rm, x.name)}"><span style="flex:1">${escHtml(x.name)}</span><b>${x.q} üye</b></button>`).join('') || '<span style="color:var(--mut)">Bu ay biten iş yok.</span>'}</div>
+    ${Object.keys(tk).length ? `<h2>Teknisyenlere göre</h2><div class="box">${Object.values(tk).sort((a, b) => b.q - a.q).map(x => `<button class="row" onclick="${ol('tk', Number(x.id), rm)}"><span style="flex:1">${escHtml(x.name)}, ${x.n} iş</span><b>${x.q} üye</b></button>`).join('')}</div>` : ''}
     <h2>Giderler <em>${E.length}</em></h2><div class="box">${E.map(e => `<button class="row" onclick="openExp(${Number(e.id)})"><span style="flex:1">${dmy(e.date).slice(0, 5)}, ${escHtml(e.title || e.subcategory || 'Gider')}</span><b>${m$(e.amount, e.currency)}</b></button>`).join('') || '<span style="color:var(--mut)">Bu ay gider yazılmamış.</span>'}</div>`, ready ? '<button class="b p" onclick="openExp()">＋ Gider ekle</button>' : '');
 }
 const subOpts = (c, v) => { const L = (EXPENSE_TYPES[c] || []).slice(); if (v && !L.includes(v)) L.unshift(v); return L.map(t => `<option ${t === v ? 'selected' : ''}>${escHtml(t)}</option>`).join(''); };
@@ -2324,12 +2483,14 @@ async function askAi(q) {
 
 // ── Menü ──
 function openMenu() {
-  sheet('Menü', (fbAuth.currentUser || {}).email || '', `<button class="b w" style="margin-bottom:10px" onclick="openReport()">📊 Aylık rapor ve giderler</button><button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
+  sheet('Menü', (fbAuth.currentUser || {}).email || '', `<div class="tiles">${[['🔍', 'Ara', 'openSearch()'], ['📊', 'Aylık rapor, giderler', 'openReport()'], ['💵', 'Tahsilatlar', 'openPays()'], ['🔧', 'Teknisyenler', 'openTechs()'], ['🏷️', 'Fiyatı olmayan işler', ol('nop', dayAdd(-59), today(), 'Son 60 gün')], ['✅', 'Biten işler', "menuGo('done')"]].map(x => `<button onclick="${x[2]}"><span>${x[0]}</span>${x[1]}</button>`).join('')}</div>
+    <button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
     <a class="b w" style="margin-bottom:10px" href="PrimerLab.html" target="_blank" rel="noopener">🖥 Tam Yönetim Sistemi'ni aç</a><button class="b w d" onclick="logout()">Çıkış yap</button>
     <h2>Ana ekrana ekleme</h2><div class="box">iPhone: Safari'de Paylaş, sonra "Ana Ekrana Ekle".<br>Android: Chrome'da ⋮, sonra "Ana ekrana ekle".</div>
-    <h2>Sürüm ${escHtml(APP_INFO.versions[0].v)}</h2><div class="box">${APP_INFO.versions.map(v => `<b>${escHtml(v.v)}, ${escHtml(v.d)}</b><ul style="padding-left:18px;margin-bottom:8px">${v.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul>`).join('')}</div>`);
+    <details class="more"><summary>Sürüm ${escHtml(APP_INFO.versions[0].v)}, yenilikler</summary><div class="box">${APP_INFO.versions.map(v => `<b>${escHtml(v.v)}, ${escHtml(v.d)}</b><ul style="padding-left:18px;margin-bottom:8px">${v.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul>`).join('')}</div></details>`);
   updateLabPushUI();
 }
+function menuGo(f) { go('isler', f); back(); }
 // Bildirimden gelen bağlantı (#job=…) ilgili işi açar
 function fromHash() { const m = location.hash.match(/job=(\d+)/); if (!m || !_got.jobs) return; history.replaceState(null, '', location.pathname); if (DB.jobs[m[1]]) openJob(Number(m[1])); }
 window.addEventListener('hashchange', fromHash);
