@@ -205,6 +205,23 @@ body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);font-s
 .modal-body{padding:20px 24px}
 .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 
+/* 📨 Yeni iş uyarısı: sağ alt köşede, kapatılana kadar durur */
+#nj{position:fixed;right:0;bottom:0;width:402px;max-height:100vh;overflow-y:auto;z-index:8600;display:none;flex-direction:column;gap:10px;padding:16px 16px 18px;pointer-events:none}
+#nj>*{pointer-events:auto}
+#nj.on{display:flex}
+.nj-c{flex:none;background:#fff;border:1px solid var(--border);border-top:4px solid #C4506A;border-radius:14px;box-shadow:0 5px 16px rgba(23,42,46,.3);padding:13px 16px 14px;color:var(--text)}
+.nj-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#A83C55}.nj-h time{margin-left:auto;font-weight:500;color:var(--text-soft)}
+.nj-x{border:0;background:none;width:34px;height:34px;margin:-6px -9px -6px 0;border-radius:9px;font-size:16px;color:var(--text-soft);cursor:pointer}.nj-x:hover{background:#EEF1EF;color:var(--text)}
+.nj-c h4{font-size:17px;margin:6px 0 0;overflow-wrap:anywhere}.nj-d{font-size:13.5px;color:var(--text-soft);overflow-wrap:anywhere}
+.nj-r{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:9px 0 0;font-size:13.5px}.nj-r dt{color:var(--text-soft)}.nj-r dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.nj-n{margin-top:9px;background:#FBF3E4;border-radius:9px;padding:7px 10px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:96px;overflow-y:auto}
+.nj-b{display:flex;gap:8px;margin-top:12px}.nj-b .btn{flex:1;justify-content:center}
+.nj-all{align-self:flex-end;flex:none;background:#172A2E;color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#nj-btn.warn{background:#FBF3E4;border-color:#C8963E;color:#7A4E0E}
+@media(min-width:760px){.lab-push-btn{display:none!important}}
+@media(max-width:759px){#nj,#nj-btn{display:none!important}}
+@media print{#nj{display:none!important}}
+
 /* 🤖 YARDIM ASİSTANI */
 #ai-helper-btn{position:fixed;bottom:24px;right:24px;width:54px;height:54px;border-radius:50%;
   background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;border:none;font-size:24px;
@@ -808,6 +825,7 @@ body{background:var(--bg)}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-sm scan-open-btn" onclick="openScanner()" title="İş kartındaki QR'ı kamerayla okutup durumu güncelleyin">📷 QR Okut</button>
       <button class="btn btn-sm btn-outline" onclick="openPrintedFormsModal()" title="Gönderilen sipariş formlarını tekrar yazdır">🖨 Yazdırılanlar</button>
+      <button type="button" class="btn btn-outline btn-sm" id="nj-btn" onclick="njSetup()">🔔 Yeni iş uyarısı</button>
       <button type="button" class="btn btn-outline btn-sm lab-push-btn" style="display:none" onclick="enableLabPush(false)">🔔 Bildirimleri aç</button>
       <button class="btn btn-primary btn-sm" onclick="startBlankOrderForm()" title="Bir hekim talebine bağlı olmadan, elden/telefonla gelen bir sipariş için boş form açar">+ Yeni Sipariş Formu</button>
     </div>
@@ -936,6 +954,7 @@ body{background:var(--bg)}
 </div>
 
 <div id="toast"></div>
+<div id="nj" role="region" aria-label="Yeni gelen işler"></div>
 
 <!-- 📤 DOSYA YÜKLEME İLERLEME PANELİ -->
 <div id="upload-progress-widget" class="hidden" style="position:fixed;bottom:24px;right:24px;background:#fff;
@@ -1502,7 +1521,8 @@ function startApp() {
   if (_appStarted) return;
   _appStarted = true;
   // "🎨 Tasarım geldi" uyarıları için tarayıcı bildirim izni (bir kez sorulur).
-  try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Promise.resolve(Notification.requestPermission()).then(njBtn, njBtn); } catch (e) {}
+  njBtn();
 
   rtdb.ref('.info/connected').on('value', snap => {
     const online = snap.val() === true;
@@ -1596,9 +1616,11 @@ function startApp() {
     const data = snap.val() || {};
     submissions = Object.values(data).sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
     applyDoctorNames();
+    try { njCheck(); } catch (e) { console.error('Yeni iş uyarısı:', e); }
     updateTabCounts();
     populateDoctorFilter();
     renderList();
+    njHash();
     // Açık olan detay modalı varsa güncel veriyle tazele — AMA sipariş formu
     // editörü açıkken bu otomatik yenilemeyi YAPMA: "Onaya Gönder" tam da bu
     // kaydın durumunu değiştirdiği için (Yeni/İncelendi → Aktarıldı) bu dinleyici
@@ -1613,6 +1635,97 @@ function startApp() {
     toast('Bağlantı hatası: ' + err.message, 'error');
   });
 }
+
+// ═══════════════════════════════════════════════════════
+//  📨 YENİ İŞ UYARISI (bilgisayar)
+//  Hekim iş gönderince: (1) Windows'un sağ alt köşesinde kapatılana kadar duran bildirim,
+//  (2) panelin sağ alt köşesinde işin bilgileriyle kart. Kapatılmayan kart, sayfa yenilense de durur;
+//  panel kapalıyken gelen işler panel açılınca kart olarak çıkar.
+// ═══════════════════════════════════════════════════════
+const NJ = {
+  get(k) { try { const v = JSON.parse(localStorage.getItem('gip_nj_' + k)); return Array.isArray(v) ? v : null; } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('gip_nj_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+let _njKnown = null, _njOpen = null;
+const njSub = id => submissions.find(s => String(s.id) === String(id));
+const njWide = () => window.innerWidth >= 760;
+function njCheck() {
+  const ids = submissions.filter(s => s && s.id != null).map(s => String(s.id)), first = !_njKnown;
+  const known = new Set(NJ.get('known') || _njKnown || ids);   // ilk kullanım: eldeki işler yeni sayılmaz
+  _njOpen = NJ.get('open') || _njOpen || [];
+  const fresh = submissions.filter(s => s && s.id != null && !known.has(String(s.id)) && (!s.status || s.status === 'Yeni' || (!first && s.status === 'Aktarıldı')) && !s.cancelRequested);
+  _njKnown = ids; NJ.set('known', ids);
+  if (fresh.length) _njOpen = fresh.map(s => String(s.id)).concat(_njOpen);
+  _njOpen = [...new Set(_njOpen)].filter(id => njSub(id)).slice(0, 50);
+  NJ.set('open', _njOpen);
+  njDraw();
+  if (!first) fresh.forEach(njNative);   // sayfa yeni açıldıysa kullanıcı zaten ekranda: kart yeter
+}
+function njInfo(s) {
+  const teeth = Array.isArray(s.teeth) ? s.teeth.slice().sort((a, b) => a - b) : Object.values(s.teeth || {});
+  const jl = Array.isArray(s.jobTypes) && s.jobTypes.length ? s.jobTypes : (s.jobType ? [{ type: s.jobType, qty: teeth.length || 1 }] : []);
+  return { dr: s.doctorName || 'Hekim', pt: s.patient || 'İsimsiz hasta', type: jl.map(t => t.type + (t.qty > 1 ? ' × ' + t.qty : '')).join(', ') || 'Yazılmamış', teeth: teeth.join(', '), color: s.color || '', due: s.dateout ? fmtDate(s.dateout) : '', files: (Array.isArray(s.files) ? s.files : Object.values(s.files || {})).length, note: String(s.notes || '').trim(), re: !!s.remakeOf };
+}
+function njDraw() {
+  const el = document.getElementById('nj'); if (!el) return;
+  const L = (_njOpen || []).map(njSub).filter(Boolean);
+  const h = (L.length > 1 ? `<button type="button" class="nj-all" onclick="njClose()">Hepsini kapat (${L.length})</button>` : '') + L.map(s => {
+    const i = njInfo(s), id = escHtml(JSON.stringify(String(s.id))), row = (k, v) => v ? `<dt>${k}</dt><dd>${escHtml(v)}</dd>` : '', at = s.createdAt ? new Date(s.createdAt) : null;
+    const t = at && !isNaN(at) ? (at.toDateString() === new Date().toDateString() ? '' : at.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }) + ' ') + at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `<div class="nj-c"><div class="nj-h">${i.re ? '🔁 Yeniden yapım talebi' : '📨 Yeni iş geldi'}<time>${t}</time><button type="button" class="nj-x" onclick="njClose(${id})" aria-label="Kapat" title="Kapat">✕</button></div>
+      <h4>${escHtml(i.pt)}</h4><div class="nj-d">${escHtml(i.dr)}</div>
+      <dl class="nj-r">${row('İş', i.type)}${row('Dişler', i.teeth)}${row('Renk', i.color)}${row('Teslim', i.due)}${row('Dosya', i.files ? i.files + ' dosya' : 'Dosya yok')}${s.status === 'Aktarıldı' ? row('Durum', 'İşe alındı') : ''}</dl>
+      ${i.note ? `<div class="nj-n">${escHtml(i.note)}</div>` : ''}<div class="nj-b"><button type="button" class="btn btn-outline btn-sm" onclick="njClose(${id})">Kapat</button><button type="button" class="btn btn-primary btn-sm" onclick="njGo(${id})">İşi aç</button></div></div>`;
+  }).join('');
+  if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  el.classList.toggle('on', !!L.length);
+}
+// id yoksa hepsi kapanır. Windows'taki bildirim de birlikte kapanır.
+function njClose(id, fromWin) {
+  const out = id == null ? (_njOpen || []).slice() : [String(id)];
+  _njOpen = (NJ.get('open') || _njOpen || []).filter(x => !out.includes(x)); NJ.set('open', _njOpen); njDraw();
+  if (!fromWin && navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications().then(N => N.forEach(n => { if (out.includes(String(n.tag).replace('sub-', ''))) n.close(); }))).catch(() => {});
+}
+function njGo(id) {
+  const s = njSub(id); njClose(id);
+  if (!s) { toast('Bu iş artık listede yok (silinmiş olabilir)', 'info'); return; }
+  try { if (typeof Viewer3D !== 'undefined' && document.querySelector('.v3d')) Viewer3D.close(); } catch (e) {}
+  openDetailModal(s.id);
+}
+const njPerm = () => typeof Notification === 'undefined' || !navigator.serviceWorker ? 'none' : Notification.permission;
+async function njShow(title, body, tag, id) {
+  if (njPerm() !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title, { body, tag, icon: 'icons/personel-192.png', badge: 'icons/personel-192.png', requireInteraction: true, renotify: true, data: { url: location.origin + location.pathname + (id ? '#sub=' + id : ''), sub: id || '' }, actions: id ? [{ action: 'open', title: 'İşi aç' }, { action: 'close', title: 'Kapat' }] : [{ action: 'close', title: 'Kapat' }] });
+    return true;
+  } catch (e) { console.warn('Bildirim gösterilemedi:', e); return false; }
+}
+function njNative(s) {
+  if (!njWide()) return;
+  const i = njInfo(s);
+  njShow(`${i.re ? '🔁 Yeniden yapım' : '📨 Yeni iş'}: ${i.pt}`, [i.dr, i.type + (i.color ? ', renk ' + i.color : ''), [i.due && 'Teslim ' + i.due, i.files ? i.files + ' dosya' : 'Dosya yok'].filter(Boolean).join(', ')].join('\n'), 'sub-' + s.id, String(s.id));
+}
+function njBtn() {
+  const b = document.getElementById('nj-btn'); if (!b) return; const p = njPerm();
+  b.style.display = p === 'none' ? 'none' : ''; b.classList.toggle('warn', p !== 'granted');
+  b.textContent = p === 'granted' ? '🔔 Yeni iş uyarısı açık' : '🔕 Yeni iş uyarısını aç';
+  b.title = p === 'granted' ? 'Deneme uyarısı göstermek için tıklayın' : 'Hekim iş gönderince Windows köşesinde uyarı çıksın';
+}
+async function njSetup() {
+  let p = njPerm(); if (p === 'default') { try { p = await Notification.requestPermission(); } catch (e) {} } njBtn();
+  if (p !== 'granted') { alert('Bu bilgisayarda bildirimlere izin verilmemiş.\n\nAdres çubuğunun solundaki simgeye (uygulama penceresinde üstteki ⋮ menüsüne) tıklayın, site ayarlarında "Bildirimler"i "İzin ver" yapın ve sayfayı yenileyin.'); return; }
+  try { if (_lpVapid && _lpSupported()) enableLabPush(true); } catch (e) {}   // panel kapalıyken de gelsin
+  const ok = await njShow('📨 Deneme: yeni iş uyarısı', 'Hekim iş gönderince burada hasta, hekim ve iş bilgisi yazar.\nKapatana kadar ekranda kalır.', 'nj-test');
+  toast(ok ? 'Deneme uyarısı gönderildi, ekranın sağ altına bakın. Görünmüyorsa Windows\'ta Rahatsız Etmeyin açık olabilir.' : 'Uyarı gösterilemedi, sayfayı yenileyip tekrar deneyin', ok ? 'info' : 'error');
+}
+function njHash() { const m = location.hash.match(/^#sub=(\d+)$/); if (!m || !submissions.length) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} njGo(m[1]); }
+window.addEventListener('hashchange', njHash);
+window.addEventListener('storage', e => { if (e.key === 'gip_nj_open' && _njOpen) { _njOpen = NJ.get('open') || []; njDraw(); } });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
+  const d = e.data || {}; if (!_appStarted) return;
+  if (d.type === 'SUB_OPEN' && d.id) njGo(d.id); else if (d.type === 'SUB_CLOSED' && d.id) njClose(d.id, true);
+});
 
 function manualRefreshHint() {
   toast('Bu panel canlı senkronize — yeni talepler otomatik görünür 🔄', 'info');
@@ -4786,6 +4899,7 @@ const APP_INFO = {
  "mount": ".header .h-sub",
  "block": false,
  "versions": [
+  {"v": "2.29.0", "d": "29.12.2026", "t": "Yeni iş uyarısı", "items": ["Hekim iş gönderince bilgisayarda Windows ekranının sağ alt köşesinde uyarı açılır ve siz kapatana kadar kalır.", "Panelin sağ alt köşesinde de hasta, hekim, iş, dişler, renk, teslim tarihi ve notu gösteren kart çıkar; İşi aç düğmesi talebi açar.", "Panel kapalıyken gelen işler panel açılınca kart olarak görünür.", "Üstteki Yeni iş uyarısı düğmesi izni açar ve deneme uyarısı gösterir."]},
   {"v": "2.28.7", "d": "26.12.2026", "t": "Onayı eksik paket uyarısı", "items": ["Teslim kipinde makyaja gelmemiş iş okutulunca QR Teslim uygulamasına yönlendirir."]},
   {"v": "2.28.6", "d": "24.12.2026", "t": "Kazıma aşaması: Sinterde", "items": ["Kazıması yapılan iş Sinterde olarak, kazındığı günle birlikte görünür."]},
   {"v": "2.28.5", "d": "24.12.2026", "t": "QR tarayıcı düzeltmesi", "items": ["Geri alınan kart hâlâ kameradaysa kendiliğinden yeniden işlenmez; görüntü durursa devam ettirilir."]},
