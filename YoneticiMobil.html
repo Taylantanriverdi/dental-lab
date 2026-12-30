@@ -211,7 +211,7 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 .ich .ln{fill:none;stroke:#54666A;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.ich .ar{fill:#54666A;opacity:.09}.ich .dt{fill:#54666A;stroke:#fff;stroke-width:2}.ich .ft{stroke:#172A2E;stroke-width:1.75;stroke-dasharray:6 5}
 .ich .up .ln{stroke:#2E7D5B}.ich .up .ar,.ich .up .dt{fill:#2E7D5B}.ich .down .ln{stroke:#B83A32}.ich .down .ar,.ich .down .dt{fill:#B83A32}
 .ich-l{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:#54666A;margin-top:4px}.ich-l span{display:flex;align-items:center;gap:6px}.ich-l .k1{width:10px;height:10px;border-radius:2px;background:#C3D9D5}.ich-l .k2{width:18px;height:3px;border-radius:2px;background:#54666A}.ich-l .k2.up{background:#2E7D5B}.ich-l .k2.down{background:#B83A32}.ich-l .k3{width:18px;border-top:2px dashed #172A2E}
-.ich-f{font-size:12px;color:#54666A;margin-top:6px}
+.ich-f{font-size:13.5px;color:#54666A;margin-top:6px}.ich-f.no{color:#8A5A10}.ich-f button{border:0;background:none;color:#0E6B6B;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:40px;padding:4px}
 .ich{--ich-b:var(--line);--ich-s:44px;--ich-r:58px;padding:12px 12px 10px;margin-bottom:10px}.ich-h{gap:8px}.ich-n b{min-width:98px}.ich-t button{padding:0 12px;font-size:14px}.ich-r,.ich-cs,.ich-v span{font-size:14px}.ich-r button{min-height:40px}
 
 </style>
@@ -256,6 +256,7 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 <script>
 const APP_INFO = {
  "versions": [
+  {"v": "1.5.0", "d": "30.12.2026", "t": "Döviz kuru", "items": ["Euro ve dolarlı işler girdiğiniz kurla TL ye çevrilip günlük ciro grafiğine eklenir. Kur Menü den ya da grafiğin altından değiştirilir."]},
   {"v": "1.4.0", "d": "30.12.2026", "t": "Günlük ciro grafiği", "items": ["Özette ayın 1 inden son gününe günlük grafik: ay yükselişte mi düşüşte mi bir bakışta görünür.", "Güne dokununca o günün cirosu, iş ve üye sayısı çıkar; İşleri gör o günün listesini açar.", "Ciro, İş ve Üye arasında geçilir, oklarla önceki aylara bakılır."]},
   {"v": "1.3.0", "d": "29.12.2026", "t": "Her bilgiye tek dokunuş", "items": ["Üstteki büyüteçle her yerde arama: hasta, hekim, teknisyen, iş türü, renk, telefon, iş no.", "Özette 7 günlük teslim takvimi, gelen işler ve ciro (bugün, bu hafta, 15 gün, bu ay), kimde kaç iş olduğu.", "Sayılara dokununca o işlerin listesi açılır; fiyatı olmayan işlere listeden fiyat girilir.", "İş ayrıntısında geliş zamanı, dişler, işin geçmişi ve hastanın diğer işleri.", "Hekimde ay ay işler, bütün tahsilatlar, fiyat listesi, kapanan dönemler. Teknisyen ve tahsilat sayfaları eklendi.", "İşler listesinde teknisyene göre süzme."]},
   {"v": "1.2.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama bir onayı atlanmış işler Onaylar ekranının en üstünde görünür; kalan onayları buradan tamamlayabilirsiniz."]},
@@ -333,6 +334,7 @@ const fbAuth = fbApp.auth();
 let _swRegistration = null, _asistanOff = false;
 function escHtml(s){return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // ── Yönetim Sistemi ile ORTAK kurallar (PrimerLab.html ile aynı) ──
+const fxRates = () => ({ EUR: Number((DB.settings || {}).eurRate) || 0, USD: Number((DB.settings || {}).usdRate) || 0 });
 const toArr = obj => obj && typeof obj === 'object' ? Object.values(obj).filter(x => x && typeof x === 'object') : [];
 const drArr  = () => toArr(DB.doctors)
   .map(d => ({...d, prices: Array.isArray(d.prices) ? d.prices : (d.prices ? Object.values(d.prices) : [])}))
@@ -378,14 +380,14 @@ function jobArrivalDate(j) {
   const n = Number(j.id); if (n > 1262304000000 && n < 4102444800000) return localDateOf(new Date(n));
   const d = j.approvedAt ? new Date(j.approvedAt) : null; return d && !isNaN(d) ? localDateOf(d) : '';
 }
-function incomeTrend(jobs, y, m, met) {
+function incomeTrend(jobs, y, m, met, rates) {
   const now = new Date(), key = (d, mm = m) => localDateOf(new Date(y, mm, d)), t = today(), last = new Date(y, m + 1, 0).getDate(), cur = key(1).slice(0, 7) === t.slice(0, 7);
-  const by = {}; let fx = 0;
-  jobs.forEach(j => { if (j.deleted || j.isCarryForward) return; const d = jobArrivalDate(j); if (!d) return; const o = by[d] = by[d] || { m: 0, n: 0, u: 0, z: 0 }, v = (Number(j.price) || 0) * qtyOf(j), tl = (j.currency || 'TRY') === 'TRY'; o.n++; o.u += qtyOf(j); if (tl) o.m += v; else if (v && d.startsWith(key(1).slice(0, 7))) fx++; if (!v) o.z++; });
+  const by = {}, fx = {}, mk = key(1).slice(0, 7);
+  jobs.forEach(j => { if (j.deleted || j.isCarryForward) return; const d = jobArrivalDate(j); if (!d) return; const o = by[d] = by[d] || { m: 0, n: 0, u: 0, z: 0, x: {} }, v = (Number(j.price) || 0) * qtyOf(j), c = j.currency || 'TRY', k = c === 'TRY' ? 1 : Number((rates || {})[c]) || 0; o.n++; o.u += qtyOf(j); o.m += v * k; if (v && c !== 'TRY') { o.x[c] = (o.x[c] || 0) + v; if (d.startsWith(mk)) { const f = fx[c] = fx[c] || { n: 0, v: 0, k }; f.n++; f.v += v; } } if (!v) o.z++; });
   const val = k => (by[k] || {})[met] || 0, sum = (a, b, mm) => { let s = 0; for (let d = a; d <= b; d++) s += val(key(d, mm)); return s; };
   const shown = cur ? now.getDate() : last, cut = cur ? (now.getHours() >= 18 ? shown : shown - 1) : last;
   const first = Object.keys(by).sort()[0] || '', days = [];
-  for (let d = 1; d <= last; d++) { const k = key(d), o = by[k] || { m: 0, n: 0, u: 0, z: 0 }; days.push({ d, k, v: o[met], n: o.n, u: o.u, z: o.z, m: o.m, avg: d <= cut && first && first <= key(d - 6) ? sum(d - 6, d) / 7 : null, later: d > shown }); }
+  for (let d = 1; d <= last; d++) { const k = key(d), o = by[k] || { m: 0, n: 0, u: 0, z: 0, x: {} }; days.push({ d, k, x: o.x, v: o[met], n: o.n, u: o.u, z: o.z, m: o.m, avg: d <= cut && first && first <= key(d - 6) ? sum(d - 6, d) / 7 : null, later: d > shown }); }
   // Eğim: günlere en iyi oturan doğru (en küçük kareler); ayın başından bugüne ne kadar yükselmiş/düşmüş
   let fit = null; const total = sum(1, cut), avg = cut ? total / cut : 0;
   if (cut >= 7 && avg > 0) { const mx = (cut + 1) / 2; let a = 0, b = 0; for (let d = 1; d <= cut; d++) { a += (d - mx) * (val(key(d)) - avg); b += (d - mx) * (d - mx); } const s = a / b; fit = { a: avg + s * (1 - mx), b: avg + s * (cut - mx), pct: s * (cut - 1) / avg * 100 }; }
@@ -397,7 +399,7 @@ function incomeTrend(jobs, y, m, met) {
 function drawIncomeChart(el, jobs, o) {
   el._a = [jobs, o]; if (!el._ro && window.ResizeObserver) { el._ro = new ResizeObserver(() => { if (el.isConnected) drawIncomeChart(el, ...el._a); }); el._ro.observe(el); }   // genişlik değişince yeniden çiz
   const cs = getComputedStyle(el), W = Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); if (!(W > 180)) return;
-  const now = new Date(), y0 = new Date(now.getFullYear(), now.getMonth() + o.off, 1), y = y0.getFullYear(), m = y0.getMonth(), T = incomeTrend(jobs, y, m, o.met);
+  const now = new Date(), y0 = new Date(now.getFullYear(), now.getMonth() + o.off, 1), y = y0.getFullYear(), m = y0.getMonth(), T = incomeTrend(jobs, y, m, o.met, o.rates);
   const mon = y0.toLocaleDateString('tr-TR', { month: 'long' }), hid = o.hide && o.met === 'm', unit = { n: ' iş', u: ' üye' }[o.met], f = v => o.met === 'm' ? o.fmt(Math.round(v)) : (Math.round(v * 10) / 10).toLocaleString('tr-TR') + unit;
   const p = v => '%' + Math.abs(Math.round(v)), ch = (v, t) => v == null ? '' : `<span class="ich-c ${Math.abs(v) < 1 ? '' : v > 0 ? 'up' : 'down'}"><b>${Math.abs(v) < 1 ? '= aynı' : (v > 0 ? '▲ ' : '▼ ') + p(v)}</b> ${t}</span>`;
   const word = { up: '▲ Yükselişte', down: '▼ Düşüşte', flat: '▬ Yatay gidiyor', '': 'Eğim için henüz erken' }[T.dir];
@@ -417,16 +419,17 @@ function drawIncomeChart(el, jobs, o) {
     <div class="ich-v ${T.dir}"><b>${word}</b><span>${why}</span></div><div class="ich-cs">${ch(T.week, 'son 7 gün, önceki 7 güne göre')}${ch(T.month, T.cur ? 'geçen ayın aynı günlerine göre' : 'bir önceki aya göre')}</div>
     <div class="ich-r" aria-live="polite">${base}</div>
     <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${mon} ${y} günlük grafik: ${word}, ${why}" class="${T.dir}">${g}<rect class="hv" y="${tp}" width="${pw}" height="${ih}" x="-99"/>${z ? `<path class="ar" d="${ln}L${X(z.d)} ${Y(0)}L${X(A[0].d)} ${Y(0)}z"/>` : ''}${bars}${z ? `<path class="ln" d="${ln}"/>` : ''}${T.fit ? `<line class="ft" x1="${X(1)}" y1="${Y(T.fit.a)}" x2="${X(T.cut)}" y2="${Y(T.fit.b)}"/>` : ''}${z ? `<circle class="dt" cx="${X(z.d)}" cy="${Y(z.avg)}" r="4.5"/>` : ''}${xl}</svg>
-    <div class="ich-l"><span><i class="k1"></i>O gün gelen</span><span><i class="k2 ${T.dir}"></i>7 günlük ortalama</span><span><i class="k3"></i>Ayın eğimi</span></div>${T.fx && o.met === 'm' ? `<div class="ich-f">Euro ve dolarla fiyatlanan ${T.fx} iş ciro çizgisinde yok; İş ve Üye görünümünde sayılır.</div>` : ''}`;
+    <div class="ich-l"><span><i class="k1"></i>O gün gelen</span><span><i class="k2 ${T.dir}"></i>7 günlük ortalama</span><span><i class="k3"></i>Ayın eğimi</span></div>${o.met === 'm' ? Object.keys(T.fx).sort().map(c => { const q = T.fx[c], nm = { EUR: 'Euro', USD: 'Dolar' }[c] || c, sg = { EUR: '€', USD: '$' }[c] || c + ' '; return `<div class="ich-f ${q.k ? '' : 'no'}">${q.k ? `${nm} işler dahil: ${o.fmt(q.v, c)} × ${q.k.toLocaleString('tr-TR')} = ${o.fmt(Math.round(q.v * q.k))}` : `${q.n} ${nm.toLocaleLowerCase('tr-TR')} işi (${o.fmt(q.v, c)}) ciroya katılmadı, kur girilmemiş.`} <button type="button" onclick="incomeRates('${c}')">${q.k ? 'Kuru değiştir' : 'Kuru gir'}</button></div>`; }).join('') : ''}`;
   const s = el.querySelector('svg'), rd = el.querySelector('.ich-r'), hv = el.querySelector('.hv'); let sel = 0;
   const at = ev => { const d = Math.floor((ev.clientX - s.getBoundingClientRect().left - L) / pw) + 1; return d >= 1 && d <= T.last && !T.days[d - 1].later ? T.days[d - 1] : null; };
   const pick = d => { const n = d ? d.d : 0; if (n === sel) return; sel = n; hv.setAttribute('x', d ? L + (n - 1) * pw : -99); if (!d) { rd.innerHTML = base; return; }
     const ti = `${d.d} ${mon} ${new Date(y, m, d.d).toLocaleDateString('tr-TR', { weekday: 'long' })}`;
-    rd.innerHTML = `<b>${ti}</b><i></i>${o.fmt(d.m)}<i></i>${d.n} iş, ${d.u} üye${d.z ? `<i></i><span class="z">${d.z} işin fiyatı yok</span>` : ''}${d.avg != null ? `<i></i>7 günlük ort. ${f(d.avg)}` : ''}${d.n ? `<button type="button">İşleri gör</button>` : ''}`; const b = rd.querySelector('button'); if (b) b.onclick = () => o.open(d.k, `${d.d} ${mon}`); };
+    rd.innerHTML = `<b>${ti}</b><i></i>${o.fmt(Math.round(d.m))}${Object.keys(d.x).map(c => ` (${o.fmt(d.x[c], c)} ${(o.rates || {})[c] ? 'dahil' : 'hariç'})`).join('')}<i></i>${d.n} iş, ${d.u} üye${d.z ? `<i></i><span class="z">${d.z} işin fiyatı yok</span>` : ''}${d.avg != null ? `<i></i>7 günlük ort. ${f(d.avg)}` : ''}${d.n ? `<button type="button">İşleri gör</button>` : ''}`; const b = rd.querySelector('button'); if (b) b.onclick = () => o.open(d.k, `${d.d} ${mon}`); };
   s.onpointermove = ev => pick(at(ev)); s.onpointerdown = ev => pick(at(ev));
   el.onpointerleave = ev => { if (ev.pointerType === 'mouse') pick(null); };
   s.onclick = ev => { const d = at(ev); if (d && d.n && ev.pointerType === 'mouse') o.open(d.k, `${d.d} ${mon}`); };
 }
+function parseRate(s) { s = String(s || '').trim().replace(',', '.'); if (!s) return 0; const n = /^\d{1,4}(\.\d{1,4})?$/.test(s) ? Number(s) : 0; return n > 0 && n < 5000 ? n : null; }
 function monthQuarters(y, m) {
   const n = new Date(y, m + 1, 0).getDate(), out = []; let a = 1;
   for (let i = 0; i < 4; i++) { const len = Math.floor(n / 4) + (i < n % 4 ? 1 : 0); out.push([a, a + len - 1]); a += len; }
@@ -2096,8 +2099,18 @@ function incomeHtml() {
 }
 let _wk = false;
 let _ich = { off: 0, met: 'm' };
+// Döviz kuru: Yönetim Sistemi → Ayarlar → Döviz Kuru ile aynı kayıt
+function incomeRates() {
+  const r = fxRates(), i = (id, l, v, p) => `<label class="f">${l}<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${p}" value="${v ? String(v).replace('.', ',') : ''}"></label>`;
+  const o = sheet('Döviz kuru', 'Günlük ciro grafiği için', `<div class="g2">${i('fx-eur', '1 Euro kaç TL?', r.EUR, 'örn. 52,40')}${i('fx-usd', '1 Dolar kaç TL?', r.USD, 'örn. 45,10')}</div><div style="color:var(--mut)">Euro ve dolarlı işler bu kurla TL'ye çevrilip grafiğe eklenir. Hekimlerin borcunu ve iş fiyatlarını değiştirmez.</div>`, `<button class="b" onclick="back()">Vazgeç</button><button class="b p" onclick="saveRates()">Kaydet</button>`); o.form = true;
+}
+async function saveRates() {
+  const me = topSheet(), e = parseRate($('fx-eur').value), u = parseRate($('fx-usd').value); if (e === null || u === null) return toast((e === null ? 'Euro' : 'Dolar') + ' kurunu 52,40 gibi yazın', 'error');
+  try { await rtdb.ref(dbPath('settings')).update({ eurRate: e || null, usdRate: u || null, fxAt: Date.now() }); } catch (x) { return toast('Kaydedilemedi: ' + x.message, 'error'); }
+  DB.settings = Object.assign({}, DB.settings, { eurRate: e, usdRate: u }); leave(me); drawNow(); toast('Döviz kuru kaydedildi', 'success');
+}
 function incomeChartSet(k, v) { _ich[k] = v; drawMobChart(); }
-function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), { off: _ich.off, met: _ich.met, hide: hidden(), fmt: v => m$(v), open: (d, t) => openList('inc', d, d, t) }); }
+function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), { off: _ich.off, met: _ich.met, hide: hidden(), rates: fxRates(), fmt: (v, c) => m$(v, c), open: (d, t) => openList('inc', d, d, t) }); }
 
 // ── Teknisyenler ──
 const techRows = ac => techArr().map(t => { const L = ac.filter(j => Number(j.techId) === Number(t.id)); return { t, n: L.length, u: units(L), late: L.filter(isLate).length }; }).sort((a, b) => b.n - a.n || String(a.t.name).localeCompare(String(b.t.name), 'tr'));
@@ -2553,7 +2566,7 @@ async function askAi(q) {
 // ── Menü ──
 function openMenu() {
   sheet('Menü', (fbAuth.currentUser || {}).email || '', `<div class="tiles">${[['🔍', 'Ara', 'openSearch()'], ['📊', 'Aylık rapor, giderler', 'openReport()'], ['💵', 'Tahsilatlar', 'openPays()'], ['🔧', 'Teknisyenler', 'openTechs()'], ['🏷️', 'Fiyatı olmayan işler', ol('nop', dayAdd(-59), today(), 'Son 60 gün')], ['✅', 'Biten işler', "menuGo('done')"]].map(x => `<button onclick="${x[2]}"><span>${x[0]}</span>${x[1]}</button>`).join('')}</div>
-    <button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
+    <button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="incomeRates()">💶 Döviz kuru</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
     <a class="b w" style="margin-bottom:10px" href="PrimerLab.html" target="_blank" rel="noopener">🖥 Tam Yönetim Sistemi'ni aç</a><button class="b w d" onclick="logout()">Çıkış yap</button>
     <h2>Ana ekrana ekleme</h2><div class="box">iPhone: Safari'de Paylaş, sonra "Ana Ekrana Ekle".<br>Android: Chrome'da ⋮, sonra "Ana ekrana ekle".</div>
     <details class="more"><summary>Sürüm ${escHtml(APP_INFO.versions[0].v)}, yenilikler</summary><div class="box">${APP_INFO.versions.map(v => `<b>${escHtml(v.v)}, ${escHtml(v.d)}</b><ul style="padding-left:18px;margin-bottom:8px">${v.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul>`).join('')}</div></details>`);

@@ -291,8 +291,18 @@ function incomeHtml() {
 }
 let _wk = false;
 let _ich = { off: 0, met: 'm' };
+// Döviz kuru: Yönetim Sistemi → Ayarlar → Döviz Kuru ile aynı kayıt
+function incomeRates() {
+  const r = fxRates(), i = (id, l, v, p) => `<label class="f">${l}<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${p}" value="${v ? String(v).replace('.', ',') : ''}"></label>`;
+  const o = sheet('Döviz kuru', 'Günlük ciro grafiği için', `<div class="g2">${i('fx-eur', '1 Euro kaç TL?', r.EUR, 'örn. 52,40')}${i('fx-usd', '1 Dolar kaç TL?', r.USD, 'örn. 45,10')}</div><div style="color:var(--mut)">Euro ve dolarlı işler bu kurla TL'ye çevrilip grafiğe eklenir. Hekimlerin borcunu ve iş fiyatlarını değiştirmez.</div>`, `<button class="b" onclick="back()">Vazgeç</button><button class="b p" onclick="saveRates()">Kaydet</button>`); o.form = true;
+}
+async function saveRates() {
+  const me = topSheet(), e = parseRate($('fx-eur').value), u = parseRate($('fx-usd').value); if (e === null || u === null) return toast((e === null ? 'Euro' : 'Dolar') + ' kurunu 52,40 gibi yazın', 'error');
+  try { await rtdb.ref(dbPath('settings')).update({ eurRate: e || null, usdRate: u || null, fxAt: Date.now() }); } catch (x) { return toast('Kaydedilemedi: ' + x.message, 'error'); }
+  DB.settings = Object.assign({}, DB.settings, { eurRate: e, usdRate: u }); leave(me); drawNow(); toast('Döviz kuru kaydedildi', 'success');
+}
 function incomeChartSet(k, v) { _ich[k] = v; drawMobChart(); }
-function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), { off: _ich.off, met: _ich.met, hide: hidden(), fmt: v => m$(v), open: (d, t) => openList('inc', d, d, t) }); }
+function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), { off: _ich.off, met: _ich.met, hide: hidden(), rates: fxRates(), fmt: (v, c) => m$(v, c), open: (d, t) => openList('inc', d, d, t) }); }
 
 // ── Teknisyenler ──
 const techRows = ac => techArr().map(t => { const L = ac.filter(j => Number(j.techId) === Number(t.id)); return { t, n: L.length, u: units(L), late: L.filter(isLate).length }; }).sort((a, b) => b.n - a.n || String(a.t.name).localeCompare(String(b.t.name), 'tr'));
@@ -748,7 +758,7 @@ async function askAi(q) {
 // ── Menü ──
 function openMenu() {
   sheet('Menü', (fbAuth.currentUser || {}).email || '', `<div class="tiles">${[['🔍', 'Ara', 'openSearch()'], ['📊', 'Aylık rapor, giderler', 'openReport()'], ['💵', 'Tahsilatlar', 'openPays()'], ['🔧', 'Teknisyenler', 'openTechs()'], ['🏷️', 'Fiyatı olmayan işler', ol('nop', dayAdd(-59), today(), 'Son 60 gün')], ['✅', 'Biten işler', "menuGo('done')"]].map(x => `<button onclick="${x[2]}"><span>${x[0]}</span>${x[1]}</button>`).join('')}</div>
-    <button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
+    <button class="b w lab-push-btn" style="margin-bottom:10px" onclick="enableLabPush()">🔔 Bildirimleri aç</button><button class="b w" style="margin-bottom:10px" onclick="incomeRates()">💶 Döviz kuru</button><button class="b w" style="margin-bottom:10px" onclick="toggleMoney();toast(hidden()?'Tutarlar gizlendi':'Tutarlar görünüyor')">👁 Tutarları göster / gizle</button>
     <a class="b w" style="margin-bottom:10px" href="PrimerLab.html" target="_blank" rel="noopener">🖥 Tam Yönetim Sistemi'ni aç</a><button class="b w d" onclick="logout()">Çıkış yap</button>
     <h2>Ana ekrana ekleme</h2><div class="box">iPhone: Safari'de Paylaş, sonra "Ana Ekrana Ekle".<br>Android: Chrome'da ⋮, sonra "Ana ekrana ekle".</div>
     <details class="more"><summary>Sürüm ${escHtml(APP_INFO.versions[0].v)}, yenilikler</summary><div class="box">${APP_INFO.versions.map(v => `<b>${escHtml(v.v)}, ${escHtml(v.d)}</b><ul style="padding-left:18px;margin-bottom:8px">${v.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul>`).join('')}</div></details>`);

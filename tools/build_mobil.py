@@ -18,8 +18,8 @@ def block(a,b):
 cfg=block(r'const firebaseConfig',r'\};')
 esc=line(r'const escHtml',1) if any(re.match(r'const escHtml',l) for l in L) else fn('escHtml')
 if esc.count('(')!=esc.count(')') or not esc.rstrip().endswith(';') and esc.startswith('const'): esc=block(r'const escHtml',r'.*;\s*$')
-core=['localDateOf','today','qtyOf','getJobIncomeDate','jobArrivalDate','incomeTrend','drawIncomeChart','monthQuarters','jobStageInfo','syncStageOnStatus','setJobStatusClean','_designApprovalFields','applyTechAssignment','settleDelivery','missedInfo','approvePendingJob','approveCancelRequest','rejectCancelRequest','submissionInUse','syncOrderFormArchive','resolveThreadInfo','v3dJobFiles','askAsistanServer']
-arrs='\n'.join([line(r'const toArr'),line(r'const drArr',3),line(r'const jobArr'),line(r'const payArr'),line(r'const techArr'),line(r'const pendingArr'),block(r'const EXPENSE_TYPES',r'.*\};\s*$')])
+core=['localDateOf','today','qtyOf','getJobIncomeDate','jobArrivalDate','incomeTrend','drawIncomeChart','parseRate','monthQuarters','jobStageInfo','syncStageOnStatus','setJobStatusClean','_designApprovalFields','applyTechAssignment','settleDelivery','missedInfo','approvePendingJob','approveCancelRequest','rejectCancelRequest','submissionInUse','syncOrderFormArchive','resolveThreadInfo','v3dJobFiles','askAsistanServer']
+arrs='\n'.join([line(r'const fxRates'),line(r'const toArr'),line(r'const drArr',3),line(r'const jobArr'),line(r'const payArr'),line(r'const techArr'),line(r'const pendingArr'),block(r'const EXPENSE_TYPES',r'.*\};\s*$')])
 v=block(r'const Viewer3D = \(\(\) => \{',r'\}\)\(\);')
 v=v.replace('Döndür: sol tuş · Kaydır: sağ / orta tuş · Yakınlaştır: tekerlek / iki parmak','Tek parmak döndürür, iki parmak yakınlaştırır'); assert 'Tek parmak döndürür' in v
 push=block(r'function LAB_PUSH_TARGET',r"try \{ rtdb\.ref\('public/fcmVapidKey'\).*_lpVapid")
@@ -29,6 +29,7 @@ assert UPD.count("bottom:calc(16px")==1; UPD=UPD.replace("bottom:calc(16px","bot
 v3css=S[S.index('/* 🦷 3D'):] ; v3css=v3css[:v3css.index('</style>')]
 APP='''const APP_INFO = {
  "versions": [
+  {"v": "1.5.0", "d": "30.12.2026", "t": "Döviz kuru", "items": ["Euro ve dolarlı işler girdiğiniz kurla TL ye çevrilip günlük ciro grafiğine eklenir. Kur Menü den ya da grafiğin altından değiştirilir."]},
   {"v": "1.4.0", "d": "30.12.2026", "t": "Günlük ciro grafiği", "items": ["Özette ayın 1 inden son gününe günlük grafik: ay yükselişte mi düşüşte mi bir bakışta görünür.", "Güne dokununca o günün cirosu, iş ve üye sayısı çıkar; İşleri gör o günün listesini açar.", "Ciro, İş ve Üye arasında geçilir, oklarla önceki aylara bakılır."]},
   {"v": "1.3.0", "d": "29.12.2026", "t": "Her bilgiye tek dokunuş", "items": ["Üstteki büyüteçle her yerde arama: hasta, hekim, teknisyen, iş türü, renk, telefon, iş no.", "Özette 7 günlük teslim takvimi, gelen işler ve ciro (bugün, bu hafta, 15 gün, bu ay), kimde kaç iş olduğu.", "Sayılara dokununca o işlerin listesi açılır; fiyatı olmayan işlere listeden fiyat girilir.", "İş ayrıntısında geliş zamanı, dişler, işin geçmişi ve hastanın diğer işleri.", "Hekimde ay ay işler, bütün tahsilatlar, fiyat listesi, kapanan dönemler. Teknisyen ve tahsilat sayfaları eklendi.", "İşler listesinde teknisyene göre süzme."]},
   {"v": "1.2.0", "d": "26.12.2026", "t": "Onayı eksik teslimler", "items": ["Paketlenip teslim edilmiş ama bir onayı atlanmış işler Onaylar ekranının en üstünde görünür; kalan onayları buradan tamamlayabilirsiniz."]},
