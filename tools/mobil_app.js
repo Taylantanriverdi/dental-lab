@@ -173,6 +173,7 @@ function drawNow() {
   if (!_got.jobs || !_got.doctors) setH($('view'), '<div class="sk"></div>'.repeat(5));
   else if (typing && $('v-list')) setList();
   else setH($('view'), ({ ozet: vOzet, isler: vIsler, onay: vOnay, hekim: vHekim })[tab](A));
+  if (tab === 'ozet') drawMobChart();
   const t = topSheet();
   if (t && t.chat) t.chat(t);
   else if (t && t.live && !(a && t.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) t.live(t);
@@ -285,10 +286,13 @@ function incomeHtml() {
   const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = d => localDateOf(new Date(y, m, d)), Q = monthQuarters(y, m), cq = Q.findIndex(q => n.getDate() <= q[1]), mon = n.toLocaleDateString('tr-TR', { month: 'long' });
   const A = live(), box = (l, sub, a, b, c) => { const L = A.filter(j => inArr(j, a, b)), z = L.filter(j => !amt(j)).length, t = c ? l + ' (' + sub + ')' : l; return `<div class="inc ${c || ''}"><button onclick="${ol('inc', a, b, t)}"><span>${l}<small>${sub}</small></span><b>${sums(jSum(L))}</b><span>${L.length} iş, ${units(L)} üye</span></button>${z ? `<button class="z" onclick="${ol('nop', a, b, t)}">${z} işin fiyatı yok</button>` : ''}</div>`; };
   const t = today(), f = D(n.getDate() - 14);
-  return `<h2>Gelen işler ve ciro</h2><div class="k4">${box('Bugün', dmy(t).slice(0, 5), t, t)}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, D(Q[cq][0]), D(Q[cq][1]))}${box('Son 15 gün', `${dmy(f).slice(0, 5)}–${dmy(t).slice(0, 5)}`, f, t)}${box('Bu ay', mon, D(1), D(Q[3][1]))}</div>
+  return `<h2>Gelen işler ve ciro</h2><div class="ich" id="inc-chart"></div><div class="k4">${box('Bugün', dmy(t).slice(0, 5), t, t)}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, D(Q[cq][0]), D(Q[cq][1]))}${box('Son 15 gün', `${dmy(f).slice(0, 5)}–${dmy(t).slice(0, 5)}`, f, t)}${box('Bu ay', mon, D(1), D(Q[3][1]))}</div>
     <details class="more" ${_wk ? 'open' : ''} ontoggle="_wk=this.open"><summary>${mon} ayı hafta hafta</summary><div class="k4">${Q.slice(0, cq + 1).map((q, i) => box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, D(q[0]), D(q[1]), i === cq ? 'on' : 'pw')).join('')}</div></details>`;
 }
 let _wk = false;
+let _ich = { off: 0, met: 'm' };
+function incomeChartSet(k, v) { _ich[k] = v; drawMobChart(); }
+function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), { off: _ich.off, met: _ich.met, hide: hidden(), fmt: v => m$(v), open: (d, t) => openList('inc', d, d, t) }); }
 
 // ── Teknisyenler ──
 const techRows = ac => techArr().map(t => { const L = ac.filter(j => Number(j.techId) === Number(t.id)); return { t, n: L.length, u: units(L), late: L.filter(isLate).length }; }).sort((a, b) => b.n - a.n || String(a.t.name).localeCompare(String(b.t.name), 'tr'));
