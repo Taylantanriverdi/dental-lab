@@ -290,7 +290,7 @@ function incomeHtml() {
     <details class="more" ${_wk ? 'open' : ''} ontoggle="_wk=this.open"><summary>${mon} ayı hafta hafta</summary><div class="k4">${Q.slice(0, cq + 1).map((q, i) => box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, D(q[0]), D(q[1]), i === cq ? 'on' : 'pw')).join('')}</div></details>`;
 }
 let _wk = false;
-let _ich = { off: 0, met: 'm' };
+let _ich = { mod: 'ay', off: 0, met: 'm', from: '', to: '' };
 // Döviz kuru: Yönetim Sistemi → Ayarlar → Döviz Kuru ile aynı kayıt
 function incomeRates() {
   const r = fxRates(), i = (id, l, v, p) => `<label class="f">${l}<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${p}" value="${v ? String(v).replace('.', ',') : ''}"></label>`;
@@ -301,8 +301,8 @@ async function saveRates() {
   try { await rtdb.ref(dbPath('settings')).update({ eurRate: e || null, usdRate: u || null, fxAt: Date.now() }); } catch (x) { return toast('Kaydedilemedi: ' + x.message, 'error'); }
   DB.settings = Object.assign({}, DB.settings, { eurRate: e, usdRate: u }); leave(me); drawNow(); toast('Döviz kuru kaydedildi', 'success');
 }
-function incomeChartSet(k, v) { _ich[k] = v; drawMobChart(); }
-function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), { off: _ich.off, met: _ich.met, hide: hidden(), rates: fxRates(), fmt: (v, c) => m$(v, c), open: (d, t) => openList('inc', d, d, t) }); }
+function incomeChartSet(k, v) { incomeChartPick(k, v); drawMobChart(); }
+function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), Object.assign({}, _ich, { hide: hidden(), rates: fxRates(), fmt: (v, c) => m$(v, c), open: (a, b, t) => openList('inc', a, b, t) })); }
 
 // ── Teknisyenler ──
 const techRows = ac => techArr().map(t => { const L = ac.filter(j => Number(j.techId) === Number(t.id)); return { t, n: L.length, u: units(L), late: L.filter(isLate).length }; }).sort((a, b) => b.n - a.n || String(a.t.name).localeCompare(String(b.t.name), 'tr'));
