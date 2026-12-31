@@ -257,7 +257,7 @@ const inArr = (j, a, b) => { const d = jobArrivalDate(j); return !!d && d >= a &
 const LISTS = {
   due: g => [g === today() ? 'Bugün teslim' : dmy(g) + ' teslim', j => !isDone(j) && j.dateout === g, newest],
   sin: () => ['Sinterdeki işler', isSin, (a, b) => sinAt(a) - sinAt(b)],
-  inc: (a, b, t) => [t + ' gelen işler', j => inArr(j, a, b), newest],
+  inc: (a, b, t, dr, ty) => [t + ' gelen işler', j => inArr(j, a, b) && (!dr || String(j.drId) === dr) && (!ty || icType(j.type) === ty), newest, [dr && (DB.doctors[dr] || {}).name, ty && ty.toLocaleUpperCase('tr-TR')].filter(Boolean).join(', ')],
   nop: (a, b, t) => ['Fiyatı girilmemiş işler', j => !amt(j) && inArr(j, a, b), newest, t],
   mon: ym => [monTxt(ym) + ' biten işler', j => isDone(j) && getJobIncomeDate(j).startsWith(ym), byDone],
   type: (ym, t) => [t, j => isDone(j) && getJobIncomeDate(j).startsWith(ym) && trl(j.type || 'Belirsiz') === trl(t), byDone, monTxt(ym) + ' biten'],
@@ -284,25 +284,32 @@ function priceEdit(id) { openEdit(id, 'jobs'); const e = $('e-pr'); if (e) { e.f
 // Gelen işler ve ciro: Yönetim Sistemi → Genel Bakış ile aynı hesap (işin geldiği gün, bitmemişler dahil)
 function incomeHtml() {
   const n = new Date(), y = n.getFullYear(), m = n.getMonth(), D = d => localDateOf(new Date(y, m, d)), Q = monthQuarters(y, m), cq = Q.findIndex(q => n.getDate() <= q[1]), mon = n.toLocaleDateString('tr-TR', { month: 'long' });
-  const A = live(), box = (l, sub, a, b, c) => { const L = A.filter(j => inArr(j, a, b)), z = L.filter(j => !amt(j)).length, t = c ? l + ' (' + sub + ')' : l; return `<div class="inc ${c || ''}"><button onclick="${ol('inc', a, b, t)}"><span>${l}<small>${sub}</small></span><b>${sums(jSum(L))}</b><span>${L.length} iş, ${units(L)} üye</span></button>${z ? `<button class="z" onclick="${ol('nop', a, b, t)}">${z} işin fiyatı yok</button>` : ''}</div>`; };
+  const A = live(), box = (l, sub, a, b, c) => { const L = A.filter(j => inArr(j, a, b)), z = L.filter(j => !amt(j)).length, t = c ? l + ' (' + sub + ')' : l; return `<div class="inc ${c || ''}"><button onclick="${ol('inc', a, b, t)}"><span>${l}<small>${sub}</small></span><b>${sums(jSum(L))}</b><span>${L.length} iş, ${units(L)} üye</span></button>${z ? `<button class="z" onclick="${ol('nop', a, b, t)}">${z} iş fiyatsız</button>` : ''}</div>`; };
   const t = today(), f = D(n.getDate() - 14);
   return `<h2>Gelen işler ve ciro</h2><div class="ich" id="inc-chart"></div><div class="k4">${box('Bugün', dmy(t).slice(0, 5), t, t)}${box('Bu hafta', `${Q[cq][0]}–${Q[cq][1]} ${mon}`, D(Q[cq][0]), D(Q[cq][1]))}${box('Son 15 gün', `${dmy(f).slice(0, 5)}–${dmy(t).slice(0, 5)}`, f, t)}${box('Bu ay', mon, D(1), D(Q[3][1]))}</div>
     <details class="more" ${_wk ? 'open' : ''} ontoggle="_wk=this.open"><summary>${mon} ayı hafta hafta</summary><div class="k4">${Q.slice(0, cq + 1).map((q, i) => box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, D(q[0]), D(q[1]), i === cq ? 'on' : 'pw')).join('')}</div></details>`;
 }
 let _wk = false;
-let _ich = { mod: 'ay', cmp: 'egim', woff: 0, off: 0, met: 'm', from: '', to: '' };
 // Döviz kuru: Yönetim Sistemi → Ayarlar → Döviz Kuru ile aynı kayıt
 function incomeRates() {
   const r = fxRates(), i = (id, l, v, p) => `<label class="f">${l}<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${p}" value="${v ? String(v).replace('.', ',') : ''}"></label>`;
-  const o = sheet('Döviz kuru', 'Günlük ciro grafiği için', `<div class="g2">${i('fx-eur', '1 Euro kaç TL?', r.EUR, 'örn. 52,40')}${i('fx-usd', '1 Dolar kaç TL?', r.USD, 'örn. 45,10')}</div><div style="color:var(--mut)">Euro ve dolarlı işler bu kurla TL'ye çevrilip grafiğe eklenir. Hekimlerin borcunu ve iş fiyatlarını değiştirmez.</div>`, `<button class="b" onclick="back()">Vazgeç</button><button class="b p" onclick="saveRates()">Kaydet</button>`); o.form = true;
+  const o = sheet('Döviz kuru', 'Günlük ciro grafiği için', `<div class="g2">${i('fx-eur', '1 Euro kaç TL?', r.EUR, 'örn. 52,40')}${i('fx-usd', '1 Dolar kaç TL?', r.USD, 'örn. 45,10')}</div><div style="color:var(--mut)">Euro ve dolarlı işler bu kurla TL'ye çevrilip grafiğe eklenir. Hekimlerin borcunu ve iş fiyatlarını değiştirmez.</div><button class="b w" style="margin-top:14px" onclick="autoRates(this)">${(DB.settings || {}).fxAuto === false ? 'Her gün kendiliğinden güncellensin' : 'Güncel kuru şimdi al'}</button><div style="color:var(--mut);font-size:13px;margin-top:8px">${(DB.settings || {}).fxAuto === false ? 'Otomatik güncelleme kapalı.' : 'Kur her gün kendiliğinden güncellenir. Elle yazarsanız otomatik güncelleme kapanır.'} Kaynak: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a></div>`, `<button class="b" onclick="back()">Vazgeç</button><button class="b p" onclick="saveRates()">Kaydet</button>`); o.form = true;
+}
+async function autoRates(b) {
+  const me = topSheet(); b.disabled = true; b.textContent = 'Kur alınıyor…'; const h = incomeHost(); await h.save({ fxAuto: null }); const ok = await incomeFxAuto(h, true);
+  if (ok) { leave(me); toast('Kur güncellendi', 'success'); } else { b.disabled = false; b.textContent = 'Tekrar dene'; toast('Kur şu an alınamadı', 'error'); }
 }
 async function saveRates() {
   const me = topSheet(), e = parseRate($('fx-eur').value), u = parseRate($('fx-usd').value); if (e === null || u === null) return toast((e === null ? 'Euro' : 'Dolar') + ' kurunu 52,40 gibi yazın', 'error');
-  try { await rtdb.ref(dbPath('settings')).update({ eurRate: e || null, usdRate: u || null, fxAt: Date.now() }); } catch (x) { return toast('Kaydedilemedi: ' + x.message, 'error'); }
+  try { await rtdb.ref(dbPath('settings')).update(Object.assign({ eurRate: e || null, usdRate: u || null, fxAt: Date.now() }, e !== fxRates().EUR || u !== fxRates().USD ? { fxAuto: false } : {})); } catch (x) { return toast('Kaydedilemedi: ' + x.message, 'error'); }
   DB.settings = Object.assign({}, DB.settings, { eurRate: e, usdRate: u }); leave(me); drawNow(); toast('Döviz kuru kaydedildi', 'success');
 }
-function incomeChartSet(k, v) { incomeChartPick(k, v); drawMobChart(); }
-function drawMobChart() { const e = $('inc-chart'); if (e) drawIncomeChart(e, live(), Object.assign({}, _ich, { hide: hidden(), rates: fxRates(), fmt: (v, c) => m$(v, c), open: (a, b, t) => openList('inc', a, b, t) })); }
+function incomeHost() {
+  const D = {}; list(DB.doctors).forEach(d => { D[d.id] = d.name || ''; });
+  return { el: $('inc-chart'), ready: !!_got.settings, jobs: live(), pays: payArr(), doctors: D, hide: hidden(), fmt: (v, c) => m$(v, c), open: (a, b, t, f) => openList('inc', a, b, t, f && f.dr || '', f && f.ty || ''), settings: DB.settings || {}, rates: fxRates(), msg: toast,
+    save: async f => { try { await rtdb.ref(dbPath('settings')).update(f); DB.settings = Object.assign({}, DB.settings, f); } catch (e) { toast('Kaydedilemedi: ' + e.message, 'error'); } } };
+}
+function drawMobChart() { drawIncome(); }
 
 // ── Teknisyenler ──
 const techRows = ac => techArr().map(t => { const L = ac.filter(j => Number(j.techId) === Number(t.id)); return { t, n: L.length, u: units(L), late: L.filter(isLate).length }; }).sort((a, b) => b.n - a.n || String(a.t.name).localeCompare(String(b.t.name), 'tr'));

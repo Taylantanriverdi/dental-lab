@@ -18,7 +18,7 @@ def block(a,b):
 cfg=block(r'const firebaseConfig',r'\};')
 esc=line(r'const escHtml',1) if any(re.match(r'const escHtml',l) for l in L) else fn('escHtml')
 if esc.count('(')!=esc.count(')') or not esc.rstrip().endswith(';') and esc.startswith('const'): esc=block(r'const escHtml',r'.*;\s*$')
-core=['localDateOf','today','qtyOf','getJobIncomeDate','jobArrivalDate','incomeTrend','drawIncomeChart','incomeChartPick','parseRate','monthQuarters','jobStageInfo','syncStageOnStatus','setJobStatusClean','_designApprovalFields','applyTechAssignment','settleDelivery','missedInfo','approvePendingJob','approveCancelRequest','rejectCancelRequest','submissionInUse','syncOrderFormArchive','resolveThreadInfo','v3dJobFiles','askAsistanServer']
+core=['localDateOf','today','qtyOf','getJobIncomeDate','jobArrivalDate','parseRate','monthQuarters','jobStageInfo','syncStageOnStatus','setJobStatusClean','_designApprovalFields','applyTechAssignment','settleDelivery','missedInfo','approvePendingJob','approveCancelRequest','rejectCancelRequest','submissionInUse','syncOrderFormArchive','resolveThreadInfo','v3dJobFiles','askAsistanServer']
 arrs='\n'.join([line(r'const fxRates'),line(r'const toArr'),line(r'const drArr',3),line(r'const jobArr'),line(r'const payArr'),line(r'const techArr'),line(r'const pendingArr'),block(r'const EXPENSE_TYPES',r'.*\};\s*$')])
 v=block(r'const Viewer3D = \(\(\) => \{',r'\}\)\(\);')
 v=v.replace('Döndür: sol tuş · Kaydır: sağ / orta tuş · Yakınlaştır: tekerlek / iki parmak','Tek parmak döndürür, iki parmak yakınlaştırır'); assert 'Tek parmak döndürür' in v
@@ -29,6 +29,7 @@ assert UPD.count("bottom:calc(16px")==1; UPD=UPD.replace("bottom:calc(16px","bot
 v3css=S[S.index('/* 🦷 3D'):] ; v3css=v3css[:v3css.index('</style>')]
 APP='''const APP_INFO = {
  "versions": [
+  {"v": "1.8.0", "d": "31.12.2026", "t": "Ciro grafiği yenilendi", "items": ["Kısa özet yazısı, ay sonu tahmini, aylık hedef, son 12 ay, hekime ve iş türüne göre süzme.", "Değişimin nedeni ve işi kesilen hekimler listelenir. Resmî tatiller işaretlidir, günlere not yazılır, grafik PDF olur.", "Euro ve dolar kuru her gün kendiliğinden güncellenir."]},
   {"v": "1.7.0", "d": "31.12.2026", "t": "Yıl ortalamasına göre grafik", "items": ["Günlük ciro grafiğinde Hafta görünümü ve Yıl ortalamasına göre düğmesi: seçtiğiniz dönem yıl ortalamasının üstünde mi altında mı görünür."]},
   {"v": "1.6.0", "d": "31.12.2026", "t": "Grafikte son 30 gün ve tarih seçimi", "items": ["Günlük ciro grafiğinde Ay ay, Son 30 gün ve Tarih seç düğmeleriyle dönem değiştirilir."]},
   {"v": "1.5.0", "d": "30.12.2026", "t": "Döviz kuru", "items": ["Euro ve dolarlı işler girdiğiniz kurla TL ye çevrilip günlük ciro grafiğine eklenir. Kur Menü den ya da grafiğin altından değiştirilir."]},
@@ -61,7 +62,8 @@ head='''<!DOCTYPE html>
 P='/home/claude/patch/'
 base=cfg+"\nconst fbApp = firebase.initializeApp(firebaseConfig, 'yoneticimobil');\nconst rtdb = fbApp.database();\nconst _workspace = 'digicad', dbRoot = 'db/digicad';\nfunction dbPath(s) { return dbRoot + (s ? '/' + s : ''); }\n"+stf+'\n'+usp+"\nconst fbAuth = fbApp.auth();\nlet _swRegistration = null, _asistanOff = false;\n"
 core_js='\n'.join(fn(c) for c in core)
-out=head+'<style>\n'+v3css+'\n'+open(P+'mobil.css').read()+'\n</style>\n</head>\n<body>\n'+open(P+'mobil.html').read()+'\n<script>\n'+APP+'\n'+base+esc+'\n// ── Yönetim Sistemi ile ORTAK kurallar (PrimerLab.html ile aynı) ──\n'+arrs+'\n'+core_js+'\n'+v+'\n</script>\n<script>\n'+open(P+'mobil_app.js').read()+'\n'+push+'\n</script>\n<script>\n'+UPD+'\n</script>\n<script>\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(r => { _swRegistration = r; }).catch(() => {});\n</script>\n'+open(R+'tools/combo.html').read()+'</body>\n</html>\n'
+ICHJ=S[S.index('/*ICH-JS*/'):S.index('/*ICH-JS-SON*/')]; i=S.index('<style id="ich-css">'); ICHC=S[i:S.index('</style>',i)+9]
+out=head+ICHC+'<style>\n'+v3css+'\n'+open(P+'mobil.css').read()+'\n</style>\n</head>\n<body>\n'+open(P+'mobil.html').read()+'\n<script>\n'+APP+'\n'+base+esc+'\n// ── Yönetim Sistemi ile ORTAK kurallar (PrimerLab.html ile aynı) ──\n'+arrs+'\n'+core_js+'\n'+ICHJ+'\n'+v+'\n</script>\n<script>\n'+open(P+'mobil_app.js').read()+'\n'+push+'\n</script>\n<script>\n'+UPD+'\n</script>\n<script>\nif ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").then(r => { _swRegistration = r; }).catch(() => {});\n</script>\n'+open(R+'tools/combo.html').read()+'</body>\n</html>\n'
 open(R+'YoneticiMobil.html','w',encoding='utf-8').write(out); print('ok',len(out))
 m=json.load(open(R+'teslim.webmanifest')); m.update(name='DIGICAD Yönetici',short_name='DIGICAD Yönetici',description='Telefondan laboratuvar yönetimi: işler, onaylar, hesaplar.',id='./YoneticiMobil.html',start_url='./YoneticiMobil.html',scope='./YoneticiMobil.html')
 for i in m['icons']: i['src']=i['src'].replace('teslim-','yonetim-')
