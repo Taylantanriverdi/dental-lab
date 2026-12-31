@@ -29,6 +29,7 @@ assert UPD.count("bottom:calc(16px")==1; UPD=UPD.replace("bottom:calc(16px","bot
 v3css=S[S.index('/* 🦷 3D'):] ; v3css=v3css[:v3css.index('</style>')]
 APP='''const APP_INFO = {
  "versions": [
+  {"v": "1.7.0", "d": "31.12.2026", "t": "Yıl ortalamasına göre grafik", "items": ["Günlük ciro grafiğinde Hafta görünümü ve Yıl ortalamasına göre düğmesi: seçtiğiniz dönem yıl ortalamasının üstünde mi altında mı görünür."]},
   {"v": "1.6.0", "d": "31.12.2026", "t": "Grafikte son 30 gün ve tarih seçimi", "items": ["Günlük ciro grafiğinde Ay ay, Son 30 gün ve Tarih seç düğmeleriyle dönem değiştirilir."]},
   {"v": "1.5.0", "d": "30.12.2026", "t": "Döviz kuru", "items": ["Euro ve dolarlı işler girdiğiniz kurla TL ye çevrilip günlük ciro grafiğine eklenir. Kur Menü den ya da grafiğin altından değiştirilir."]},
   {"v": "1.4.0", "d": "30.12.2026", "t": "Günlük ciro grafiği", "items": ["Özette ayın 1 inden son gününe günlük grafik: ay yükselişte mi düşüşte mi bir bakışta görünür.", "Güne dokununca o günün cirosu, iş ve üye sayısı çıkar; İşleri gör o günün listesini açar.", "Ciro, İş ve Üye arasında geçilir, oklarla önceki aylara bakılır."]},

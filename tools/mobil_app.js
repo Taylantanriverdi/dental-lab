@@ -290,7 +290,7 @@ function incomeHtml() {
     <details class="more" ${_wk ? 'open' : ''} ontoggle="_wk=this.open"><summary>${mon} ayı hafta hafta</summary><div class="k4">${Q.slice(0, cq + 1).map((q, i) => box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, D(q[0]), D(q[1]), i === cq ? 'on' : 'pw')).join('')}</div></details>`;
 }
 let _wk = false;
-let _ich = { mod: 'ay', off: 0, met: 'm', from: '', to: '' };
+let _ich = { mod: 'ay', cmp: 'egim', woff: 0, off: 0, met: 'm', from: '', to: '' };
 // Döviz kuru: Yönetim Sistemi → Ayarlar → Döviz Kuru ile aynı kayıt
 function incomeRates() {
   const r = fxRates(), i = (id, l, v, p) => `<label class="f">${l}<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${p}" value="${v ? String(v).replace('.', ',') : ''}"></label>`;

@@ -212,10 +212,11 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 .ich svg{display:block;touch-action:pan-y;cursor:crosshair}.ich text{font-size:11.5px;fill:#54666A;font-variant-numeric:tabular-nums}.ich text.td{fill:#0E6B6B;font-weight:800}
 .ich .gl{stroke:#E8EDEB}.ich .gb{stroke:#B9C6C3}.ich .br{fill:#C3D9D5}.ich .hv{fill:#172A2E;opacity:.06}
 .ich .ln{fill:none;stroke:#54666A;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.ich .ar{fill:#54666A;opacity:.09}.ich .dt{fill:#54666A;stroke:#fff;stroke-width:2}.ich .ft{stroke:#172A2E;stroke-width:1.75;stroke-dasharray:6 5}
+.ich .yo{stroke:#9A6A12;stroke-width:2;stroke-dasharray:8 5}.ich-l .k3.y{border-color:#9A6A12}
 .ich .up .ln{stroke:#2E7D5B}.ich .up .ar,.ich .up .dt{fill:#2E7D5B}.ich .down .ln{stroke:#B83A32}.ich .down .ar,.ich .down .dt{fill:#B83A32}
 .ich-l{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:#54666A;margin-top:4px}.ich-l span{display:flex;align-items:center;gap:6px}.ich-l .k1{width:10px;height:10px;border-radius:2px;background:#C3D9D5}.ich-l .k2{width:18px;height:3px;border-radius:2px;background:#54666A}.ich-l .k2.up{background:#2E7D5B}.ich-l .k2.down{background:#B83A32}.ich-l .k3{width:18px;border-top:2px dashed #172A2E}
 .ich-f{font-size:13.5px;color:#54666A;margin-top:6px}.ich-f.no{color:#8A5A10}.ich-f button{border:0;background:none;color:#0E6B6B;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:40px;padding:4px}
-.ich{--ich-b:var(--line);--ich-s:44px;--ich-r:58px;padding:12px 12px 10px;margin-bottom:10px}.ich-h{gap:8px;justify-content:center}.ich-m,.ich-h .ich-t{width:100%;margin:0}.ich-m button,.ich-t button{flex:1}.ich-m button{padding:0 6px;font-size:14px}.ich-d{width:100%;justify-content:center}.ich-d input{flex:1;font-size:16px}.ich-n b{min-width:98px}.ich-t button{padding:0 12px;font-size:14px}.ich-r,.ich-cs,.ich-v span{font-size:14px}.ich-r button{min-height:40px}
+.ich{--ich-b:var(--line);--ich-s:44px;--ich-r:58px;padding:12px 12px 10px;margin-bottom:10px}.ich-h{gap:8px;justify-content:center}.ich-m,.ich-h .ich-t{width:100%;margin:0}.ich-m button,.ich-t button{flex:1}.ich-g button{flex:1 1 auto;padding:0 6px;white-space:nowrap}.ich-m button{padding:0 2px;font-size:14px;flex:1 1 auto}.ich-d{width:100%;justify-content:center}.ich-d input{flex:1;font-size:16px}.ich-n b{min-width:98px}.ich-t button{padding:0 12px;font-size:14px}.ich-r,.ich-cs,.ich-v span{font-size:14px}.ich-r button{min-height:40px}
 
 </style>
 </head>
@@ -259,6 +260,7 @@ button.row{width:100%;text-align:left;align-items:center;min-height:46px}button.
 <script>
 const APP_INFO = {
  "versions": [
+  {"v": "1.7.0", "d": "31.12.2026", "t": "Yıl ortalamasına göre grafik", "items": ["Günlük ciro grafiğinde Hafta görünümü ve Yıl ortalamasına göre düğmesi: seçtiğiniz dönem yıl ortalamasının üstünde mi altında mı görünür."]},
   {"v": "1.6.0", "d": "31.12.2026", "t": "Grafikte son 30 gün ve tarih seçimi", "items": ["Günlük ciro grafiğinde Ay ay, Son 30 gün ve Tarih seç düğmeleriyle dönem değiştirilir."]},
   {"v": "1.5.0", "d": "30.12.2026", "t": "Döviz kuru", "items": ["Euro ve dolarlı işler girdiğiniz kurla TL ye çevrilip günlük ciro grafiğine eklenir. Kur Menü den ya da grafiğin altından değiştirilir."]},
   {"v": "1.4.0", "d": "30.12.2026", "t": "Günlük ciro grafiği", "items": ["Özette ayın 1 inden son gününe günlük grafik: ay yükselişte mi düşüşte mi bir bakışta görünür.", "Güne dokununca o günün cirosu, iş ve üye sayısı çıkar; İşleri gör o günün listesini açar.", "Ciro, İş ve Üye arasında geçilir, oklarla önceki aylara bakılır."]},
@@ -393,33 +395,44 @@ function incomeTrend(jobs, y, m, met, rates, d0 = 1, len = 0) {
   const cut = cur ? (now.getHours() >= 18 ? shown : shown - 1) : last;
   const first = Object.keys(by).sort()[0] || '', days = [];
   for (let d = 1; d <= last; d++) { const k = key(d), o = by[k] || { m: 0, n: 0, u: 0, z: 0, x: {} }; days.push({ d, k, x: o.x, v: o[met], n: o.n, u: o.u, z: o.z, m: o.m, avg: d <= cut && first && first <= key(d - 6) ? sum(d - 6, d) / 7 : null, later: d > shown }); }
-  // Eğim: günlere en iyi oturan doğru (en küçük kareler); ayın başından bugüne ne kadar yükselmiş/düşmüş
+  // Yıl ortalaması: biten son günden geriye 365 gün (kayıt daha yeniyse ilk kayıttan beri), haftanın her günü için ayrı.
+  // Böylece Pazar gibi boş günler ne karşılaştırmayı ne de eğimi saptırır.
+  const dn = k => Math.round(Date.parse(k + 'T00:00Z') / 864e5), dk = n => new Date(n * 864e5).toISOString().slice(0, 10), eT = dn(t) - (now.getHours() >= 18 ? 0 : 1);
+  let yr = null; if (first) {
+    const e = cut && dn(key(1)) < eT - 364 ? dn(key(cut)) : eT, b = Math.max(dn(first), e - 364), S = Array(7).fill(0), C = Array(7).fill(0);
+    for (let n = b; n <= e; n++) { const w = (n + 4) % 7; S[w] += val(dk(n)); C[w]++; }
+    if (e - b >= 27) { const w = S.map((s, i) => s / C[i]); yr = { from: dk(b), to: dk(e), full: e - b >= 364, w, avg: w.reduce((x, q) => x + q, 0) / 7, exp: 0 }; for (let d = 1; d <= cut; d++) yr.exp += w[(dn(key(d)) + 4) % 7]; yr.pct = yr.exp > 0 ? (sum(1, cut) - yr.exp) / yr.exp * 100 : null; }
+  }
+  const adj = d => val(key(d)) - (yr ? yr.w[(dn(key(d)) + 4) % 7] - yr.avg : 0);
+  // Eğim: günlere en iyi oturan doğru (en küçük kareler); ilk günden son güne ne kadar yükselmiş/düşmüş
   let fit = null; const total = sum(1, cut), avg = cut ? total / cut : 0;
-  if (cut >= 7 && avg > 0) { const mx = (cut + 1) / 2; let a = 0, b = 0; for (let d = 1; d <= cut; d++) { a += (d - mx) * (val(key(d)) - avg); b += (d - mx) * (d - mx); } const s = a / b; fit = { a: avg + s * (1 - mx), b: avg + s * (cut - mx), pct: s * (cut - 1) / avg * 100 }; }
+  if (cut >= 7 && avg > 0) { const mx = (cut + 1) / 2; let a = 0, b = 0; for (let d = 1; d <= cut; d++) { a += (d - mx) * adj(d); b += (d - mx) * (d - mx); } const s = a / b; fit = { a: avg + s * (1 - mx), b: avg + s * (cut - mx), pct: s * (cut - 1) / avg * 100 }; }
   const pct = (a, b) => b > 0 ? (a - b) / b * 100 : null, plast = new Date(y, m, 0).getDate();
-  const w1 = cut >= 1 ? sum(cut - 6, cut) : 0, w0 = sum(cut - 13, cut - 7), pm = len ? sum(1 - cut, 0) : sum(1, Math.min(cut, plast), m - 1), tot = sum(1, shown), cnt = days.reduce((s, x) => x.later ? s : s + x.n, 0);
+  const w1 = cut >= 1 ? sum(cut - 6, cut) : 0, w0 = sum(cut - 13, cut - 7), pm = len === 7 ? sum(-6, cut - 7) : len ? sum(1 - cut, 0) : sum(1, Math.min(cut, plast), m - 1), tot = sum(1, shown), cnt = days.reduce((s, x) => x.later ? s : s + x.n, 0);
   const best = days.filter(x => !x.later).reduce((p, x) => x.v > (p ? p.v : 0) ? x : p, null);
-  return { days, fit, avg, total, tot, cnt, from: ka, to: key(shown), cut, last, best, fx, cur, dir: !fit ? '' : fit.pct > 10 ? 'up' : fit.pct < -10 ? 'down' : 'flat', week: first && first <= key(cut - 13) ? pct(w1, w0) : null, month: cut && first && first <= (len ? key(1 - cut) : key(1, m - 1)) ? pct(total, pm) : null };
+  return { days, fit, yr, ydir: !yr || yr.pct == null ? '' : yr.pct > 5 ? 'up' : yr.pct < -5 ? 'down' : 'flat', avg, total, tot, cnt, from: ka, to: key(shown), cut, last, best, fx, cur, dir: !fit ? '' : fit.pct > 10 ? 'up' : fit.pct < -10 ? 'down' : 'flat', week: first && first <= key(cut - 13) ? pct(w1, w0) : null, month: cut && first && first <= (len ? key(len === 7 ? -6 : 1 - cut) : key(1, m - 1)) ? pct(total, pm) : null };
 }
 function drawIncomeChart(el, jobs, o) {
   el._a = [jobs, o]; if (!el._ro && window.ResizeObserver) { el._ro = new ResizeObserver(() => { if (el.isConnected) drawIncomeChart(el, ...el._a); }); el._ro.observe(el); }   // genişlik değişince yeniden çiz
   const cs = getComputedStyle(el), W = Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); if (!(W > 180)) return;
-  const now = new Date(), ay = o.mod !== '30' && o.mod !== 'ara', y0 = new Date(now.getFullYear(), now.getMonth() + o.off, 1), pd = k => new Date(k + 'T12:00');
+  const now = new Date(), ay = !['30', 'ara', 'hf'].includes(o.mod), yil = o.cmp === 'yil', hf = o.mod === 'hf', wk = i => localDateOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7 + 7 * o.woff + i)), y0 = new Date(now.getFullYear(), now.getMonth() + o.off, 1), pd = k => new Date(k + 'T12:00');
   const dl = k => pd(k).toLocaleDateString('tr-TR', Object.assign({ day: 'numeric', month: 'long' }, k.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }));
   const mon = y0.toLocaleDateString('tr-TR', { month: 'long' });
   // Üst satır (düğmeler, tarih kutuları) ayrı tutulur: tarih yazılırken grafik yenilenince kutu odağı kaybetmesin
   if (!el.querySelector('.ich-b')) { el.innerHTML = '<div class="ich-h"></div><div class="ich-b"></div>'; el._k = el._hk = ''; }
   const btn = (k, v, t) => `<button type="button" class="${o[k] === v ? 'on' : ''}" aria-pressed="${o[k] === v}" onclick="incomeChartSet('${k}','${v}')">${t}</button>`, box = el.querySelector('.ich-b');
-  const hk = [o.mod, o.met, ay ? o.off : '', today()].join('|');
+  const hk = [o.mod, o.met, o.cmp, ay ? o.off : hf ? o.woff : '', today()].join('|');
+  const nav = (k, v, t, a) => `<div class="ich-n"><button type="button" onclick="incomeChartSet('${k}',${v - 1})" aria-label="Önceki ${a}">‹</button><b>${t}</b><button type="button" onclick="incomeChartSet('${k}',${v + 1})" aria-label="Sonraki ${a}" ${v >= 0 ? 'disabled' : ''}>›</button></div>`;
   if (el._hk !== hk) {
     el._hk = hk; const d30 = localDateOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), inp = (k, l) => `<input type="date" data-k="${k}" aria-label="${l}" min="2020-01-01" max="${today()}" onchange="incomeChartSet('${k}',this.value)">`;
-    el.querySelector('.ich-h').innerHTML = `<div class="ich-m" role="group" aria-label="Grafiğin dönemi">${btn('mod', 'ay', 'Ay ay')}${btn('mod', '30', 'Son 30 gün')}${btn('mod', 'ara', 'Tarih seç')}</div>`
-      + (ay ? `<div class="ich-n"><button type="button" onclick="incomeChartSet('off',${o.off - 1})" aria-label="Önceki ay">‹</button><b>${mon} ${y0.getFullYear()}</b><button type="button" onclick="incomeChartSet('off',${o.off + 1})" aria-label="Sonraki ay" ${o.off >= 0 ? 'disabled' : ''}>›</button></div>` : `<div class="ich-d">${o.mod === '30' ? `<b>${dl(d30)} – ${dl(today())}</b>` : inp('from', 'Başlangıç tarihi') + '–' + inp('to', 'Bitiş tarihi')}</div>`)
-      + `<div class="ich-t" role="group" aria-label="Grafikte ne gösterilsin">${btn('met', 'm', 'Ciro')}${btn('met', 'n', 'İş')}${btn('met', 'u', 'Üye')}</div>`;
+    el.querySelector('.ich-h').innerHTML = `<div class="ich-m" role="group" aria-label="Grafiğin dönemi">${btn('mod', 'hf', 'Hafta')}${btn('mod', 'ay', 'Ay ay')}${btn('mod', '30', 'Son 30 gün')}${btn('mod', 'ara', 'Tarih seç')}</div>`
+      + (ay ? nav('off', o.off, `${mon} ${y0.getFullYear()}`, 'ay') : hf ? nav('woff', o.woff, `${dl(wk(0))} – ${dl(wk(6))}`, 'hafta') : `<div class="ich-d">${o.mod === '30' ? `<b>${dl(d30)} – ${dl(today())}</b>` : inp('from', 'Başlangıç tarihi') + '–' + inp('to', 'Bitiş tarihi')}</div>`)
+      + `<div class="ich-t ich-g" role="group" aria-label="Neye göre yükseliş ya da düşüş">${btn('cmp', 'egim', 'Eğime göre')}${btn('cmp', 'yil', 'Yıl ortalamasına göre')}</div><div class="ich-t" role="group" aria-label="Grafikte ne gösterilsin">${btn('met', 'm', 'Ciro')}${btn('met', 'n', 'İş')}${btn('met', 'u', 'Üye')}</div>`;
   }
   el.querySelectorAll('.ich-d input').forEach(i => { if (i !== document.activeElement && i.value !== o[i.dataset.k]) i.value = o[i.dataset.k] || ''; });
   let y = y0.getFullYear(), m = y0.getMonth(), d0 = 1, len = 0, late = '';
   if (o.mod === '30') { d0 = now.getDate() - 29; y = now.getFullYear(); m = now.getMonth(); len = 30; }
+  if (hf) { const a = pd(wk(0)); y = a.getFullYear(); m = a.getMonth(); d0 = a.getDate(); len = 7; }
   if (o.mod === 'ara') {
     let A = /^20[2-9]\d-/.test(o.from || '') ? pd(o.from) : null, B = /^20[2-9]\d-/.test(o.to || '') ? pd(o.to > today() ? today() : o.to) : null; let n = A && B ? Math.round((B - A) / 864e5) + 1 : 0;
     const er = !A || !B ? 'Başlangıç ve bitiş tarihini seçin' : n < 1 ? 'Başlangıç tarihi bitişten sonra olamaz' : n > 366 ? 'En fazla bir yıllık aralık seçilebilir' : '';
@@ -431,27 +444,28 @@ function drawIncomeChart(el, jobs, o) {
   }
   const T = incomeTrend(jobs, y, m, o.met, o.rates, d0, len), hid = o.hide && o.met === 'm', unit = { n: ' iş', u: ' üye' }[o.met], f = v => o.met === 'm' ? o.fmt(Math.round(v)) : (Math.round(v * 10) / 10).toLocaleString('tr-TR') + unit;
   const p = v => '%' + Math.abs(Math.round(v)), ch = (v, t) => v == null ? '' : `<span class="ich-c ${Math.abs(v) < 1 ? '' : v > 0 ? 'up' : 'down'}"><b>${Math.abs(v) < 1 ? '= aynı' : (v > 0 ? '▲ ' : '▼ ') + p(v)}</b> ${t}</span>`;
-  const word = { up: '▲ Yükselişte', down: '▼ Düşüşte', flat: '▬ Yatay gidiyor', '': !T.tot ? 'Gelen iş yok' : ay && T.cur ? 'Eğim için henüz erken' : 'Eğim için aralık kısa' }[T.dir];
-  const why = T.fit ? (T.dir === 'flat' ? `${ay ? mon + (T.cur ? ' başından beri' : ' boyunca') : 'bu tarihlerde'} belirgin bir artış ya da düşüş yok` : `günlük ${{ m: 'ciro', n: 'iş', u: 'üye' }[o.met]} eğimi ${ay ? 'ay başında' : 'ilk gün'} ${f(Math.max(0, T.fit.a))}, ${T.cur ? 'bugün' : ay ? 'ay sonunda' : 'son gün'} ${f(Math.max(0, T.fit.b))}`) : T.tot ? (ay ? 'en az 7 gün geçince hesaplanır' : 'en az 7 gün seçin') : '';
+  const dir = yil ? T.ydir : T.dir, ye = T.yr && T.cut ? T.yr.exp / T.cut : 0;
+  const word = yil ? { up: '▲ Yükselişte', down: '▼ Düşüşte', flat: '▬ Ortalamada', '': !T.tot ? 'Gelen iş yok' : 'Henüz karşılaştırılamıyor' }[dir] : { up: '▲ Yükselişte', down: '▼ Düşüşte', flat: '▬ Yatay gidiyor', '': !T.tot ? 'Gelen iş yok' : (ay || hf) && T.cur ? 'Eğim için henüz erken' : 'Eğim için aralık kısa' }[T.dir];
+  const why = yil ? (dir ? `yıl ortalamasının ${dir === 'flat' ? 'seviyesinde' : `${p(T.yr.pct)} ${T.yr.pct > 0 ? 'üstünde' : 'altında'}`}: günde ${f(T.avg)}, yıl ortalaması ${f(ye)}` : !T.tot ? '' : !T.yr ? 'yıl ortalaması için en az 4 haftalık kayıt gerekir' : 'bugünün rakamı saat 18 den sonra hesaba girer') : T.fit ? (T.dir === 'flat' ? `${ay ? mon + (T.cur ? ' başından beri' : ' boyunca') : 'bu tarihlerde'} belirgin bir artış ya da düşüş yok` : `günlük ${{ m: 'ciro', n: 'iş', u: 'üye' }[o.met]} eğimi ${ay ? 'ay başında' : 'ilk gün'} ${f(Math.max(0, T.fit.a))}, ${T.cur ? 'bugün' : ay ? 'ay sonunda' : 'son gün'} ${f(Math.max(0, T.fit.b))}`) : T.tot ? (ay || hf ? 'en az 7 gün geçince hesaplanır' : 'en az 7 gün seçin') : '';
   const H = W < 560 ? 210 : 270, L = hid ? 8 : W < 560 ? 46 : 52, R = 6, tp = 12, bt = 26, pw = (W - L - R) / T.last, ih = H - tp - bt;
-  const mx = Math.max(1, ...T.days.map(d => Math.max(d.v, d.avg || 0)), T.fit ? Math.max(T.fit.a, T.fit.b) : 0), raw = mx / 4, e = Math.pow(10, Math.floor(Math.log10(raw))), st = Math.max(o.met === 'm' ? 0 : 1, [1, 2, 2.5, 5, 10].map(k => k * e).find(k => k >= raw)), top = Math.ceil(mx / st) * st;
+  const mx = Math.max(1, ...T.days.map(d => Math.max(d.v, d.avg || 0)), T.fit && !yil ? Math.max(T.fit.a, T.fit.b) : 0, yil ? ye : 0), raw = mx / 4, e = Math.pow(10, Math.floor(Math.log10(raw))), st = Math.max(o.met === 'm' ? 0 : 1, [1, 2, 2.5, 5, 10].map(k => k * e).find(k => k >= raw)), top = Math.ceil(mx / st) * st;
   const X = d => L + (d - .5) * pw, Y = v => tp + ih * (1 - Math.max(0, v) / top), n1 = x => (Math.round(x * 10) / 10).toString().replace('.', ','), lab = v => o.met !== 'm' ? n1(v) : v >= 1e6 ? n1(v / 1e6) + ' mn' : v >= 1000 ? n1(v / 1000) + ' bin' : n1(v);
   let g = ''; for (let v = 0; v <= top + st / 2; v += st) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="${v ? 'gl' : 'gb'}"/>${hid ? '' : `<text x="${L - 7}" y="${Y(v) + 4}" text-anchor="end">${lab(v)}</text>`}`;
-  const bw = pw < 6 ? Math.max(.8, pw * .7) : Math.max(3, Math.min(20, pw - 3)), every = pw >= 19 ? 1 : 5, step = [1, 2, 3, 5, 7, 14, 30, 61, 92].find(k => k * pw >= 44) || 92;
+  const bw = pw < 6 ? Math.max(.8, pw * .7) : Math.max(3, Math.min(hf ? 44 : 20, pw - 3)), every = pw >= 19 ? 1 : 5, step = [1, 2, 3, 5, 7, 14, 30, 61, 92].find(k => k * pw >= 44) || 92;
   const bars = T.days.map(d => { if (!d.v) return ''; const yy = Y(d.v), r = Math.min(3, bw / 2, (Y(0) - yy) / 2), x = X(d.d) - bw / 2; return `<path class="br" data-d="${d.d}" d="M${x} ${Y(0)}V${yy + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${Y(0)}z"/>`; }).join('');
   const xl = !ay ? T.days.map(d => (d.d - 1) % step ? '' : `<text x="${Math.min(X(d.d), W - 17)}" y="${H - 8}" text-anchor="middle" class="${d.k === today() ? 'td' : ''}">${d.k.slice(8)}.${d.k.slice(5, 7)}</text>`).join('') : T.days.map(d => (every === 1 || d.d === 1 || d.d % 5 === 0) ? `<text x="${X(d.d)}" y="${H - 8}" text-anchor="middle" class="${T.cur && d.k === today() ? 'td' : ''}">${d.d}</text>` : '').join('');
   const A = T.days.filter(d => d.avg != null), ln = A.map((d, i) => (i ? 'L' : 'M') + X(d.d).toFixed(1) + ' ' + Y(d.avg).toFixed(1)).join(''), z = A[A.length - 1];
-  const key = JSON.stringify([W, o.mod, o.off, o.met, hid, late, T]); if (el._k === key) return; el._k = key;
+  const key = JSON.stringify([W, o.mod, o.off, o.woff, o.cmp, o.met, hid, late, T]); if (el._k === key) return; el._k = key;
   const ttl = ay ? `${mon} ${y}` : `${dl(T.from)} – ${dl(T.to)}`;
   const base = T.cnt ? `Toplam <b>${f(T.tot)}</b>${T.total ? `<i></i>Günlük ortalama <b>${f(T.avg)}</b>` : ''}${T.best ? `<i></i>En yüksek gün <b>${dl(T.best.k)}, ${f(T.best.v)}</b>` : ''}${ay ? '' : '<button type="button">İşleri gör</button>'}` : 'Bu tarihlerde gelen iş yok';
   const all = () => { const b = box.querySelector('.ich-r button'); if (b) b.onclick = () => o.open(T.from, T.to, ttl); };
-  box.innerHTML = `<div class="ich-v ${T.dir}"><b>${word}</b><span>${why}</span></div><div class="ich-cs">${T.cut >= 14 || ay ? ch(T.week, 'son 7 gün, önceki 7 güne göre') : ''}${ch(T.month, !ay ? `önceki ${T.cut} güne göre` : T.cur ? 'geçen ayın aynı günlerine göre' : 'bir önceki aya göre')}</div>
+  box.innerHTML = `<div class="ich-v ${dir}"><b>${word}</b><span>${why}</span></div><div class="ich-cs">${(T.cut >= 14 || ay) && !hf ? ch(T.week, 'son 7 gün, önceki 7 güne göre') : ''}${ch(T.month, T.last === 7 ? (T.cut < 7 ? 'geçen haftanın aynı günlerine göre' : 'bir önceki haftaya göre') : !ay ? `önceki ${T.cut} güne göre` : T.cur ? 'geçen ayın aynı günlerine göre' : 'bir önceki aya göre')}</div>
     <div class="ich-r" aria-live="polite">${base}</div>
-    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ttl} günlük grafik: ${word}, ${why}" class="${T.dir}">${g}<rect class="hv" y="${tp}" width="${pw}" height="${ih}" x="-99"/>${z ? `<path class="ar" d="${ln}L${X(z.d)} ${Y(0)}L${X(A[0].d)} ${Y(0)}z"/>` : ''}${bars}${z ? `<path class="ln" d="${ln}"/>` : ''}${T.fit ? `<line class="ft" x1="${X(1)}" y1="${Y(T.fit.a)}" x2="${X(T.cut)}" y2="${Y(T.fit.b)}"/>` : ''}${z ? `<circle class="dt" cx="${X(z.d)}" cy="${Y(z.avg)}" r="4.5"/>` : ''}${xl}</svg>
-    <div class="ich-l"><span><i class="k1"></i>O gün gelen</span><span><i class="k2 ${T.dir}"></i>7 günlük ortalama</span><span><i class="k3"></i>${ay ? 'Ayın eğimi' : 'Eğim'}</span></div>${late ? `<div class="ich-f">İlk kayıt ${dl(late)} tarihinde, grafik o günden başlıyor.</div>` : ''}${o.met === 'm' ? Object.keys(T.fx).sort().map(c => { const q = T.fx[c], nm = { EUR: 'Euro', USD: 'Dolar' }[c] || c, sg = { EUR: '€', USD: '$' }[c] || c + ' '; return `<div class="ich-f ${q.k ? '' : 'no'}">${q.k ? `${nm} işler dahil: ${o.fmt(q.v, c)} × ${q.k.toLocaleString('tr-TR')} = ${o.fmt(Math.round(q.v * q.k))}` : `${q.n} ${nm.toLocaleLowerCase('tr-TR')} işi (${o.fmt(q.v, c)}) ciroya katılmadı, kur girilmemiş.`} <button type="button" onclick="incomeRates('${c}')">${q.k ? 'Kuru değiştir' : 'Kuru gir'}</button></div>`; }).join('') : ''}`;
+    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ttl} günlük grafik: ${word}, ${why}" class="${dir}">${g}<rect class="hv" y="${tp}" width="${pw}" height="${ih}" x="-9999"/>${z ? `<path class="ar" d="${ln}L${X(z.d)} ${Y(0)}L${X(A[0].d)} ${Y(0)}z"/>` : ''}${bars}${z ? `<path class="ln" d="${ln}"/>` : ''}${yil ? (dir ? `<line class="yo" x1="${L}" y1="${Y(ye)}" x2="${W - R}" y2="${Y(ye)}"/>` : '') : T.fit ? `<line class="ft" x1="${X(1)}" y1="${Y(T.fit.a)}" x2="${X(T.cut)}" y2="${Y(T.fit.b)}"/>` : ''}${z ? `<circle class="dt" cx="${X(z.d)}" cy="${Y(z.avg)}" r="4.5"/>` : ''}${xl}</svg>
+    <div class="ich-l"><span><i class="k1"></i>O gün gelen</span><span><i class="k2 ${dir}"></i>7 günlük ortalama</span><span><i class="k3 ${yil ? 'y' : ''}"></i>${yil ? 'Yıl ortalaması' : ay ? 'Ayın eğimi' : 'Eğim'}</span></div>${yil && T.yr ? `<div class="ich-f">Yıl ortalaması ${dl(T.yr.from)} – ${dl(T.yr.to)} arasındaki günlerden${T.yr.full ? '' : ' (kayıtlarınız henüz bir yılı doldurmadı)'}, haftanın aynı günleriyle karşılaştırılarak hesaplanır.</div>` : ''}${late ? `<div class="ich-f">İlk kayıt ${dl(late)} tarihinde, grafik o günden başlıyor.</div>` : ''}${o.met === 'm' ? Object.keys(T.fx).sort().map(c => { const q = T.fx[c], nm = { EUR: 'Euro', USD: 'Dolar' }[c] || c, sg = { EUR: '€', USD: '$' }[c] || c + ' '; return `<div class="ich-f ${q.k ? '' : 'no'}">${q.k ? `${nm} işler dahil: ${o.fmt(q.v, c)} × ${q.k.toLocaleString('tr-TR')} = ${o.fmt(Math.round(q.v * q.k))}` : `${q.n} ${nm.toLocaleLowerCase('tr-TR')} işi (${o.fmt(q.v, c)}) ciroya katılmadı, kur girilmemiş.`} <button type="button" onclick="incomeRates('${c}')">${q.k ? 'Kuru değiştir' : 'Kuru gir'}</button></div>`; }).join('') : ''}`;
   const s = el.querySelector('svg'), rd = el.querySelector('.ich-r'), hv = el.querySelector('.hv'); let sel = 0;
   const at = ev => { const d = Math.floor((ev.clientX - s.getBoundingClientRect().left - L) / pw) + 1; return d >= 1 && d <= T.last && !T.days[d - 1].later ? T.days[d - 1] : null; };
-  const pick = d => { const n = d ? d.d : 0; if (n === sel) return; sel = n; hv.setAttribute('x', d ? L + (n - 1) * pw : -99); if (!d) { rd.innerHTML = base; all(); return; }
+  const pick = d => { const n = d ? d.d : 0; if (n === sel) return; sel = n; hv.setAttribute('x', d ? L + (n - 1) * pw : -9999); if (!d) { rd.innerHTML = base; all(); return; }
     const ti = `${dl(d.k)} ${pd(d.k).toLocaleDateString('tr-TR', { weekday: 'long' })}`;
     rd.innerHTML = `<b>${ti}</b><i></i>${o.fmt(Math.round(d.m))}${Object.keys(d.x).map(c => ` (${o.fmt(d.x[c], c)} ${(o.rates || {})[c] ? 'dahil' : 'hariç'})`).join('')}<i></i>${d.n} iş, ${d.u} üye${d.z ? `<i></i><span class="z">${d.z} işin fiyatı yok</span>` : ''}${d.avg != null ? `<i></i>7 günlük ort. ${f(d.avg)}` : ''}${d.n ? `<button type="button">İşleri gör</button>` : ''}`; const b = rd.querySelector('button'); if (b) b.onclick = () => o.open(d.k, d.k, dl(d.k)); };
   all();
@@ -459,7 +473,7 @@ function drawIncomeChart(el, jobs, o) {
   el.onpointerleave = ev => { if (ev.pointerType === 'mouse') pick(null); };
   s.onclick = ev => { const d = at(ev); if (d && d.n && ev.pointerType === 'mouse') o.open(d.k, d.k, dl(d.k)); };
 }
-function incomeChartPick(k, v) { _ich[k] = v; if (k === 'mod' && v === 'ara' && !_ich.from) { const n = new Date(); _ich.from = localDateOf(new Date(n.getFullYear(), n.getMonth() - 1, 1)); _ich.to = today(); } }
+function incomeChartPick(k, v) { if (k === 'mod' && v === 'hf' && _ich.mod !== 'hf') _ich.cmp = 'yil'; _ich[k] = v; if (k === 'mod' && v === 'ara' && !_ich.from) { const n = new Date(); _ich.from = localDateOf(new Date(n.getFullYear(), n.getMonth() - 1, 1)); _ich.to = today(); } }
 function parseRate(s) { s = String(s || '').trim().replace(',', '.'); if (!s) return 0; const n = /^\d{1,4}(\.\d{1,4})?$/.test(s) ? Number(s) : 0; return n > 0 && n < 5000 ? n : null; }
 function monthQuarters(y, m) {
   const n = new Date(y, m + 1, 0).getDate(), out = []; let a = 1;
@@ -2129,7 +2143,7 @@ function incomeHtml() {
     <details class="more" ${_wk ? 'open' : ''} ontoggle="_wk=this.open"><summary>${mon} ayı hafta hafta</summary><div class="k4">${Q.slice(0, cq + 1).map((q, i) => box(`${i + 1}. hafta`, `${q[0]}–${q[1]} ${mon}`, D(q[0]), D(q[1]), i === cq ? 'on' : 'pw')).join('')}</div></details>`;
 }
 let _wk = false;
-let _ich = { mod: 'ay', off: 0, met: 'm', from: '', to: '' };
+let _ich = { mod: 'ay', cmp: 'egim', woff: 0, off: 0, met: 'm', from: '', to: '' };
 // Döviz kuru: Yönetim Sistemi → Ayarlar → Döviz Kuru ile aynı kayıt
 function incomeRates() {
   const r = fxRates(), i = (id, l, v, p) => `<label class="f">${l}<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${p}" value="${v ? String(v).replace('.', ',') : ''}"></label>`;
